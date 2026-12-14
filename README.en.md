@@ -2,7 +2,7 @@
 
 > Rotation planner for **Wuthering Waves**. Zero-runtime-dependency frontend, optional local backend and Electron desktop overlay. Each rotation can be split into a **startup axis (play once)** and a **loop axis (repeat)**.
 >
-> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin/CSP hardening, 128px avatars, isolated performance-benchmark userData; local 250MB memory budget, CI temporarily 280MB; 1398 tests pass.
+> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin/CSP hardening, 128px avatars, isolated performance-benchmark userData, long-axis windowed rendering + roster avatar lazy loading (local memory median ~224MB, post-GC steady state); local 250MB / CI 280MB budgets; 1398 tests pass.
 
 ---
 

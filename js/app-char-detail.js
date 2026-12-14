@@ -47,7 +47,7 @@ const AppCharDetail = (function () {
   function iconHTML(src, fallback) {
     if (!src) return `<span>${fallback}</span>`;
     return `
-      <img src="${src}" alt="" loading="lazy" decoding="async" data-img-fallback="hide-show-next">
+      <img src="${src}" alt="" decoding="async" data-img-fallback="hide-show-next">
       <span style="display:none">${fallback}</span>
     `;
   }

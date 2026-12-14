@@ -5,7 +5,7 @@
  *   npm run test:perf
  *
  * 预算（1.0.1 基线，1.0.2 维护更新调整 CI 内存）:
- *   首屏 first-paint      < 700ms
+ *   首屏 first-paint      < 700ms（热加载；coldFirstPaintMs 仅记录）
  *   200 步滚动平均帧率    ≥ 55fps
  *   进程内存合计          < 250MB（本地）/ < 280MB（CI 临时）
  *

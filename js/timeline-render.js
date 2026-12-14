@@ -30,6 +30,7 @@ const TimelineRender = (function () {
   /* ---------- 渲染入口 ---------- */
 
   function render(container) {
+    TimelineVirtual.teardown();
     container.innerHTML = '';
 
     const s = state();
@@ -52,6 +53,8 @@ const TimelineRender = (function () {
       hint.textContent = '把下面的技能卡片拖到这里开始排轴  ←←←';
       body.appendChild(hint);
     }
+
+    if (TimelineVirtual.hasStages()) TimelineVirtual.bind(container);
   }
 
   // 单段渲染: 标题 + 步骤轨道（扁平 / 时间轴两种视图）
@@ -85,6 +88,8 @@ const TimelineRender = (function () {
     stage.className = 'tl-segment-stage';
     // 长轴（>60 步）交给浏览器做视口渲染, 只绘制屏幕附近的卡片
     if (list.length > 60) stage.classList.add('tl-virtual');
+    const canVirtual = list.length >= TimelineVirtual.MIN_STEPS && s.viewMode === 'flat' && !isSearching();
+    if (canVirtual) stage.classList.add('tl-long');
     section.appendChild(stage);
 
     // 整段都可以接收拖拽: 按鼠标位置自动插到对应顺序
@@ -118,6 +123,16 @@ const TimelineRender = (function () {
       stage.appendChild(createSlot(segment, 0));
     } else if (s.viewMode === 'time') {
       renderTimeMode(stage, segment, list, sim, snapshotOffset);
+    } else if (canVirtual) {
+      TimelineVirtual.render({
+        stage,
+        segment,
+        list,
+        snapshots: sim.snapshots,
+        snapshotOffset,
+        createCard: i => createStepEl(list[i], i, sim.snapshots[snapshotOffset + i], segment),
+        createSlot: i => createSlot(segment, i)
+      });
     } else {
       renderFlatMode(stage, segment, list, sim, snapshotOffset);
     }
@@ -178,6 +193,11 @@ const TimelineRender = (function () {
 
   /* ---------- 两种视图 ---------- */
 
+  function isSearching() {
+    const input = document.getElementById('ae-step-search');
+    return !!(input && input.value.trim());
+  }
+
   function renderFlatMode(stage, segment, list, sim, snapshotOffset) {
     const wrapper = document.createElement('div');
     wrapper.className = 'timeline-steps';
@@ -236,6 +256,7 @@ const TimelineRender = (function () {
     el.dataset.index = index;
     el.dataset.segment = segment;
     el.dataset.stepId = step.id;
+    el.dataset.stepIndex = index + 1;
 
     if (s.selection.has(host.keyOf(segment, index))) el.classList.add('selected');
 
@@ -260,16 +281,16 @@ const TimelineRender = (function () {
       } catch (err) {
         keyLabel = '';
       }
+      const switchText = `切换 → ${getChar(step.to)?.name || step.to}`;
+      el.title = switchText;
       el.innerHTML = `
         <div class="step-avatar" style="background:var(--accent);font-size:10px">切</div>
-        <div>
-          <div class="step-label">切换 → ${getChar(step.to)?.name || step.to}</div>
-          <div class="step-type">角色切换</div>
-        </div>
+        <div class="step-label" data-type="角色切换">${switchText}</div>
         ${keyLabel ? `<span class="step-keycap" title="切人键（默认跟随队伍槽位）">${keyLabel}</span>` : ''}
       `;
     } else if (step.type === 'note') {
       el.classList.add('note');
+      el.title = step.text || '';
       el.innerHTML = `<div class="step-label">${step.text || '---'}</div>`;
     } else {
       const char = getChar(step.charId);
@@ -277,21 +298,16 @@ const TimelineRender = (function () {
       const color = ELEMENT_COLOR[element] || ELEMENT_COLOR.neutral;
       const actionLabel = ACTION_LABEL[step.action] || step.action;
       const initial = char ? char.name[0] : '?';
+      const label = `${char?.name || '未知'} · ${actionLabel}`;
+      el.title = label;
 
       el.innerHTML = `
-        <div class="step-avatar" style="background:${color}">
+        <div class="step-avatar" data-initial="${initial}" style="background:${color}">
           <img src="${getAvatarPath(step.charId)}" alt="" loading="lazy" decoding="async" data-img-fallback="remove">
-          <span>${initial}</span>
         </div>
-        <div>
-          <div class="step-label">${char?.name || '未知'} · ${actionLabel}</div>
-          <div class="step-type">${ELEMENT_LABEL[element] || ''}</div>
-        </div>
+        <div class="step-label" data-type="${ELEMENT_LABEL[element] || ''}">${label}</div>
       `;
     }
-
-    // 步骤序号（帮助在长轴里快速定位）
-    el.insertAdjacentHTML('afterbegin', `<span class="step-idx">${index + 1}</span>`);
 
     // 模拟徽章
     if (snap) appendBadges(el, snap);
@@ -414,6 +430,9 @@ const TimelineRender = (function () {
 
   // 按鼠标横坐标算插入位置: 落在某张卡片左半边 → 插到它前面, 否则依次往后
   function dropIndexAt(stage, clientX) {
+    const virtualIndex = TimelineVirtual.dropIndexAt(stage, clientX);
+    if (virtualIndex !== null) return virtualIndex;
+
     const cards = Array.from(stage.querySelectorAll('.tl-step'));
     if (!cards.length) return 0;
     for (let i = 0; i < cards.length; i++) {
@@ -432,11 +451,26 @@ const TimelineRender = (function () {
     clearDropHint(stage);
     const cards = Array.from(stage.querySelectorAll('.tl-step'));
     if (!cards.length) return;
+
+    const meta = TimelineVirtual.metaOf(stage);
+    if (meta) {
+      if (index >= meta.list.length) {
+        cards[cards.length - 1].classList.add('drop-after');
+        return;
+      }
+      const target = cards.find(c => Number(c.dataset.index) === index) ||
+        cards.find(c => Number(c.dataset.index) > index) ||
+        cards[cards.length - 1];
+      target.classList.add('drop-before');
+      return;
+    }
+
     if (index >= cards.length) cards[cards.length - 1].classList.add('drop-after');
     else cards[index].classList.add('drop-before');
   }
 
   function onStepDragStart(e) {
+    TimelineVirtual.pause();
     dragFrom = {
       segment: this.dataset.segment,
       index: parseInt(this.dataset.index, 10)
@@ -451,6 +485,7 @@ const TimelineRender = (function () {
     this.classList.remove('dragging');
     dragFrom = null;
     dragPayload = null;
+    TimelineVirtual.resume();
   }
 
   function handleDrop(e, segment, toIndex) {

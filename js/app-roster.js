@@ -18,6 +18,7 @@ const AppRoster = (function () {
   // 角色列表：分类维度 + 折叠状态 + 搜索
   let categoryMode = 'element';      // element = 属性 / rarity = 星级 / weapon = 武器
   let expandedCategories = new Set();
+  let avatarObserver = null;
   let searchKeyword = '';
 
   const CATEGORY_MODES = [
@@ -195,6 +196,10 @@ const AppRoster = (function () {
 
   function renderCharList() {
     const els = ctx.els;
+    if (avatarObserver) {
+      avatarObserver.disconnect();
+      avatarObserver = null;
+    }
     els.charList.innerHTML = '';
 
     const f = els.filters || { role: '', weapon: '', rarity: '' };
@@ -295,6 +300,7 @@ const AppRoster = (function () {
         const c = ELEMENT_COLOR[char.element];
         row.innerHTML = buildCharItemHTML(char, c, selected);
         row.querySelectorAll('img').forEach(img => { img.draggable = false; });
+        observeAvatar(row);
 
         // 独立的加入/移出队伍按钮
         const toggleBtn = row.querySelector('.char-toggle');
@@ -311,6 +317,33 @@ const AppRoster = (function () {
       els.charList.appendChild(wrap);
     });
   }
+  /* 头像懒加载: 接近视口才设置 src, 减少离屏头像解码 */
+  function observeAvatar(row) {
+    const img = row.querySelector('img[data-src]');
+    if (!img) return;
+
+    if (typeof IntersectionObserver !== 'function') {
+      img.src = img.dataset.src;
+      img.removeAttribute('data-src');
+      return;
+    }
+
+    if (!avatarObserver) {
+      avatarObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          const image = entry.target.querySelector('img[data-src]');
+          if (image) {
+            image.src = image.dataset.src;
+            image.removeAttribute('data-src');
+          }
+          avatarObserver.unobserve(entry.target);
+        });
+      }, { rootMargin: '200px' });
+    }
+    avatarObserver.observe(row);
+  }
+
   /* P1-1: 头像 + 首字 fallback */
   function buildCharItemHTML(char, color, selected) {
     const imgSrc = `assets/avatars/${char.id}.png`;
@@ -318,7 +351,7 @@ const AppRoster = (function () {
     // 用 data-img-fallback 做兜底, 图片不存在就隐藏 img
     return `
       <div class="char-avatar" style="background:${color}">
-        <img src="${imgSrc}" loading="lazy" decoding="async" data-img-fallback="hide">
+        <img data-src="${imgSrc}" loading="lazy" decoding="async" data-img-fallback="hide">
         <span>${initial}</span>
       </div>
       <div class="char-info">

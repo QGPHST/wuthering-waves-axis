@@ -2121,6 +2121,9 @@ body.no-desktop .win-controls { display: none; }
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition: all 0.15s;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 52px;
+  contain: layout paint style;
 }
 
 .char-item:hover { background: var(--bg-hover); border-color: var(--border-hi); }
@@ -2156,6 +2159,9 @@ body.no-desktop .win-controls { display: none; }
   display: block;
   z-index: 1;
 }
+
+/* 懒加载头像: 设置 src 前先隐藏, 避免空白/破图占位 */
+.char-avatar img[data-src] { opacity: 0; }
 
 .char-info { flex: 1; min-width: 0; }
 .char-name {
@@ -2404,8 +2410,11 @@ body.no-desktop .win-controls { display: none; }
   white-space: nowrap;
 }
 
-.tl-step .step-idx {
-  flex-shrink: 0;
+.tl-step[data-step-index]::after {
+  content: attr(data-step-index);
+  position: absolute;
+  top: -6px;
+  left: -6px;
   width: 16px;
   height: 16px;
   border-radius: 4px;
@@ -2416,6 +2425,7 @@ body.no-desktop .win-controls { display: none; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none;
 }
 
 .tl-step:hover { border-color: var(--border-hi); transform: translateY(-2px); }
@@ -2451,16 +2461,41 @@ body.no-desktop .win-controls { display: none; }
   overflow: hidden;
 }
 
+.tl-step .step-avatar[data-initial]::after {
+  content: attr(data-initial);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 0;
+}
+
 .tl-step .step-avatar img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  z-index: 1;
 }
 
-.tl-step .step-label { font-size: 12px; color: var(--ink); font-weight: 500; }
-.tl-step .step-type { font-size: 10px; color: var(--ink-mute); }
+.tl-step .step-label {
+  font-size: 12px;
+  color: var(--ink);
+  font-weight: 500;
+  display: block;
+  min-width: 0;
+}
+
+.tl-step .step-label[data-type]::after {
+  content: attr(data-type);
+  display: block;
+  margin-top: 1px;
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--ink-mute);
+}
 
 /* 切人键帽: 默认跟随队伍槽位（1 / 2 / 3） */
 .tl-step .step-keycap {
@@ -4706,6 +4741,27 @@ textarea:focus-visible {
 .tl-virtual .tl-step {
   content-visibility: auto;
   contain-intrinsic-size: auto 82px;
+  contain: layout paint style;
+}
+
+/* 长轴窗口化: 固定卡宽 + 绝对定位, 只保留可视区附近的卡片 */
+.tl-long .tl-step {
+  width: 112px;
+  min-width: 112px;
+  max-width: 112px;
+}
+
+.tl-long .tl-step .step-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-steps.virtual {
+  display: block;
+  position: relative;
+  min-width: 0;
+  padding: 0;
 }
 .tl-segment-stage.cross-segment {
   border-color: var(--accent);

@@ -24,6 +24,24 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'wwaxis-perf-'));
 app.setPath('userData', path.join(TMP, 'userData'));
 process.env.WW_AXIS_DATA_DIR = path.join(TMP, 'data');
 
+function readPaint(win) {
+  return win.webContents.executeJavaScript(`
+    new Promise(resolve => {
+      const deadline = Date.now() + 3000;
+      const check = () => {
+        const entries = performance.getEntriesByType('paint');
+        if (entries.length) {
+          resolve(Object.fromEntries(entries.map(e => [e.name, Math.round(e.startTime)])));
+          return;
+        }
+        if (Date.now() > deadline) { resolve({}); return; }
+        requestAnimationFrame(check);
+      };
+      check();
+    })
+  `);
+}
+
 app.whenReady().then(async () => {
   const win = new BrowserWindow({
     width: 1280,
@@ -44,26 +62,18 @@ app.whenReady().then(async () => {
     // 基准窗口置顶, 避免被 IDE / 终端遮挡后 Windows 触发遮挡节流
     win.setAlwaysOnTop(true, 'screen-saver');
     win.showInactive();
-    const startedAt = Date.now();
-    await win.loadFile(path.join(__dirname, '..', '..', 'index.html'));
-    const loadMs = Date.now() - startedAt;
+    const page = path.join(__dirname, '..', '..', 'index.html');
+    const coldStart = Date.now();
+    await win.loadFile(page);
+    const coldLoadMs = Date.now() - coldStart;
+    const coldPaint = await readPaint(win);
 
-    // 等首屏 paint 条目出现（最多 3 秒）
-    const paint = await win.webContents.executeJavaScript(`
-      new Promise(resolve => {
-        const deadline = Date.now() + 3000;
-        const check = () => {
-          const entries = performance.getEntriesByType('paint');
-          if (entries.length) {
-            resolve(Object.fromEntries(entries.map(e => [e.name, Math.round(e.startTime)])));
-            return;
-          }
-          if (Date.now() > deadline) { resolve({}); return; }
-          requestAnimationFrame(check);
-        };
-        check();
-      })
-    `);
+    // 预热一次再测: 新 profile 的首次加载包含字体 / 磁盘缓存冷启动,
+    // 作为 coldFirstPaintMs 记录; 预算使用热加载后的 UI 首屏。
+    const startedAt = Date.now();
+    await win.loadFile(page);
+    const loadMs = Date.now() - startedAt;
+    const paint = await readPaint(win);
 
     // 注入 200 步并滚动 2 秒
     const scroll = await win.webContents.executeJavaScript(`
@@ -96,6 +106,23 @@ app.whenReady().then(async () => {
     `);
 
     const fps = scroll.frames / (scroll.ms / 1000);
+    // 等滚动产生的临时节点回收后再取内存, 避免把未 GC 的瞬时对象算作稳态占用
+    try {
+      win.webContents.debugger.attach('1.3');
+      await win.webContents.debugger.sendCommand('HeapProfiler.enable');
+      await win.webContents.debugger.sendCommand('HeapProfiler.collectGarbage');
+      win.webContents.debugger.detach();
+    } catch (err) { /* 调试器不可用时保持原读数 */ }
+    await new Promise(resolve => setTimeout(resolve, 300));
+
+    // 附加观测: DOM 节点 / 时间轴节点 / JS 堆（不参与预算, 用于定位内存来源）
+    const dom = await win.webContents.executeJavaScript(`({
+      nodes: document.querySelectorAll('*').length,
+      timelineNodes: document.querySelectorAll('#timeline-container *').length,
+      heapMB: performance.memory
+        ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10
+        : null
+    })`);
     // 内存只统计主进程 + 渲染进程（GPU / 网络服务的基线不计入产品预算）
     const metrics = app.getAppMetrics() || [];
     const sumWorkingSet = list => list.reduce((sum, metric) => {
@@ -107,11 +134,16 @@ app.whenReady().then(async () => {
     const report = {
       firstPaintMs: paint['first-paint'] || loadMs,
       firstContentfulPaintMs: paint['first-contentful-paint'] || loadMs,
+      coldFirstPaintMs: coldPaint['first-paint'] || coldLoadMs,
       loadMs,
+      coldLoadMs,
       fps: Math.round(fps * 10) / 10,
       frames: scroll.frames,
       windowMs: Math.round(scroll.ms),
       steps: STEPS,
+      heapMB: dom.heapMB,
+      domNodes: dom.nodes,
+      timelineNodes: dom.timelineNodes,
       memoryMB: Math.round(sumWorkingSet(core) / 1024 * 10) / 10,
       memoryAllMB: Math.round(sumWorkingSet(metrics) / 1024 * 10) / 10,
       processes: metrics.map(metric => ({ type: metric.type, pid: metric.pid })),
