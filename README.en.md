@@ -182,10 +182,11 @@ Share:     base64 hash link / 6-digit code (backend)
 - Reads game process memory
 - Injects DLL / hooks game APIs
 - Simulates mouse/keyboard input
-- Registers global hotkeys only while the overlay is visible (play / lock / peek); they are unregistered when the overlay is hidden, closed, or the app exits (the default input mode still uses only a read-only low-level hook)
 - Opens sockets to the game client
 
-The local backend only serves this tool's own files and API on `127.0.0.1`.
+Global hotkeys are registered only while the overlay is visible (play / lock / peek) and are unregistered when the overlay is hidden, closed, or the app exits. The default input mode uses only a read-only low-level hook.
+
+The local backend only serves this tool's own files and API on `127.0.0.1` and rejects cross-site origins.
 The Electron app only adds window-level `alwaysOnTop` with `contextIsolation + sandbox`.
 The only optional outbound request is the update-manifest check, and it runs only
 after a manifest URL is configured in Settings (or via `WWAXIS_UPDATE_URL`).
