@@ -2,7 +2,7 @@
 
 > Rotation planner for **Wuthering Waves**. Zero-runtime-dependency frontend, optional local backend and Electron desktop overlay. Each rotation can be split into a **startup axis (play once)** and a **loop axis (repeat)**.
 >
-> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin/CSP hardening, 128px avatars, isolated performance-benchmark userData; 1398 tests pass.
+> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin/CSP hardening, 128px avatars, isolated performance-benchmark userData; local 250MB memory budget, CI temporarily 280MB; 1398 tests pass.
 
 ---
 
@@ -216,7 +216,7 @@ Input mode loads the system-level **read-only** `uiohook-napi` hook:
 
 ```bash
 npm test                    # unit + Electron integration (1398 checks)
-npm run test:perf           # performance budget (first paint / 200-step scroll / memory)
+npm run test:perf           # performance budget (first paint / 200-step scroll / memory; local 250MB, CI 280MB)
 npm run data:pack           # regenerate the built-in character pack from characters.js
 npm run test:unit           # .wwaxis (132)
 npm run test:unit:runtime   # playback state machine (194)

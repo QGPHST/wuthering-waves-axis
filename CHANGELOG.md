@@ -152,7 +152,7 @@
 - **轴文件目录可自定义**：轴文件管理页新增「更改目录 / 恢复默认目录」，目录写入 `overlay-settings.json` 的 `files.axisDir`；新增 IPC `axis-files:choose-dir` / `axis-files:set-dir` / `axis-files:reset-dir`，只接受绝对路径并做可写检测；列表、保存、导入、删除与悬浮窗切轴全部跟随新目录，切换不会移动已有文件
 - **编辑界面按钮收敛**：编辑轴页动作栏把「队伍编成 / 配队推荐 / 生成推荐轴 / 清空队伍」收进「队伍」下拉、把「清空轴」移入「文件」下拉；全屏轴编辑面板移除了重复的「保存启动轴 / 保存循环轴」（轴内容本来就自动保存）与底部快捷拖入栏（与左侧角色技能图标重复），「保存队伍轴 / 添加注释 / 清空轴」统一收进「更多」，设置轴长按钮并入输入框，关闭面板改为图标按钮
 - **结构收尾**：`timeline.js` 拆渲染层、`app-axis-editor.js` 拆右键菜单与选择条、`desktop/main.js` 按 IPC 分组；新增结构预算单测，全部模块有效代码 ≤ 500 行
-- **性能预算 CI**：`npm run test:perf` 校验首屏 < 700ms、200 步滚动 ≥ 55fps、内存 < 250MB，结果写 `tests/perf/report.json`
+- **性能预算 CI**：`npm run test:perf` 校验首屏 < 700ms、200 步滚动 ≥ 55fps、内存 < 250MB（本地；CI 临时 280MB，待项目优化后调回），结果写 `tests/perf/report.json`
 - **新增单测**：v4 68 项、备份 49 项、i18n / 角色包 49 项、recommend 30 项、character-kits 38 项、data-validate 25 项、theme 43 项、team-axis 55 项、axis-files 13 项、结构预算 7 项
 - 测试：1398 项全绿（单测 1148 + 集成 250）；悬浮窗交互、快捷键、录制与 4.0 数据同步的用例见 [changelogs/1.0.2.md](changelogs/1.0.2.md#测试)
 
@@ -163,7 +163,7 @@
 - **本地后端安全加固**：Host 必须是回环地址且端口与监听端口一致（防 DNS rebinding）；Origin 只允许无 Origin、`file://` 的 `null` 与本机回环来源，跨站返回 403；CORS 不再 `*`；所有响应增加 CSP、nosniff、X-Frame-Options、Referrer-Policy、Permissions-Policy
 - **CSP 图片兜底**：新增 `js/image-fallback.js`，把 9 处内联 `onerror` 改为 `data-img-fallback`，缺图时仍能移除 / 隐藏 / 显示首字 / 切换兜底图
 - **头像压缩**：61 张头像 256×256 → 128×128（7.27 MB → 2.25 MB，解码内存约 15.6 MB → 3.8 MB）；最大显示 64px，128 仍覆盖 2x 屏
-- **性能基准隔离**：`tests/perf/measure.js` 使用独立临时 userData，避免上一次基准留下的 200 步草稿污染内存读数；1.0.2 维护更新实测首屏 604–612ms、200 步滚动 60.5–60.7fps、内存 246.5–247MB，250MB 红线保持
+- **性能基准隔离**：`tests/perf/measure.js` 使用独立临时 userData，避免上一次基准留下的 200 步草稿污染内存读数；1.0.2 维护更新实测首屏 604–612ms、200 步滚动 60.5–60.7fps、内存 246.5–247MB；本地 250MB 红线保持，CI 临时放宽到 280MB（待优化后调回）
 - **测试**：新增 `tests/unit/server-security.test.js` 15 项；单测 25 套 1148 项 + Electron 集成 250 项 = **1398 项全绿**
 - **版本管理**：初始化 Git 仓库并建立 1.0.2 基线（tag `v1.0.2`）；CI 继续跑 `npm test` + `npm run test:perf`
 
