@@ -166,6 +166,7 @@
 - **性能基准隔离**：`tests/perf/measure.js` 使用独立临时 userData，避免上一次基准留下的 200 步草稿污染内存读数；1.0.2 维护更新实测首屏 604–612ms、200 步滚动 60.5–60.7fps、内存 246.5–247MB；本地 250MB 红线保持，CI 临时放宽到 280MB（待优化后调回）
 - **内存优化（阶段 1/2）**：主编辑器长轴改为窗口化渲染（>80 步只保留可视区 + 8 张缓冲，固定 112px 卡宽 + 10px 槽位）；角色列表头像改为 `IntersectionObserver` 懒加载；时间轴卡片用伪元素替代序号 / 类型 / 首字节点；实测 DOM 约 3,901 → 1,835，200 步时间轴节点 2,024 → 137，本地内存 246–249MB → 221–235MB（GC 后中位数约 224MB）
 - **首屏口径**：perf report 新增 `heapMB / domNodes / timelineNodes / coldFirstPaintMs`；首屏预算改为热加载口径，冷 profile 首次加载单独记录，避免新 profile 字体 / 磁盘冷缓存造成 CI 误判
+- **结构优化**：`app-roster.js` 把角色 tooltip 拆到 `app-roster-tooltip.js`（有效行 486 → 433）；模块契约测试补强关键脚本顺序、重复引入与跨模块调用检查；全部业务模块仍 ≤ 500 行，最大为 `main.js` 454 行
 - **测试**：新增 `tests/unit/server-security.test.js` 15 项；单测 25 套 1148 项 + Electron 集成 250 项 = **1398 项全绿**
 - **版本管理**：初始化 Git 仓库并建立 1.0.2 基线（tag `v1.0.2`）；CI 继续跑 `npm test` + `npm run test:perf`
 

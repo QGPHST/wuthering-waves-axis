@@ -33,6 +33,7 @@ const AppRoster = (function () {
     categoryMode = view.category;
     expandedCategories = new Set(view.expanded);
     AppRosterMechanics.init({ els: ctx.els, getTeam: () => ctx.getTeam() });
+    AppRosterTooltip.init({ els: ctx.els });
   }
 
   function team() { return ctx.getTeam(); }
@@ -293,9 +294,9 @@ const AppRoster = (function () {
         });
 
         // Tooltip
-        row.addEventListener('mouseenter', (e) => showTooltip(e, char));
-        row.addEventListener('mousemove', (e) => moveTooltip(e));
-        row.addEventListener('mouseleave', () => hideTooltip());
+        row.addEventListener('mouseenter', (e) => AppRosterTooltip.show(e, char));
+        row.addEventListener('mousemove', (e) => AppRosterTooltip.move(e));
+        row.addEventListener('mouseleave', () => AppRosterTooltip.hide());
 
         const c = ELEMENT_COLOR[char.element];
         row.innerHTML = buildCharItemHTML(char, c, selected);
@@ -306,7 +307,7 @@ const AppRoster = (function () {
         const toggleBtn = row.querySelector('.char-toggle');
         toggleBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          hideTooltip();
+          AppRosterTooltip.hide();
           toggleChar(char.id);
         });
 
@@ -386,7 +387,7 @@ const AppRoster = (function () {
   /* ---------- 角色详情弹窗（已拆分到 app-char-detail.js） ---------- */
 
   function openCharDetail(charId) {
-    hideTooltip();
+    AppRosterTooltip.hide();
     return AppCharDetail.open(charId);
   }
 
@@ -394,68 +395,6 @@ const AppRoster = (function () {
 
   function refreshChainStatus() {
     AppRosterMechanics.render();
-  }
-
-  /* ---------- Tooltip ---------- */
-
-  function showTooltip(e, char) {
-    const t = ctx.els.tooltip;
-    const color = ELEMENT_COLOR[char.element];
-    const imgSrc = `assets/avatars/${char.id}.png`;
-    const tags = (char.systemTags && char.systemTags.length) ? char.systemTags : (char.marks || []);
-    const tagChips = tags.map(tag => `<span class="tt-chip marks">${tag}</span>`).join('');
-
-    t.style.setProperty('--tt-color', color);
-    t.innerHTML = `
-      <div class="tt-header">
-        <div class="tt-avatar" style="background:${color};border-color:${color}88">
-          <img src="${imgSrc}" loading="lazy" decoding="async" data-img-fallback="hide">
-          <span>${char.name[0]}</span>
-        </div>
-        <div class="tt-head">
-          <div class="tt-title">${char.name}<span class="tt-rarity r${char.rarity}" title="${char.rarity} 星"><i class="rarity-star" aria-hidden="true"></i>${char.rarity}</span></div>
-          <div class="tt-sub">
-            <span style="color:${elementInkColor(char.element)}">${ELEMENT_LABEL[char.element]}</span>
-            <span class="tt-sep">·</span>${WEAPON_LABEL[char.weapon] || char.weapon}
-            <span class="tt-sep">·</span><span class="tt-role">${char.role_label}</span>
-          </div>
-        </div>
-      </div>
-      ${tagChips ? `
-        <div class="tt-section">
-          <div class="tt-section-title">机制 / 体系</div>
-          <div class="tt-chips">${tagChips}</div>
-        </div>` : ''}
-      ${(char.notes && char.notes.length) ? `
-        <div class="tt-section">
-          <div class="tt-section-title">备注</div>
-          <div class="tt-notes">${char.notes.map((n, i) => `<div class="${i === 0 ? 'is-lead' : ''}">${n}</div>`).join('')}</div>
-        </div>` : ''}
-    `;
-
-    t.classList.add('on');
-    positionTooltip(e);
-  }
-
-  function moveTooltip(e) { positionTooltip(e); }
-
-  function positionTooltip(e) {
-    const t = ctx.els.tooltip;
-    const pad = 14;
-    let x = e.clientX + pad;
-    let y = e.clientY + pad;
-    const w = t.offsetWidth;
-    const h = t.offsetHeight;
-    if (x + w > window.innerWidth - 8)  x = e.clientX - w - pad;
-    if (y + h > window.innerHeight - 8) y = e.clientY - h - pad;
-    if (x < 8) x = 8;
-    if (y < 8) y = 8;
-    t.style.left = x + 'px';
-    t.style.top  = y + 'px';
-  }
-
-  function hideTooltip() {
-    if (ctx.els.tooltip) ctx.els.tooltip.classList.remove('on');
   }
 
   /* ---------- 配队推荐 ---------- */
@@ -588,8 +527,8 @@ const AppRoster = (function () {
     // （AppCharDetail.bindEvents / AppRecommendUI.bindEvents）
 
     // Tooltip 全局关闭
-    document.addEventListener('click', () => hideTooltip());
-    window.addEventListener('scroll', () => hideTooltip(), true);
+    document.addEventListener('click', () => AppRosterTooltip.hide());
+    window.addEventListener('scroll', () => AppRosterTooltip.hide(), true);
     // 窗口尺寸变化后重新对齐分类滑块
     window.addEventListener('resize', () => updateViewIndicator(false));
 

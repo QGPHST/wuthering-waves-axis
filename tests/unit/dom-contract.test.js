@@ -105,7 +105,7 @@ check('js/ 与 data/ 下的脚本都被 index.html 引入', () => {
   assert(notIncluded.length === 0, '未引入: ' + notIncluded.join(', '));
 });
 
-check('data 层脚本排在业务模块之前', () => {
+check('脚本顺序正确（data 在前、关键依赖先后、无重复）', () => {
   // theme.js 在 head 里先行加载（不依赖 data），其余业务模块都必须排在 data 之后
   const businessJs = frontJs.filter(rel => rel !== 'js/theme.js');
   const lastData = Math.max(...dataJs.map(rel => scriptSrcs.indexOf(rel)));
@@ -113,6 +113,26 @@ check('data 层脚本排在业务模块之前', () => {
     .map(rel => scriptSrcs.indexOf(rel))
     .filter(i => i >= 0));
   assert(lastData < firstBusiness, `data 最后 ${lastData} 应在业务模块首个 ${firstBusiness} 之前`);
+
+  assert(new Set(scriptSrcs).size === scriptSrcs.length,
+    '存在重复引入: ' + scriptSrcs.filter((s, i) => scriptSrcs.indexOf(s) !== i).join(', '));
+
+  const before = (a, b) => {
+    const ia = scriptSrcs.indexOf(a);
+    const ib = scriptSrcs.indexOf(b);
+    return ia >= 0 && ib >= 0 && ia < ib;
+  };
+  assert(before('js/timeline-virtual.js', 'js/timeline-render.js'),
+    'timeline-virtual.js 必须在 timeline-render.js 之前');
+  assert(before('js/app-roster-tooltip.js', 'js/app-roster.js'),
+    'app-roster-tooltip.js 必须在 app-roster.js 之前');
+  assert(before('js/image-fallback.js', 'js/main.js'),
+    'image-fallback.js 必须在 main.js 之前');
+
+  const renderSrc = fs.readFileSync(path.join(ROOT, 'js/timeline-render.js'), 'utf8');
+  const rosterSrc = fs.readFileSync(path.join(ROOT, 'js/app-roster.js'), 'utf8');
+  assert(/TimelineVirtual\./.test(renderSrc), 'timeline-render.js 未调用 TimelineVirtual');
+  assert(/AppRosterTooltip\./.test(rosterSrc), 'app-roster.js 未调用 AppRosterTooltip');
 });
 
 check('main.js 是最后一个脚本', () => {

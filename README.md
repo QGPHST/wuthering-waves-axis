@@ -512,7 +512,7 @@ npm run dist:setup   # 安装版 exe → dist/WWAxis-1.0.2-setup.exe
 
 - 用 `const` / `let`，不用 `var`
 - 模块用 IIFE 暴露单一全局（`App`、`AppShell`、`AppStepPanel`、`AppOverlay`、`AppRoster`、`AppSettings`、`AppAxisIO`、`AppExport`、`InputCapture`、`Timeline`、`AxisFile`、`Share`、`Storage`、`Simulator`、`Recommend`、`Api`、`Theme`）
-- 单文件有效代码 ≤ 500 行：当前最大为 `app-roster.js` 457 行，`main.js` 454 行、`app-settings.js` 448 行、`app-shell.js` 448 行；队伍列表弹窗已独立到 `app-team-list.js`，`structure-budget` 单测守住红线（见 `更新计划.md`）
+- 单文件有效代码 ≤ 500 行：当前最大为 `main.js` 454 行，`app-shell.js` 451 行、`app-settings.js` 448 行、`app-roster.js` 433 行；角色 tooltip 已独立到 `app-roster-tooltip.js`，`structure-budget` 单测守住红线（见 `更新计划.md`）
 - 角色数据必填字段：`id name rarity element weapon`，`role` 与 `roles` 至少提供一个；`[marks] [notes] [systems] [aliases] [forms] [version] [tier]` 可选；E / R 冷却统一写在 `CHARACTER_CD_ROWS`；`rotation/skills/kit` 等其余字段由 `character-index.js` 自动补全或从 `character-kits.js` 挂载
 - 版本变更：在 `changelogs/` 新增对应 `版本号.md`，同步 `CHANGELOG.md`、`package.json` 版本号与 `更新路线图.md` 基线
 
