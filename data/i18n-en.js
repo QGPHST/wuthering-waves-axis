@@ -564,6 +564,7 @@ const I18N_EN_UI = {
   "湮灭": "Havoc",
   "衍射": "Spectro",
   "闪避": "Dodge",
+  "跳跃": "Jump",
   "角色切换": "Character switch",
   "切换角色": "Switch character",
   "未知": "Unknown",

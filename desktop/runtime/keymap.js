@@ -20,6 +20,7 @@ const ACTION_DURATION = {
   normal: 0.2,
   heavy: 0.3,
   dodge: 0.3,
+  jump: 0.3,
   resonance: 1.6,
   echo: 0.1,
   assist: 1.2,
@@ -34,7 +35,7 @@ const INPUT_RE = new RegExp('^(?:(?:Ctrl|Shift|Alt)\\+)?' + BASE_INPUT + '$');
 
 const INPUT_LABEL = {
   Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB', Mouse3: '侧键1', Mouse4: '侧键2',
-  Space: 'Space', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab'
+  Space: '空格', Enter: 'Enter', Escape: 'Esc', Tab: 'Tab'
 };
 
 // P3: 默认可自定义键位（设置 → 键位）
@@ -122,6 +123,7 @@ function defaultInput(step, team) {
       case 'normal':
       case 'heavy':      return 'Mouse0';
       case 'dodge':      return ['ShiftLeft', 'Mouse2'];  // 闪避：Shift 或鼠标右键
+      case 'jump':       return 'Space';   // 跳跃：空格
       case 'resonance':  return 'KeyE';
       case 'echo':       return 'KeyQ';
       case 'ultimate':   return 'KeyR';

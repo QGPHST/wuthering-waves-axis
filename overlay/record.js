@@ -20,7 +20,8 @@ const OverlayRecord = (function () {
     echo: 'Q',
     ultimate: 'R',
     assist: '协奏',
-    dodge: '闪避'
+    dodge: '闪避',
+    jump: '跳跃'
   };
 
   let panel = null;

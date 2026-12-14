@@ -23,13 +23,14 @@ const AxisFile = (function () {
   const MAX_STEPS = 200;          // 每段上限
   const MAX_NAME = 60;
 
-  const ACTIONS = ['normal', 'heavy', 'dodge', 'resonance', 'echo', 'assist', 'ultimate'];
+  const ACTIONS = ['normal', 'heavy', 'dodge', 'jump', 'resonance', 'echo', 'assist', 'ultimate'];
 
   // 与 js/simulator.js 的耗时保持一致（仅用于文件内 duration 默认值）
   const ACTION_DURATION = {
     normal: 0.2,
     heavy: 0.3,
     dodge: 0.3,
+    jump: 0.3,
     resonance: 1.6,
     echo: 0.1,
     assist: 1.2,
@@ -43,7 +44,8 @@ const AxisFile = (function () {
   const INPUT_RE = new RegExp('^(?:(?:Ctrl|Shift|Alt)\\+)?' + BASE_INPUT + '$');
 
   const INPUT_LABEL = {
-    Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB', Mouse3: '侧键1', Mouse4: '侧键2'
+    Mouse0: 'LMB', Mouse1: 'MMB', Mouse2: 'RMB', Mouse3: '侧键1', Mouse4: '侧键2',
+    Space: '空格'
   };
 
   /* ---------- 小工具 ---------- */
@@ -86,6 +88,7 @@ const AxisFile = (function () {
         case 'normal':
         case 'heavy':      return 'Mouse0';
         case 'dodge':      return ['ShiftLeft', 'Mouse2'];  // 闪避：Shift 或鼠标右键
+        case 'jump':       return 'Space';   // 跳跃：空格
         case 'resonance':  return 'KeyE';
         case 'echo':       return 'KeyQ';
         case 'ultimate':   return 'KeyR';

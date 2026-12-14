@@ -27,6 +27,7 @@ const StepModel = (function () {
     normal:    { label: '普攻', defaultDuration: 0.2, category: 'attack' },
     heavy:     { label: '重击', defaultDuration: 0.3, category: 'attack', supportsHold: true },
     dodge:     { label: '闪避', defaultDuration: 0.3, category: 'move' },
+    jump:      { label: '跳跃', defaultDuration: 0.3, category: 'move' },
     resonance: { label: '共鸣技能', defaultDuration: 1.6, category: 'skill' },
     echo:      { label: '声骸技能', defaultDuration: 0.1, category: 'skill' },
     assist:    { label: '协奏技能', defaultDuration: 1.2, category: 'switch' },

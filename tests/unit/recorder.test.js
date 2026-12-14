@@ -208,6 +208,17 @@ clock = 5000;
 const mouseStopped = Recorder.stop('manual');
 eq('鼠标操作时长按间隔计时', mouseStopped.steps.map(s => s.duration), [1, 1, 1]);
 
+/* ---------- 通用动作 ---------- */
+
+section('通用动作');
+
+begin({ startSlot: 1 });
+clock = 2000;
+down('Space');
+up('Space');
+eq('空格记为跳跃', Recorder.status().recent[0].action, 'jump');
+eq('跳跃只记一步', Recorder.status().count, 1);
+
 /* ---------- 自定义键位 ---------- */
 
 section('自定义键位');

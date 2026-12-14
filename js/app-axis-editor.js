@@ -181,7 +181,8 @@ const AppAxisEditor = (function () {
         { action: 'ultimate',   label: '解放 R', sub: getSkillCdLabel(char.skills.ultimate) },
         { action: 'normal',     label: '普攻',   sub: '普通攻击' },
         { action: 'heavy',      label: '重击',   sub: '蓄力重击' },
-        { action: 'dodge',      label: '闪避',   sub: 'Shift / 鼠标右键' }
+        { action: 'dodge',      label: '闪避',   sub: 'Shift / 鼠标右键' },
+        { action: 'jump',       label: '跳跃',   sub: '空格' }
       ];
 
       skills.forEach(s => {

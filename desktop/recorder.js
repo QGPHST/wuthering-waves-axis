@@ -74,6 +74,9 @@ function buildActionMap(keymap) {
   put('ShiftRight', 'dodge');
   put('Mouse2', 'dodge');
 
+  // 跳跃同样没有独立键位配置，沿用默认空格
+  put('Space', 'jump');
+
   return map;
 }
 

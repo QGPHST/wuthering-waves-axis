@@ -2,7 +2,7 @@
 
 > Rotation planner for **Wuthering Waves**. Zero-runtime-dependency frontend, optional local backend and Electron desktop overlay. Each rotation can be split into a **startup axis (play once)** and a **loop axis (repeat)**.
 >
-> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin/CSP hardening, 128px avatars, isolated performance-benchmark userData, long-axis windowed rendering + roster avatar lazy loading (local memory median ~224MB, post-GC steady state); local 250MB / CI 280MB budgets; 1398 tests pass.
+> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin/CSP hardening, 128px avatars, isolated performance-benchmark userData, long-axis windowed rendering + roster avatar lazy loading (local memory median ~224MB, post-GC steady state); local 250MB / CI 280MB budgets; 1407 tests pass.
 
 ---
 
@@ -53,7 +53,7 @@ npm run dist:setup   # installer   → dist/WWAxis-1.0.2-setup.exe
 - 61 characters (49 five-star + 12 four-star), grouped by 6 elements, aligned with the 4.0 character archive
 - Fixed 3-member team selection
 - **Per-team axis**: each saved team keeps its own startup + loop axis; switching teams swaps the axis, creating a team starts from an empty axis, and the top-left axis name is a read-only mirror of the current team name
-- **Input recording**: from the axis editor, confirm the in-game team order, pick a starting slot (or wait for the first 1/2/3), then play; the overlay shows a high-contrast recording panel with the current character and recent steps, records keyboard and mouse inputs (LMB / RMB / Shift) plus switch keys, and turns the session into an axis when stopped by the overlay button or **F9**. Split the startup axis at any step to create the loop axis
+- **Input recording**: from the axis editor, confirm the in-game team order, pick a starting slot (or wait for the first 1/2/3), then play; the overlay shows a high-contrast recording panel with the current character and recent steps, records keyboard and mouse inputs (LMB / RMB / Shift / Space) plus switch keys, and turns the session into an axis when stopped by the overlay button or **F9**. Split the startup axis at any step to create the loop axis
 - **Save team axis**: the team bar saves the current team + axis as a local `.wwaxis` file; if a file with the same team name exists, it asks whether to replace it
 - **Axis files**: list local `.wwaxis` files, save the current axis, add / delete files, open the folder, and **change or reset the storage folder**; the chosen folder is used by saving, importing, deleting and the overlay's axis switcher (existing files are not moved)
 - **Axis editor header**: the whole header can drag the window (buttons and inputs stay clickable) and includes minimize / maximize / close controls; the toolbar only keeps team list / record / More (save team axis, add note, clear axis), with target length as an inline input and automatic draft saving
@@ -69,7 +69,7 @@ npm run dist:setup   # installer   → dist/WWAxis-1.0.2-setup.exe
 - Fullscreen playback with keyboard controls
 - **Transparent desktop overlay**: borderless unified panel (phase chip / axis name / progress / controls / edit bar / dual-segment track / status bar), pointer lock, three-layer opacity (all can reach fully transparent; at 0 background the top-right controls fade out until hovered or editing), proportional edge-drag window resize (980:200) with size memory, whole-track content scale that keeps card gaps and connector arrows evenly spaced and keeps every edit-bar slider reachable, per-display position memory, click-through when locked, optional animation off / character-name hidden
 - **Overlay playback**: 3-2-1 countdown → startup axis once → seamless loop axis (continues immediately at loop step 1 by default; optional 3s restart countdown); manual Next on the last loop step wraps back to step 1; **customizable overlay hotkeys (default F7 / F6 / F5) start-pause, lock-unlock and temporary hide** — F1–F24 alone or any key with Ctrl / Alt / Shift, clear an input in Settings to disable, registered only while the overlay is visible; read-only input follow by default (E / Q / LMB / 1-3) with wrong-key shake, one-click switch to safe timed mode in the action bar
-- **Keybinds & feel**: capture custom keys, step-level `input` override, up to 3 extra inputs (`inputs`, keyboard or mouse), one-click F10 manual confirmation (for skills whose release cannot be detected), and `hint`; heavy attack via long-press (default 0.3s), 200ms input buffer; timeout advance and mismatch feedback (warn / loose / ignore-and-advance) global or per-axis; temporary hide via the overlay hotkey (default F5, rebindable / clearable) or the 👁 button in any mode
+- **Keybinds & feel**: capture custom keys, step-level `input` override, up to 3 extra inputs (`inputs`, keyboard or mouse), one-click F10 manual confirmation (for skills whose release cannot be detected), and `hint`; heavy attack via long-press (default 0.3s), 200ms input buffer; universal Dodge (Shift / RMB) and Jump (Space) actions for every character; timeout advance and mismatch feedback (warn / loose / ignore-and-advance) global or per-axis; temporary hide via the overlay hotkey (default F5, rebindable / clearable) or the 👁 button in any mode
 - **Mouse team-slot switch**: optional read-only click detection on the in-game team bar; clicking slot 1/2/3 is treated as the matching switch key, with adjustable x / y / gap / radius and a cursor test button
 - 60 character avatars + 61 skill icon sets included, with text fallback (赞妮 currently falls back to text)
 - **Collapsible roster**: character list grouped by element or rarity (toggle at sidebar top), categories collapsed by default with remembered state; serif display names, sans-serif weapon labels, and self-drawn gold/purple star badges
@@ -215,7 +215,7 @@ Input mode loads the system-level **read-only** `uiohook-napi` hook:
 ## Testing
 
 ```bash
-npm test                    # unit + Electron integration (1398 checks)
+npm test                    # unit + Electron integration (1407 checks)
 npm run test:perf           # performance budget (first paint / 200-step scroll / memory; local 250MB, CI 280MB)
 npm run data:pack           # regenerate the built-in character pack from characters.js
 npm run test:unit           # .wwaxis (132)

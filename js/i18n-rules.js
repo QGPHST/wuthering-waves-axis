@@ -78,6 +78,7 @@ const I18N_RULES = (function () {
     [/^切人键 (\d+) · 角色切换$/, (m, n) => `Switch key ${n} · Character switch`],
     [/^(.+) \(([A-Z])\)$/, (m, label, key) => `${tr(label)} (${key})`],
     [/^闪避 \(Shift \/ 右键\)$/, () => 'Dodge (Shift / RMB)'],
+    [/^跳跃 \(Space\)$/, () => 'Jump (Space)'],
     [/^已保存 (\d+) \/ (\d+) 只队伍$/, (m, a, b) => `Saved ${a} / ${b} teams`],
     [/^已保存 (.+)$/, (m, value) => `Saved ${value}`],
     [/^启动 (\d+) ×1 · 循环 (\d+) ↻ · (.+) · (\d+) 人$/,

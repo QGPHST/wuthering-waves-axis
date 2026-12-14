@@ -10,7 +10,7 @@
 
 **悬浮窗增强、4.0 数据同步与英文界面版：快捷键自定义 / 缩放不丢控件 / 动作栏拖动 + 61 角色 4.0 档案 + 118 支配队 + 全英文界面与中英排版 + 英文角色栏修复。** 数据结构不变（`.wwaxis` v4 / 分享链接 v2 / `overlay-settings.json` schema 4）。
 
-**2026-12-14 维护更新**：Electron 45 / electron-builder 26、本地后端 Host / Origin / CSP 安全加固、头像压缩到 128px、性能基准隔离 userData；全量测试 1398 项与性能预算通过。
+**2026-12-14 维护更新**：Electron 45 / electron-builder 26、本地后端 Host / Origin / CSP 安全加固、头像压缩到 128px、性能基准隔离 userData；全量测试 1407 项与性能预算通过。
 
 ### 4.0 角色数据同步
 
@@ -154,7 +154,7 @@
 - **结构收尾**：`timeline.js` 拆渲染层、`app-axis-editor.js` 拆右键菜单与选择条、`desktop/main.js` 按 IPC 分组；新增结构预算单测，全部模块有效代码 ≤ 500 行
 - **性能预算 CI**：`npm run test:perf` 校验首屏 < 700ms、200 步滚动 ≥ 55fps、内存 < 250MB（本地；CI 临时 280MB，待项目优化后调回），结果写 `tests/perf/report.json`
 - **新增单测**：v4 68 项、备份 49 项、i18n / 角色包 49 项、recommend 30 项、character-kits 38 项、data-validate 25 项、theme 43 项、team-axis 55 项、axis-files 13 项、结构预算 7 项
-- 测试：1398 项全绿（单测 1148 + 集成 250）；悬浮窗交互、快捷键、录制与 4.0 数据同步的用例见 [changelogs/1.0.2.md](changelogs/1.0.2.md#测试)
+- 测试：1407 项全绿（单测 1157 + 集成 250）；悬浮窗交互、快捷键、录制与 4.0 数据同步的用例见 [changelogs/1.0.2.md](changelogs/1.0.2.md#测试)
 
 ### 维护更新（2026-12-14）
 
@@ -167,7 +167,8 @@
 - **内存优化（阶段 1/2）**：主编辑器长轴改为窗口化渲染（>80 步只保留可视区 + 8 张缓冲，固定 112px 卡宽 + 10px 槽位）；角色列表头像改为 `IntersectionObserver` 懒加载；时间轴卡片用伪元素替代序号 / 类型 / 首字节点；实测 DOM 约 3,901 → 1,835，200 步时间轴节点 2,024 → 137，本地内存 246–249MB → 221–235MB（GC 后中位数约 224MB）
 - **首屏口径**：perf report 新增 `heapMB / domNodes / timelineNodes / coldFirstPaintMs`；首屏预算改为热加载口径，冷 profile 首次加载单独记录，避免新 profile 字体 / 磁盘冷缓存造成 CI 误判
 - **结构优化**：`app-roster.js` 把角色 tooltip 拆到 `app-roster-tooltip.js`（有效行 486 → 433）；模块契约测试补强关键脚本顺序、重复引入与跨模块调用检查；全部业务模块仍 ≤ 500 行，最大为 `main.js` 454 行
-- **测试**：新增 `tests/unit/server-security.test.js` 15 项；单测 25 套 1148 项 + Electron 集成 250 项 = **1398 项全绿**
+- **通用「跳跃」动作**：新增 `jump` 步骤类型（默认键 `Space`、默认耗时 0.3s、不叠异常层数），角色技能面板 / 角色详情 / 轴编辑面板（每人第 9 个图标）/ 步骤详情 / 悬浮窗与导出全部接入；录制时按空格记为跳跃，`.wwaxis` 校验放行 `jump`，分享链接新增 `j` 编码；新增 `assets/icons/actions/jump.svg`（动作 SVG 9 → 10）
+- **测试**：新增 `tests/unit/server-security.test.js` 15 项；单测 25 套 1157 项 + Electron 集成 250 项 = **1407 项全绿**
 - **版本管理**：初始化 Git 仓库并建立 1.0.2 基线（tag `v1.0.2`）；CI 继续跑 `npm test` + `npm run test:perf`
 
 ---

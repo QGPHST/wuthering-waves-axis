@@ -14,7 +14,7 @@ const Share = (function () {
 
   // 动作 → 字母编号（q = 声骸, Q = 共鸣解放; 保持旧链接可解析）
   const ACTION_CODES = {
-    normal: 'n', heavy: 'h', dodge: 'd', resonance: 'E', assist: 'A', echo: 'q', ultimate: 'Q'
+    normal: 'n', heavy: 'h', dodge: 'd', jump: 'j', resonance: 'E', assist: 'A', echo: 'q', ultimate: 'Q'
   };
   const ACTION_DECODES = Object.fromEntries(
     Object.entries(ACTION_CODES).map(([k, v]) => [v, k])

@@ -21,6 +21,7 @@ const AppCharDetail = (function () {
     { action: 'normal',    label: '普攻',     key: 'LMB' },
     { action: 'heavy',     label: '重击',     key: 'LMB 长按' },
     { action: 'dodge',     label: '闪避',     key: 'Shift / 右键' },
+    { action: 'jump',      label: '跳跃',     key: 'Space' },
     { action: 'resonance', label: '共鸣技能', key: 'E' },
     { action: 'echo',      label: '声骸技能', key: 'Q' },
     { action: 'assist',    label: '协奏技能', key: '切人自动' },

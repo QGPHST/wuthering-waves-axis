@@ -130,6 +130,16 @@ const AppSkillsPanel = (function () {
         dragPayload: { type: 'skill', charId, action: 'dodge' }
       }));
 
+      // 跳跃（通用按键: 空格）
+      grid.appendChild(createSkillCard({
+        label: '跳跃 (Space)',
+        subLabel: '通用动作',
+        iconBg: color,
+        iconText: '跳',
+        iconSrc: resolveSkillIcon(charId, 'jump'),
+        dragPayload: { type: 'skill', charId, action: 'jump' }
+      }));
+
       els.skillsPanel.appendChild(grid);
     });
   }

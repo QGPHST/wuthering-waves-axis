@@ -97,6 +97,14 @@ const custom = S.decodeAxis(S.encodeAxis({
 }));
 eq('自定义按键保留', custom.loopSteps[0].input, 'KeyR');
 
+const jumped = S.decodeAxis(S.encodeAxis({
+  team: ['yinlin'],
+  startupSteps: [],
+  loopSteps: [{ type: 'skill', charId: 'yinlin', action: 'jump', input: 'Space' }]
+}));
+eq('跳跃动作往返保留', jumped.loopSteps[0].action, 'jump');
+eq('跳跃键位往返保留', jumped.loopSteps[0].input, 'Space');
+
 // 兼容只传 steps 的旧调用: 全部进循环轴
 const legacyCall = S.decodeAxis(S.encodeAxis({
   team: ['yinlin'],

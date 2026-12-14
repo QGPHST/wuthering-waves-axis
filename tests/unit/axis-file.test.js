@@ -96,6 +96,7 @@ eq('共鸣技能 → KeyE', A.defaultInput({ type: 'skill', action: 'resonance' 
 eq('声骸技能 → KeyQ', A.defaultInput({ type: 'skill', action: 'echo' }, TEAM), 'KeyQ');
 eq('共鸣解放 → KeyR', A.defaultInput({ type: 'skill', action: 'ultimate' }, TEAM), 'KeyR');
 eq('闪避 → Shift + 右键', A.defaultInput({ type: 'skill', action: 'dodge' }, TEAM).join(','), 'ShiftLeft,Mouse2');
+eq('跳跃 → 空格', A.defaultInput({ type: 'skill', action: 'jump' }, TEAM), 'Space');
 eq('协奏技能 → 无独立按键', A.defaultInput({ type: 'skill', action: 'assist' }, TEAM), '');
 eq('未知技能动作 → Mouse0 兜底', A.defaultInput({ type: 'skill', action: 'weird' }, TEAM), 'Mouse0');
 eq('切到队伍第 2 位 → Digit2', A.defaultInput({ type: 'switch', to: 'changli' }, TEAM), 'Digit2');
@@ -197,6 +198,12 @@ eq('闪避动作保留', dodge.action, 'dodge');
 eq('闪避默认耗时 0.3', dodge.duration, 0.3);
 eq('闪避默认 Shift + 鼠标右键', (dodge.inputs || []).join(','), 'ShiftLeft,Mouse2');
 eq('闪避键帽文案', A.formatInputLabel(dodge.inputs), 'Shift / RMB');
+
+const jump = A.normalizeStep({ type: 'skill', charId: 'yinlin', action: 'jump' }, TEAM);
+eq('跳跃动作保留', jump.action, 'jump');
+eq('跳跃默认耗时 0.3', jump.duration, 0.3);
+eq('跳跃默认空格', jump.input, 'Space');
+eq('跳跃键帽文案', A.formatInputLabel(jump.input), '空格');
 eq('duration 负数 → 0', A.normalizeStep({ ...validStep(), duration: -5 }, TEAM).duration, 0);
 eq('duration 超限 → 60', A.normalizeStep({ ...validStep(), duration: 999 }, TEAM).duration, 60);
 eq('note 文本截断 200', A.normalizeStep({ type: 'note', text: 'y'.repeat(300) }, TEAM).text.length, 200);

@@ -17,6 +17,7 @@ const Simulator = (function () {
     normal:    0.2,
     heavy:     0.3,
     dodge:     0.3,
+    jump:      0.3,
     resonance: 1.6,
     echo:      0.1,
     assist:    1.2,
@@ -37,6 +38,7 @@ const Simulator = (function () {
     normal:    1,
     heavy:     1,
     dodge:     0,
+    jump:      0,
     resonance: 2,
     assist:    1,
     ultimate:  3

@@ -73,6 +73,7 @@ const ACTION_LABEL = {
   normal:    '普攻',
   heavy:     '重击',
   dodge:     '闪避',
+  jump:      '跳跃',
   resonance: '共鸣技能',
   assist:    '协奏',
   echo:      '声骸技能',
@@ -163,6 +164,7 @@ const ACTION_ICON_PATH = {
   normal:    'assets/icons/actions/normal.svg',
   heavy:     'assets/icons/actions/heavy.svg',
   dodge:     'assets/icons/actions/dodge.svg',
+  jump:      'assets/icons/actions/jump.svg',
   note:      'assets/icons/actions/note.svg'
 };
 
@@ -184,7 +186,11 @@ function setIconStyle(value) {
 }
 
 // 取技能图标：按图标风格选择来源，游戏素材缺失时回退到动作 SVG
+// 闪避 / 跳跃没有角色专属游戏素材，直接使用动作 SVG
+const NO_GAME_ICON_ACTIONS = new Set(['dodge', 'jump']);
+
 function resolveSkillIcon(id, action) {
+  if (NO_GAME_ICON_ACTIONS.has(action)) return ACTION_ICON_PATH[action] || null;
   const game = getSkillIconPath(id, action);
   if (getIconStyle() === 'action') return ACTION_ICON_PATH[action] || game || null;
   return game || ACTION_ICON_PATH[action] || null;
