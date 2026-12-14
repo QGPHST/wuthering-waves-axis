@@ -5,6 +5,8 @@
 **[功能一览](#功能一览) · [鸣潮机制速查](#鸣潮机制速查) · [开发说明](#开发说明)**
 
 > **1.0.2 新增**：悬浮窗快捷键自定义（F7 / F6 / F5，可改键 / 清空禁用）、缩放后 5 条滑杆不丢失、动作栏空白处可拖动窗口、背景全透明时收起右上角控制；悬浮窗视觉优化（字体与字号 token、顶栏 / 状态条局部 scrim、当前键帽放大、缩小态下一步键帽、极简布局改为头像 + 按键图标）与玩家自定义外观预留（字号 / 强调色 / HUD 色 / 卡片尺寸）；设置页重组（悬浮窗 + 快捷键合并、数据备份 + 角色数据包合并为「数据」、播放模式 / 轴覆盖 / 播放行为合并为「播放与跟随」）；《角色数据》4.0 全量对齐（61 名角色 / 118 支配队 / E·R CD 校正 / 共鸣技能机制行）；全英文界面与中英分字体排版（中文 MiSans / 英文 Segoe UI）；修复英文角色栏分类切换被分隔线裁切、英文启动时 `<html lang>` 未同步。1.0.1 的 `.wwaxis` v4、中英切换、设置备份、角色包、每队一份轴、操作录制、性能预算继续保留。
+>
+> **1.0.2 维护更新（2026-12-14）**：Electron 31 → 45、electron-builder 24 → 26；本地后端增加 Host / Origin 白名单与 CSP 等安全响应头；头像压缩到 128×128；性能基准隔离 userData，250MB 内存红线保持；新增后端安全单测 15 项，全量 1398 项测试通过。
 
 ---
 
@@ -224,7 +226,7 @@ wuthering-waves-axis/
 │   └── character-index.js# 默认值补全 + getChar 查询
 ├── css/style.css        主题变量 + 6 属性配色 + 组件样式
 ├── assets/
-│   ├── avatars/         61 个角色头像 (256px)
+│   ├── avatars/         61 个角色头像 (128px)
 │   ├── skills/          61 套技能目录 (普攻 / E / 协奏 / 解放 / 回路 / 延奏 / 固有)
 │   └── icons/           属性 / 武器 / 动作三类图标 (elements / weapons PNG + actions SVG)
 ├── server/
@@ -355,7 +357,7 @@ App.init();
 
 | 模式 | 行为 | 全局钩子 |
 |------|------|----------|
-| **识别键鼠**（默认） | 只读监听按键，按游戏操作推进步骤 | 仅播放中加载，暂停 / 停止 / 关闭悬浮窗立即释放 |
+| **识别键鼠**（默认） | 只读监听按键，按游戏操作推进步骤 | 仅播放 / 录制中加载，暂停 / 停止 / 录制结束 / 关闭悬浮窗立即释放 |
 | **安全计时** | 不监听任何输入，按轴内步骤时长自动推进 | 不注册 |
 
 识别键鼠模式会加载 `uiohook-napi` 的系统级**只读**钩子：
@@ -405,7 +407,7 @@ node --check js/main.js
 ### 测试
 
 ```bash
-npm test              # 单测 + Electron 集成测试（合计 1383 项）
+npm test              # 单测 + Electron 集成测试（合计 1398 项）
 npm run test:perf     # 性能预算（首屏 / 200 步滚动帧率 / 内存）
 npm run data:pack     # 由 data/characters.js 生成内置角色包（改角色数据后运行）
 npm run test:unit     # 轴文件单测（132 项，不需要 GUI）
@@ -414,7 +416,7 @@ npm run test:unit:share    # 分享链接编解码单测（25 项）
 npm run test:unit:update   # 版本检查单测（64 项，含本地 HTTP 清单 / 重定向 / 异常格式）
 npm run test:unit:team     # 鼠标队伍栏槽位识别（18 项）
 npm run test:unit:overlay  # 多屏 / DPI 位置计算（11 项）
-npm run test:unit:kits     # 角色机制数据完整性（36 项）
+npm run test:unit:kits     # 角色机制数据完整性（38 项）
 npm run test:unit:mechanics # 机制判定口径（50 项：异常白名单 / 开大门槛 / 偏谐 / 同奏 / 骇破）
 npm run test:unit:data     # 角色基础数据校验（25 项：id / 属性 / 武器 / roles / E・R CD / 异常标记）
 npm run test:unit:pack-sync # 角色数据与内置角色包同步（4 项）
@@ -424,8 +426,9 @@ npm run test:unit:team-axis # 每队一份轴（55 项：快照 / 空轴 / 归�
 npm run test:unit:recorder # 操作录制（93 项：切人链 / 长按重击 / 鼠标按键 / F9 停止 / 时长 / 上限 / record-ipc 编排）
 npm run test:unit:axis-files # 轴文件目录（13 项：绝对路径校验 / 回退默认 / 文件名清洗 / 重名去重）
 npm run test:unit:contract # 模块契约（16 项：重复 id / DOM 引用 / 脚本顺序 / 模块导出）
+npm run test:unit:server-security # 后端安全（15 项：Host / Origin / 预检 / CSP / 安全头）
 npm run test:e2e      # Electron 集成测试（悬浮窗 148 项，会短暂弹出一次悬浮窗）
-npm run test:e2e:main # 主窗口集成测试（94 项：导航 / 动作栏拖拽 / 队伍 / 空槽位推荐 / 长按拖拽头像 / 队伍轴联动 / 轴编辑 / 轴编辑 ✕ 只关面板 / 轴文件与自定义目录 / 分隔条 / 操作录制 / 保存队伍轴 / 悬浮窗播放与锁定快捷键 / 设置折叠动画）
+npm run test:e2e:main # 主窗口集成测试（102 项：导航 / 动作栏拖拽 / 队伍 / 空槽位推荐 / 长按拖拽头像 / 队伍轴联动 / 轴编辑 / 轴编辑 ✕ 只关面板 / 轴文件与自定义目录 / 分隔条 / 操作录制 / 保存队伍轴 / 悬浮窗播放与锁定快捷键 / 设置折叠动画）
 ```
 
 - `tests/unit/axis-file.test.js` —— 轴文件校验 / v1–v3→v4 迁移 / 启动轴+循环轴 / 默认键位 / `holdMs` / `hint` / 轴级 `settings`
@@ -439,6 +442,7 @@ npm run test:e2e:main # 主窗口集成测试（94 项：导航 / 动作栏拖�
 - `tests/unit/team-axis.test.js` —— 每队一份轴：快照深拷贝 / 空轴判定 / 缺字段归一化 / 步骤上限 / 设置白名单 / localStorage 存档层（空轴删键、损坏回退、无存储与写入异常兜底）
 - `tests/unit/recorder.test.js` —— 操作录制：起始角色选择 / 切人链 / 长按重击 / 鼠标按键 / 自定义键位 / 时长钳制 / 自动重复过滤 / 200 步上限 / 取消与结束，以及 record-ipc 编排（悬浮窗开关、监听启停、失败回滚、结果回传、控制区点击不写轴）
 - `tests/unit/axis-files.test.js` —— 轴文件目录：空值与相对路径回退默认目录 / 绝对路径生效 / 末尾分隔符规范化 / 文件名清洗与截断 / 重名追加序号 / 文件大小上限
+- `tests/unit/server-security.test.js` —— 本地后端安全：本机 Host 放行 / 非回环 Host 与端口不匹配拒绝 / 跨站 Origin 与预检拒绝 / 本机其它端口与 `null` Origin 放行 / ACAO 回显 / CSP 与安全响应头
 - `tests/e2e/overlay.test.js` —— 一体化悬浮窗置顶 · 打开默认可调态 · 指针对齐 · 整面板背景 · 整体缩放（顶栏与卡片同比放大、窗口拉伸同步、指针误差 <1px）· peek 全透明 · 双段分界与阶段徽标 · P2 倒计时与反馈 · 临时隐藏快捷键与 👁 按钮 · 步骤提示文案 · 多屏位置记忆（含比例与 scaleFactor）· 设置钳制与落盘（含关闭动画 / 隐藏角色名）；使用临时 `userData`，不碰真实配置
 
 > 集成测试用 Electron API 断言参数与渲染层，但 `getBackgroundColor()` 回读会丢 alpha，
@@ -547,7 +551,7 @@ npm run dist:setup   # 安装版 exe → dist/WWAxis-1.0.2-setup.exe
 
 - [x] `.wwaxis` 轴文件：导出 / 导入 / 拖拽 / 校验 / v1–v3 迁移 / v4 条件字段 / 降级导出（见 `设计文档.md` P1）
 - [x] 轴库一键「载入悬浮窗」；悬浮窗键帽优先读取轴文件里的 `input`
-- [x] 键鼠只读监听 + 自动推进（P2，uiohook-napi；默认关闭，失败自动降级计时播放）
+- [x] 键鼠只读监听 + 自动推进（P2，uiohook-napi；默认开启识别键鼠，失败自动降级计时播放）
 - [x] 鼠标点击游戏队伍栏切人：物理坐标经 `screenToDipPoint` 换算，按显示器比例识别 1/2/3 号位，位置 / 间距 / 半径可调（P2）
 - [x] 自定义键位 / 重击长按 / 超时推进 / 按错三档 / 循环倒计时开关 / 多屏与 DPI 位置比例恢复 / 临时隐藏快捷键（P3）
 - [x] 步骤级按键 / 多键容错 / 提示编辑；超时 / 按错反馈（含忽略并继续）可按轴覆盖（P3）

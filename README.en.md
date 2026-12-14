@@ -1,6 +1,8 @@
 # Wuthering Waves Axis (鸣潮可视化排轴器)
 
 > Rotation planner for **Wuthering Waves**. Zero-runtime-dependency frontend, optional local backend and Electron desktop overlay. Each rotation can be split into a **startup axis (play once)** and a **loop axis (repeat)**.
+>
+> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin/CSP hardening, 128px avatars, isolated performance-benchmark userData; 1398 tests pass.
 
 ---
 
@@ -107,7 +109,7 @@ wuthering-waves-axis/
 │   ├── i18n-en-base.js   # base UI strings (nav / settings / dialogs)
 │   └── character-index.js# default fill-in + lookups
 ├── assets/
-│   ├── avatars/          # 61 avatars (256px)
+│   ├── avatars/          # 61 avatars (128px)
 │   └── skills/           # 61 skill icon sets
 ├── server/
 │   ├── server.js         # zero-dependency Node backend
@@ -197,7 +199,7 @@ Switch directly in the action bar (悬浮窗 group) or in Settings:
 
 | Mode | Behavior | Global hook |
 |------|----------|-------------|
-| **Input (default)** | Read-only key/mouse listening, advances on your real inputs | Loaded only during playback, released on pause / stop / close |
+| **Input (default)** | Read-only key/mouse listening, advances on your real inputs | Loaded only during playback / recording, released on pause / stop / recording end / close |
 | **Safe timer** | No listening at all, advances by per-step duration | None |
 
 Input mode loads the system-level **read-only** `uiohook-napi` hook:
@@ -213,7 +215,7 @@ Input mode loads the system-level **read-only** `uiohook-napi` hook:
 ## Testing
 
 ```bash
-npm test                    # unit + Electron integration (1383 checks)
+npm test                    # unit + Electron integration (1398 checks)
 npm run test:perf           # performance budget (first paint / 200-step scroll / memory)
 npm run data:pack           # regenerate the built-in character pack from characters.js
 npm run test:unit           # .wwaxis (132)
@@ -222,9 +224,9 @@ npm run test:unit:share     # share links (25)
 npm run test:unit:update    # update manifest check (64)
 npm run test:unit:team      # team-bar slot detection (18)
 npm run test:unit:overlay   # multi-display / DPI position (11)
-npm run test:unit:kits      # character kit data integrity (35)
+npm run test:unit:kits      # character kit data integrity (38)
 npm run test:unit:mechanics # mechanic rules: anomaly whitelist / ultimate gating / 震谐 / 集谐 / 同奏 / 骇破 (50)
-npm run test:unit:data      # character data validation + E/R cooldowns (23)
+npm run test:unit:data      # character data validation + E/R cooldowns (25)
 npm run test:unit:pack-sync # characters.js ↔ built-in pack sync (4)
 npm run test:unit:recommend # recommendation scoring + team library (30)
 npm run test:unit:teams     # curated team library (23)
@@ -232,8 +234,9 @@ npm run test:unit:team-axis # per-team axis snapshots + storage (55)
 npm run test:unit:recorder  # input recording state machine + IPC (93)
 npm run test:unit:axis-files # axis folder resolution / file naming (13)
 npm run test:unit:contract  # module contract (16)
-npm run test:e2e            # Electron overlay integration (131)
-npm run test:e2e:main       # main window integration (91)
+npm run test:unit:server-security # backend Host / Origin / CSP (15)
+npm run test:e2e            # Electron overlay integration (148)
+npm run test:e2e:main       # main window integration (102)
 ```
 
 Version history: [`CHANGELOG.md`](CHANGELOG.md) · per-version records: [`changelogs/`](changelogs/README.md).
