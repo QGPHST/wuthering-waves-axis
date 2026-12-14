@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+/* ============================================================
+ * 性能预算基准（CI）
+ *
+ *   npm run test:perf
+ *
+ * 预算（1.0.1 基线）:
+ *   首屏 first-paint      < 700ms
+ *   200 步滚动平均帧率    ≥ 55fps
+ *   进程内存合计          < 250MB
+ *
+ * 结果写入 tests/perf/report.json；任一超线退出码 1。
+ * ============================================================ */
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '..', '..');
+const REPORT = path.join(HERE, 'report.json');
+
+const BUDGET = {
+  firstPaintMs: 700,
+  fps: 55,
+  memoryMB: 250
+};
+
+let electronPath = null;
+try {
+  electronPath = require('electron');
+} catch (err) {
+  console.error('✗ 未安装 Electron，无法运行性能预算: ' + err.message);
+  process.exit(1);
+}
+
+function runProbe() {
+  return new Promise(resolve => {
+    const env = { ...process.env };
+    delete env.ELECTRON_RUN_AS_NODE;
+
+    const child = spawn(electronPath, [path.join(HERE, 'measure.js')], {
+      cwd: ROOT,
+      env,
+      windowsHide: true
+    });
+
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', chunk => { stdout += chunk.toString(); });
+    child.stderr.on('data', chunk => { stderr += chunk.toString(); });
+
+    child.on('close', code => {
+      const line = stdout.split(/\r?\n/).find(item => item.startsWith('PERF_RESULT '));
+      if (!line) {
+        console.error('✗ 未拿到性能数据（退出码 ' + code + '）');
+        if (stderr) console.error(stderr.slice(0, 800));
+        resolve(null);
+        return;
+      }
+      try {
+        resolve(JSON.parse(line.slice('PERF_RESULT '.length)));
+      } catch (err) {
+        console.error('✗ 性能数据解析失败: ' + err.message);
+        resolve(null);
+      }
+    });
+  });
+}
+
+const report = await runProbe();
+if (!report) process.exit(1);
+
+const checks = [
+  {
+    name: `首屏 < ${BUDGET.firstPaintMs}ms`,
+    value: report.firstPaintMs,
+    ok: report.firstPaintMs < BUDGET.firstPaintMs,
+    unit: 'ms'
+  },
+  {
+    name: `200 步滚动 ≥ ${BUDGET.fps}fps`,
+    value: report.fps,
+    ok: report.fps >= BUDGET.fps,
+    unit: 'fps'
+  },
+  {
+    name: `内存 < ${BUDGET.memoryMB}MB`,
+    value: report.memoryMB,
+    ok: report.memoryMB < BUDGET.memoryMB,
+    unit: 'MB'
+  }
+];
+
+console.log('\n性能预算');
+checks.forEach(item => {
+  console.log(`  ${item.ok ? '✓' : '✗'} ${item.name}（实际 ${item.value}${item.unit}）`);
+});
+
+fs.writeFileSync(REPORT, JSON.stringify({
+  budget: BUDGET,
+  report,
+  checks: checks.map(item => ({ name: item.name, value: item.value, ok: item.ok, unit: item.unit }))
+}, null, 2), 'utf8');
+
+const ok = checks.every(item => item.ok);
+console.log('\n结果已写入 tests/perf/report.json');
+console.log(ok ? '✔ 性能预算通过' : '✘ 存在超线项');
+process.exit(ok ? 0 : 1);

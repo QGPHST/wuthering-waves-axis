@@ -1,0 +1,131 @@
+/* ============================================================
+ * 鸣潮可视化排轴器 · 悬浮窗指针与对齐
+ *
+ * 从 overlay.js 拆出（1.1.1 结构收敛）:
+ *   双三角指针定位 / 指针键帽标签 / 对齐当前步骤 / 按错抖动
+ *
+ * 对齐方式是「移动轨道」而不是移动指针: 指针固定在工作区比例位置，
+ * 步骤卡片中心对齐到指针中心，因此缩放窗口后仍然准确。
+ * ============================================================ */
+
+const OverlayPointer = (function () {
+  'use strict';
+
+  const { els, state, clamp, isLightColor } = OverlayCore;
+
+  function updateSpacers() {
+    const width = els.viewport.clientWidth || 1;
+    els.spacerLeft.style.width = `${Math.round(width * state.pointerRatio)}px`;
+    els.spacerRight.style.width = `${Math.round(width * (1 - state.pointerRatio))}px`;
+  }
+
+  function updateCompactKey() {
+    const el = els.compactKey;
+    if (!el) return;
+    const step = els.track.querySelectorAll('.step')[state.index];
+    if (!step || step.dataset.wrap === '1') {
+      el.innerHTML = '';
+      return;
+    }
+    const key = step.querySelector('.keycap');
+    const icon = key ? key.querySelector('.keycap-ico') : null;
+    if (icon) {
+      el.innerHTML =
+        `<img class="keycap-ico" src="${icon.getAttribute('src')}" alt="">` +
+        `<span class="keycap-text">${key.textContent.trim()}</span>`;
+    } else {
+      el.textContent = key ? key.textContent.trim() : '';
+    }
+  }
+
+  function updatePointerLabel() {
+    const steps = els.track.querySelectorAll('.step');
+    const step = steps[state.index];
+    if (!step) {
+      els.pointerLabel.style.display = 'none';
+      updateCompactKey();
+      return;
+    }
+    const key = step.querySelector('.keycap');
+    // 循环末步注释: 不需要按键, 不显示键帽标签
+    if (step.dataset.wrap === '1') {
+      els.pointerLabel.style.display = 'none';
+      updateCompactKey();
+      return;
+    }
+    const icon = key ? key.querySelector('.keycap-ico') : null;
+    if (icon) {
+      // 与卡片键帽一致: 图标 + 隐藏文字（保留 textContent 以供读屏与断言）
+      els.pointerLabel.innerHTML =
+        `<img class="keycap-ico" src="${icon.getAttribute('src')}" alt="">` +
+        `<span class="keycap-text">${key.textContent.trim()}</span>`;
+    } else {
+      els.pointerLabel.textContent = key ? key.textContent : '—';
+    }
+    els.pointerLabel.style.display = 'flex';
+    updateCompactKey();
+  }
+
+  function expectedStepLabel() {
+    const step = els.track.querySelectorAll('.step')[state.index];
+    if (step && step.dataset.wrap === '1') return '';
+    const key = step && step.querySelector('.keycap');
+    return key ? key.textContent.trim() : '';
+  }
+
+  // 当前是否停在循环末步注释（展示完会自动回到第 1 步）
+  function isTerminalWrap() {
+    const step = els.track.querySelectorAll('.step')[state.index];
+    return !!(step && step.dataset.wrap === '1');
+  }
+
+  function pulsePointer() {
+    els.pointer.classList.remove('pulse');
+    void els.pointer.offsetWidth;
+    els.pointer.classList.add('pulse');
+    setTimeout(() => els.pointer.classList.remove('pulse'), 280);
+  }
+
+  function alignTo(index, animate = true) {
+    const steps = Array.from(els.track.querySelectorAll('.step'));
+    if (!steps.length) {
+      state.index = 0;
+      els.track.style.transform = 'translate3d(0,0,0)';
+      return;
+    }
+
+    const target = clamp(index, 0, steps.length - 1);
+    state.index = target;
+    const step = steps[target];
+
+    const pointerX = els.viewport.clientWidth * state.pointerRatio;
+    // 整体缩放由 .overlay-panel 的 transform 统一处理, 这里只做布局坐标位移
+    const stepCenter = step.offsetLeft + step.offsetWidth / 2;
+    const offset = pointerX - stepCenter;
+
+    els.track.classList.toggle('animated', !!animate);
+    els.track.style.transform = `translate3d(${offset}px, 0, 0)`;
+
+    steps.forEach((el, i) => {
+      el.classList.toggle('locked', i === target);
+      el.classList.toggle('done', i < target);
+      el.classList.toggle('next', i === target + 1);
+    });
+
+    updatePointerLabel();
+    // 指针 / 键帽标签跟随当前卡片属性色（声骸技能为白）
+    const glow = step.dataset.glow || '#8b7cf6';
+    els.viewport.style.setProperty('--pointer-ink', glow);
+    els.pointerLabel.style.setProperty('--pointer-label-ink', isLightColor(glow) ? '#0d0f1a' : '#ffffff');
+    if (animate) pulsePointer();
+  }
+
+  return {
+    updateSpacers,
+    updatePointerLabel,
+    expectedStepLabel,
+    isTerminalWrap,
+    pulsePointer,
+    alignTo
+  };
+})();

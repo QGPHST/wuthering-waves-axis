@@ -1,0 +1,1547 @@
+{
+  "format": "wwcharacters",
+  "version": 1,
+  "pack": "builtin",
+  "dataVersion": "2026.12",
+  "gameVersion": "3.x",
+  "author": "WWAxis",
+  "characters": [
+    {
+      "id": "jiyan",
+      "name": "忌炎",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "longblade",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "重击伤害",
+        "牵引"
+      ],
+      "version": "1.0",
+      "tier": "T2",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "重击"
+      ],
+      "resonanceCd": 7,
+      "ultimateCd": 16
+    },
+    {
+      "id": "jianxin",
+      "name": "鉴心",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "gauntlet",
+      "role": "buffer",
+      "notes": [
+        "生存治疗",
+        "牵引",
+        "伤害加深"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "support",
+        "healer"
+      ],
+      "systems": [
+        "护盾",
+        "牵引"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 20
+    },
+    {
+      "id": "cartethyia",
+      "name": "卡提希娅",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "sword",
+      "role": "output",
+      "marks": [
+        "风蚀"
+      ],
+      "notes": [
+        "主力输出",
+        "风蚀异常"
+      ],
+      "version": "2.4",
+      "tier": "T0.5",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "风蚀效应"
+      ],
+      "forms": [
+        "卡提希娅",
+        "芙露德莉斯"
+      ],
+      "resonanceCd": 14,
+      "ultimateCd": 25
+    },
+    {
+      "id": "ciaccona",
+      "name": "夏空",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "pistol",
+      "role": "output",
+      "marks": [
+        "风蚀"
+      ],
+      "notes": [
+        "快速协奏",
+        "气动伤害加深",
+        "风蚀异常"
+      ],
+      "version": "2.3",
+      "tier": "T1",
+      "roles": [
+        "sub",
+        "support"
+      ],
+      "systems": [
+        "风蚀效应",
+        "光噪效应",
+        "协同攻击"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 20
+    },
+    {
+      "id": "iuno",
+      "name": "尤诺",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "gauntlet",
+      "role": "output",
+      "noAnomaly": true,
+      "notes": [
+        "副输出",
+        "重击伤害加深",
+        "无风蚀效应"
+      ],
+      "version": "2.6",
+      "tier": "T0.5",
+      "roles": [
+        "sub",
+        "main"
+      ],
+      "systems": [
+        "重击",
+        "治疗"
+      ],
+      "resonanceCd": 6,
+      "ultimateCd": 25
+    },
+    {
+      "id": "qiuyuan",
+      "name": "仇远",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "sword",
+      "role": "output",
+      "notes": [
+        "快速协奏",
+        "重击伤害",
+        "声骸技能伤害加深"
+      ],
+      "version": "2.7",
+      "tier": "T0.5",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "声骸技能"
+      ],
+      "resonanceCd": 14,
+      "ultimateCd": 25
+    },
+    {
+      "id": "qingxiao",
+      "name": "清宵",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "sword",
+      "role": "output",
+      "marks": [
+        "集谐响应"
+      ],
+      "notes": [
+        "主力输出",
+        "集谐响应"
+      ],
+      "version": "3.6",
+      "tier": "T0",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "集谐",
+        "偏谐值"
+      ],
+      "resonanceCd": 20,
+      "ultimateCd": 25
+    },
+    {
+      "id": "sigrika",
+      "name": "西格莉卡",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "gauntlet",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "牵引",
+        "声骸技能伤害"
+      ],
+      "version": "3.2",
+      "tier": "T0.5",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "声骸技能",
+        "牵引"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 25
+    },
+    {
+      "id": "calcharo",
+      "name": "卡卡罗",
+      "rarity": 5,
+      "element": "electro",
+      "weapon": "longblade",
+      "role": "output",
+      "notes": [
+        "主力输出"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "main"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 20
+    },
+    {
+      "id": "yinlin",
+      "name": "吟霖",
+      "rarity": 5,
+      "element": "electro",
+      "weapon": "instrument",
+      "role": "output",
+      "notes": [
+        "副C",
+        "协同攻击",
+        "导电伤害加深"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "sub"
+      ],
+      "systems": [
+        "协同攻击"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 16
+    },
+    {
+      "id": "xiangliyao",
+      "name": "相里要",
+      "rarity": 5,
+      "element": "electro",
+      "weapon": "gauntlet",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "共鸣解放伤害"
+      ],
+      "version": "1.2",
+      "tier": "T3",
+      "roles": [
+        "main"
+      ],
+      "resonanceCd": 5,
+      "ultimateCd": 25
+    },
+    {
+      "id": "augusta",
+      "name": "奥古斯塔",
+      "rarity": 5,
+      "element": "electro",
+      "weapon": "longblade",
+      "role": "output",
+      "noAnomaly": true,
+      "notes": [
+        "主力输出",
+        "重击伤害",
+        "导电直伤",
+        "无电磁效应"
+      ],
+      "version": "2.6",
+      "tier": "T1",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "重击"
+      ],
+      "resonanceCd": 15,
+      "ultimateCd": 25
+    },
+    {
+      "id": "rebecca",
+      "name": "丽贝卡",
+      "rarity": 5,
+      "element": "electro",
+      "weapon": "pistol",
+      "role": "output",
+      "marks": [
+        "骇破"
+      ],
+      "aliases": [
+        "蕾贝卡"
+      ],
+      "notes": [
+        "快速协奏",
+        "普攻伤害",
+        "重击伤害加深",
+        "骇破响应"
+      ],
+      "version": "3.4",
+      "tier": "T0.5",
+      "roles": [
+        "sub",
+        "support"
+      ],
+      "systems": [
+        "骇破",
+        "重击"
+      ],
+      "resonanceCd": 1,
+      "ultimateCd": 25
+    },
+    {
+      "id": "xin",
+      "name": "心",
+      "rarity": 5,
+      "element": "electro",
+      "weapon": "instrument",
+      "role": "output",
+      "marks": [
+        "同奏",
+        "电磁"
+      ],
+      "notes": [
+        "主力输出",
+        "协同攻击",
+        "同奏机制",
+        "电磁异常",
+        "共鸣技能伤害",
+        "模态切换"
+      ],
+      "version": "3.7",
+      "tier": "T0",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "电磁效应",
+        "同奏"
+      ],
+      "forms": [
+        "应世相",
+        "照世相"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 25
+    },
+    {
+      "id": "suoming",
+      "name": "锁暝",
+      "rarity": 5,
+      "element": "electro",
+      "weapon": "sword",
+      "role": "output",
+      "marks": [
+        "同奏"
+      ],
+      "notes": [
+        "快速协奏",
+        "普攻伤害",
+        "同奏机制",
+        "导电伤害加深",
+        "共鸣技能伤害加深"
+      ],
+      "version": "3.7",
+      "tier": "T0.5",
+      "roles": [
+        "sub",
+        "main"
+      ],
+      "systems": [
+        "同奏"
+      ],
+      "resonanceCd": 8,
+      "ultimateCd": 25
+    },
+    {
+      "id": "jingran",
+      "name": "景燃",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "longblade",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "重击伤害",
+        "热熔伤害",
+        "生命值转模"
+      ],
+      "version": "3.6",
+      "tier": "T0",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "重击",
+        "生命转模"
+      ],
+      "resonanceCd": 15,
+      "ultimateCd": 25
+    },
+    {
+      "id": "encore",
+      "name": "安可",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "instrument",
+      "role": "output",
+      "notes": [
+        "主力输出"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "main"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 16
+    },
+    {
+      "id": "changli",
+      "name": "长离",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "sword",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "共鸣技能伤害",
+        "热熔伤害加深"
+      ],
+      "version": "1.1",
+      "tier": "T2",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "心眼"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 20,
+      "resonanceCdLabel": "充能 12s"
+    },
+    {
+      "id": "brant",
+      "name": "布兰特",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "pistol",
+      "role": "buffer",
+      "notes": [
+        "生存治疗",
+        "护盾",
+        "共鸣解放伤害"
+      ],
+      "version": "2.1",
+      "tier": "T2",
+      "roles": [
+        "support",
+        "healer"
+      ],
+      "systems": [
+        "治疗",
+        "护盾"
+      ],
+      "resonanceCd": 4,
+      "ultimateCd": 24
+    },
+    {
+      "id": "aemeath",
+      "name": "爱弥斯",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "sword",
+      "role": "output",
+      "marks": [
+        "震谐响应",
+        "聚爆"
+      ],
+      "notes": [
+        "主力输出",
+        "共鸣解放伤害",
+        "震谐响应",
+        "聚爆异常"
+      ],
+      "version": "3.1",
+      "tier": "T0",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "聚爆效应",
+        "震谐"
+      ],
+      "forms": [
+        "爱弥斯",
+        "机兵"
+      ],
+      "resonanceCd": 1,
+      "ultimateCd": 25
+    },
+    {
+      "id": "denia",
+      "name": "达妮娅",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "instrument",
+      "role": "output",
+      "marks": [
+        "集谐响应",
+        "聚爆"
+      ],
+      "notes": [
+        "快速协奏",
+        "共鸣解放伤害",
+        "牵引",
+        "聚爆异常",
+        "集谐响应"
+      ],
+      "version": "3.3",
+      "tier": "T0",
+      "roles": [
+        "sub",
+        "main"
+      ],
+      "systems": [
+        "聚爆效应",
+        "集谐"
+      ],
+      "forms": [
+        "布景之形",
+        "幻灭之形"
+      ],
+      "resonanceCd": 20,
+      "ultimateCd": 25
+    },
+    {
+      "id": "galbrena",
+      "name": "嘉贝莉娜",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "pistol",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "声骸技能伤害",
+        "热熔伤害加深"
+      ],
+      "version": "2.7",
+      "tier": "T1",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "声骸技能",
+        "重击"
+      ],
+      "resonanceCd": 5,
+      "ultimateCd": 25
+    },
+    {
+      "id": "lupa",
+      "name": "露帕",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "longblade",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "共鸣解放伤害"
+      ],
+      "version": "2.4",
+      "tier": "T0.5",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "热熔增幅"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 20
+    },
+    {
+      "id": "mornye",
+      "name": "莫宁",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "longblade",
+      "role": "buffer",
+      "marks": [
+        "震谐响应",
+        "集谐响应"
+      ],
+      "notes": [
+        "生存治疗",
+        "伤害加深",
+        "震谐/集谐响应"
+      ],
+      "version": "3.0",
+      "tier": "T0",
+      "roles": [
+        "support",
+        "healer"
+      ],
+      "systems": [
+        "震谐",
+        "集谐",
+        "治疗"
+      ],
+      "resonanceCd": 5,
+      "ultimateCd": 25
+    },
+    {
+      "id": "lingyang",
+      "name": "凌阳",
+      "rarity": 5,
+      "element": "glacio",
+      "weapon": "gauntlet",
+      "role": "output",
+      "notes": [
+        "主力输出"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "行狮"
+      ],
+      "resonanceCd": 0,
+      "ultimateCd": 20
+    },
+    {
+      "id": "carlotta",
+      "name": "珂莱塔",
+      "rarity": 5,
+      "element": "glacio",
+      "weapon": "pistol",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "共鸣技能伤害"
+      ],
+      "version": "2.0",
+      "tier": "T2",
+      "roles": [
+        "main"
+      ],
+      "resonanceCd": 14,
+      "ultimateCd": 25
+    },
+    {
+      "id": "zhezhi",
+      "name": "折枝",
+      "rarity": 5,
+      "element": "glacio",
+      "weapon": "instrument",
+      "role": "output",
+      "notes": [
+        "副C",
+        "协同攻击",
+        "冷凝伤害加深"
+      ],
+      "version": "1.2",
+      "tier": "T3",
+      "roles": [
+        "sub"
+      ],
+      "systems": [
+        "协同攻击"
+      ],
+      "resonanceCd": 6,
+      "ultimateCd": 25
+    },
+    {
+      "id": "suisui",
+      "name": "穗穗",
+      "rarity": 5,
+      "element": "glacio",
+      "weapon": "instrument",
+      "role": "buffer",
+      "notes": [
+        "生存治疗",
+        "伤害加深"
+      ],
+      "version": "3.5",
+      "tier": "T0",
+      "roles": [
+        "healer",
+        "support"
+      ],
+      "systems": [
+        "异常效应上限",
+        "治疗"
+      ],
+      "resonanceCd": 6,
+      "ultimateCd": 25
+    },
+    {
+      "id": "luosela",
+      "name": "洛瑟菈",
+      "rarity": 5,
+      "element": "glacio",
+      "weapon": "instrument",
+      "role": "output",
+      "marks": [
+        "霜渐"
+      ],
+      "notes": [
+        "快速协奏",
+        "普攻伤害",
+        "声骸技能伤害",
+        "霜渐异常"
+      ],
+      "version": "3.4",
+      "tier": "T0.5",
+      "roles": [
+        "sub",
+        "support"
+      ],
+      "systems": [
+        "霜渐效应",
+        "声骸技能"
+      ],
+      "resonanceCd": 16,
+      "ultimateCd": 25
+    },
+    {
+      "id": "feixue",
+      "name": "绯雪",
+      "rarity": 5,
+      "element": "glacio",
+      "weapon": "sword",
+      "role": "output",
+      "marks": [
+        "霜渐"
+      ],
+      "notes": [
+        "主力输出",
+        "共鸣解放伤害",
+        "霜渐异常"
+      ],
+      "version": "3.3",
+      "tier": "T0",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "霜渐效应",
+        "虚湮效应"
+      ],
+      "forms": [
+        "常世身",
+        "预求身"
+      ],
+      "resonanceCd": 20,
+      "ultimateCd": 25
+    },
+    {
+      "id": "camellya",
+      "name": "椿",
+      "rarity": 5,
+      "element": "havoc",
+      "weapon": "sword",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "普攻伤害",
+        "湮灭伤害加深"
+      ],
+      "version": "1.4",
+      "tier": "T2",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "普攻"
+      ],
+      "resonanceCd": 4,
+      "ultimateCd": 25
+    },
+    {
+      "id": "roccia",
+      "name": "洛可可",
+      "rarity": 5,
+      "element": "havoc",
+      "weapon": "gauntlet",
+      "role": "output",
+      "notes": [
+        "副C",
+        "重击伤害",
+        "牵引"
+      ],
+      "version": "2.0",
+      "tier": "T3",
+      "roles": [
+        "sub"
+      ],
+      "systems": [
+        "牵引"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 20
+    },
+    {
+      "id": "cantarella",
+      "name": "坎特蕾拉",
+      "rarity": 5,
+      "element": "havoc",
+      "weapon": "instrument",
+      "role": "buffer",
+      "notes": [
+        "生存治疗",
+        "协同攻击",
+        "湮灭伤害加深"
+      ],
+      "version": "2.2",
+      "tier": "T2",
+      "roles": [
+        "sub"
+      ],
+      "systems": [
+        "声骸技能",
+        "治疗"
+      ],
+      "resonanceCd": 6,
+      "ultimateCd": 25
+    },
+    {
+      "id": "phrolova",
+      "name": "弗洛洛",
+      "rarity": 5,
+      "element": "havoc",
+      "weapon": "instrument",
+      "role": "output",
+      "notes": [
+        "主力输出",
+        "共鸣技能伤害"
+      ],
+      "version": "2.5",
+      "tier": "T0.5",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "声骸技能",
+        "召唤"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 0,
+      "ultimateCdLabel": "状态触发"
+    },
+    {
+      "id": "chisa",
+      "name": "千咲",
+      "rarity": 5,
+      "element": "havoc",
+      "weapon": "longblade",
+      "role": "buffer",
+      "marks": [
+        "虚湮"
+      ],
+      "notes": [
+        "生存治疗",
+        "共鸣解放伤害",
+        "虚湮效应"
+      ],
+      "version": "2.8",
+      "tier": "T0",
+      "roleLabel": "副C / 治疗",
+      "systems": [
+        "虚湮效应",
+        "异常效应上限",
+        "治疗"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 25
+    },
+    {
+      "id": "yangyang-xuanling",
+      "name": "秧秧·玄翎",
+      "rarity": 5,
+      "element": "havoc",
+      "weapon": "sword",
+      "role": "output",
+      "marks": [
+        "虚湮"
+      ],
+      "notes": [
+        "站场重击主C",
+        "虚湮异常",
+        "牵引"
+      ],
+      "version": "3.5",
+      "tier": "T0",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "虚湮效应"
+      ],
+      "resonanceCd": 0,
+      "ultimateCd": 25
+    },
+    {
+      "id": "phoebe",
+      "name": "菲比",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "instrument",
+      "role": "output",
+      "marks": [
+        "光噪"
+      ],
+      "notes": [
+        "主力输出",
+        "光噪异常",
+        "衍射伤害"
+      ],
+      "version": "2.1",
+      "tier": "T1",
+      "roles": [
+        "main",
+        "sub"
+      ],
+      "systems": [
+        "光噪效应"
+      ],
+      "forms": [
+        "赦罪",
+        "告解"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 25
+    },
+    {
+      "id": "jinhsi",
+      "name": "今汐",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "longblade",
+      "role": "output",
+      "marks": [
+        "同奏"
+      ],
+      "notes": [
+        "主力输出",
+        "共鸣技能伤害",
+        "可响应同奏"
+      ],
+      "version": "1.1",
+      "tier": "T2",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "同奏"
+      ],
+      "resonanceCd": 3,
+      "ultimateCd": 24
+    },
+    {
+      "id": "verina",
+      "name": "维里奈",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "instrument",
+      "role": "buffer",
+      "notes": [
+        "生存治疗",
+        "协同攻击",
+        "伤害加深"
+      ],
+      "version": "1.0",
+      "tier": "T0.5",
+      "roles": [
+        "healer",
+        "support"
+      ],
+      "systems": [
+        "协同攻击",
+        "治疗"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 25
+    },
+    {
+      "id": "shorekeeper",
+      "name": "守岸人",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "instrument",
+      "role": "buffer",
+      "noAnomaly": true,
+      "notes": [
+        "辅助",
+        "生存治疗",
+        "暴击/暴伤增益",
+        "无光噪效应"
+      ],
+      "version": "1.3",
+      "tier": "T0",
+      "roles": [
+        "support",
+        "healer"
+      ],
+      "systems": [
+        "暴击增益",
+        "治疗"
+      ],
+      "resonanceCd": 16,
+      "ultimateCd": 25
+    },
+    {
+      "id": "luhess",
+      "name": "陆·赫斯",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "gauntlet",
+      "role": "output",
+      "marks": [
+        "集谐响应"
+      ],
+      "notes": [
+        "主力输出",
+        "普攻伤害",
+        "集谐响应"
+      ],
+      "version": "3.1",
+      "tier": "T0.5",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "集谐"
+      ],
+      "resonanceCd": 8,
+      "ultimateCd": 25
+    },
+    {
+      "id": "lynas",
+      "name": "琳奈",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "pistol",
+      "role": "output",
+      "marks": [
+        "震谐响应",
+        "集谐响应"
+      ],
+      "notes": [
+        "快速协奏",
+        "伤害加深",
+        "震谐/集谐响应"
+      ],
+      "version": "3.0",
+      "tier": "T0",
+      "roles": [
+        "sub",
+        "support"
+      ],
+      "systems": [
+        "震谐",
+        "集谐"
+      ],
+      "forms": [
+        "震谐",
+        "集谐"
+      ],
+      "resonanceCd": 6,
+      "ultimateCd": 25
+    },
+    {
+      "id": "lili",
+      "name": "莉莉",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "pistol",
+      "role": "buffer",
+      "notes": [
+        "辅助",
+        "生存治疗",
+        "牵引",
+        "伤害加深"
+      ],
+      "version": "3.8",
+      "tier": "T0",
+      "roles": [
+        "healer",
+        "support"
+      ],
+      "systems": [
+        "牵引",
+        "治疗"
+      ],
+      "resonanceCd": 13,
+      "ultimateCd": 25
+    },
+    {
+      "id": "lucy",
+      "name": "露西",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "pistol",
+      "role": "output",
+      "marks": [
+        "骇破"
+      ],
+      "notes": [
+        "主力输出",
+        "重击伤害",
+        "骇破响应",
+        "联动限定"
+      ],
+      "version": "3.4",
+      "tier": "T1",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "骇破"
+      ],
+      "resonanceCd": 15,
+      "ultimateCd": 25
+    },
+    {
+      "id": "zani",
+      "name": "赞妮",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "gauntlet",
+      "role": "output",
+      "marks": [
+        "光噪"
+      ],
+      "notes": [
+        "副C",
+        "协同攻击",
+        "光噪异常",
+        "衍射伤害加深"
+      ],
+      "version": "2.3",
+      "tier": "T1",
+      "roles": [
+        "sub",
+        "main"
+      ],
+      "systems": [
+        "光噪效应",
+        "协同攻击"
+      ],
+      "resonanceCd": 5,
+      "ultimateCd": 25
+    },
+    {
+      "id": "rover-spectro",
+      "name": "漂泊者·衍射",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "sword",
+      "role": "output",
+      "marks": [
+        "光噪"
+      ],
+      "notes": [
+        "快速协奏",
+        "凝滞",
+        "光噪异常"
+      ],
+      "version": "1.0",
+      "tier": "T2",
+      "roles": [
+        "sub",
+        "support"
+      ],
+      "systems": [
+        "光噪效应"
+      ],
+      "resonanceCd": 6,
+      "ultimateCd": 20
+    },
+    {
+      "id": "rover-havoc",
+      "name": "漂泊者·湮灭",
+      "rarity": 5,
+      "element": "havoc",
+      "weapon": "sword",
+      "role": "output",
+      "notes": [
+        "主力输出"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "main"
+      ],
+      "resonanceCd": 12,
+      "ultimateCd": 16
+    },
+    {
+      "id": "rover-aero",
+      "name": "漂泊者·气动",
+      "rarity": 5,
+      "element": "aero",
+      "weapon": "sword",
+      "role": "buffer",
+      "marks": [
+        "风蚀"
+      ],
+      "notes": [
+        "生存治疗",
+        "共鸣技能伤害",
+        "风蚀异常"
+      ],
+      "version": "2.2",
+      "tier": "T2",
+      "roles": [
+        "support",
+        "healer"
+      ],
+      "systems": [
+        "风蚀效应",
+        "治疗"
+      ],
+      "resonanceCd": 3,
+      "ultimateCd": 24
+    },
+    {
+      "id": "rover-electro",
+      "name": "漂泊者·导电",
+      "rarity": 5,
+      "element": "electro",
+      "weapon": "sword",
+      "role": "output",
+      "marks": [
+        "电磁"
+      ],
+      "notes": [
+        "快速协奏",
+        "共鸣技能伤害",
+        "电磁异常"
+      ],
+      "version": "3.5",
+      "tier": "T1",
+      "roles": [
+        "sub",
+        "support"
+      ],
+      "systems": [
+        "电磁效应",
+        "多属性"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 25
+    },
+    {
+      "id": "yangyang",
+      "name": "秧秧",
+      "rarity": 4,
+      "element": "aero",
+      "weapon": "sword",
+      "role": "buffer",
+      "notes": [
+        "快速协奏",
+        "牵引"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "support"
+      ],
+      "systems": [
+        "牵引",
+        "回能"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 16
+    },
+    {
+      "id": "qiushui",
+      "name": "秋水",
+      "rarity": 4,
+      "element": "aero",
+      "weapon": "pistol",
+      "role": "output",
+      "notes": [
+        "副C",
+        "气动伤害加深"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "sub"
+      ],
+      "systems": [
+        "滞空"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 20
+    },
+    {
+      "id": "baizhi",
+      "name": "白芷",
+      "rarity": 4,
+      "element": "glacio",
+      "weapon": "instrument",
+      "role": "buffer",
+      "notes": [
+        "生存治疗",
+        "协同攻击",
+        "伤害加成"
+      ],
+      "version": "1.0",
+      "tier": "T2",
+      "roles": [
+        "healer",
+        "support"
+      ],
+      "systems": [
+        "治疗",
+        "协同攻击"
+      ],
+      "resonanceCd": 16,
+      "ultimateCd": 25
+    },
+    {
+      "id": "sanhua",
+      "name": "散华",
+      "rarity": 4,
+      "element": "glacio",
+      "weapon": "sword",
+      "role": "output",
+      "notes": [
+        "快速协奏",
+        "普攻伤害加深"
+      ],
+      "version": "1.0",
+      "tier": "T1",
+      "roles": [
+        "sub"
+      ],
+      "systems": [
+        "普攻增幅"
+      ],
+      "resonanceCd": 10,
+      "ultimateCd": 16
+    },
+    {
+      "id": "youhu",
+      "name": "釉瑚",
+      "rarity": 4,
+      "element": "glacio",
+      "weapon": "gauntlet",
+      "role": "buffer",
+      "notes": [
+        "生存治疗",
+        "协同攻击",
+        "共振度削减"
+      ],
+      "version": "1.3",
+      "tier": "T3",
+      "roleLabel": "副C / 治疗",
+      "systems": [
+        "协同攻击",
+        "增益",
+        "治疗"
+      ],
+      "resonanceCd": 15,
+      "ultimateCd": 25
+    },
+    {
+      "id": "chixia",
+      "name": "炽霞",
+      "rarity": 4,
+      "element": "fusion",
+      "weapon": "pistol",
+      "role": "output",
+      "notes": [
+        "主力输出"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "main",
+        "sub"
+      ],
+      "resonanceCd": 9,
+      "ultimateCd": 20
+    },
+    {
+      "id": "motefei",
+      "name": "莫特斐",
+      "rarity": 4,
+      "element": "fusion",
+      "weapon": "pistol",
+      "role": "output",
+      "notes": [
+        "副C",
+        "协同攻击",
+        "重击伤害加深"
+      ],
+      "version": "1.0",
+      "tier": "T2",
+      "roles": [
+        "sub"
+      ],
+      "systems": [
+        "协同攻击"
+      ],
+      "resonanceCd": 14,
+      "ultimateCd": 20
+    },
+    {
+      "id": "yuanwu",
+      "name": "渊武",
+      "rarity": 4,
+      "element": "electro",
+      "weapon": "gauntlet",
+      "role": "buffer",
+      "notes": [
+        "防御型辅助",
+        "协同攻击",
+        "抗打断"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roleLabel": "副C / 辅助",
+      "systems": [
+        "协同攻击",
+        "破韧"
+      ],
+      "resonanceCd": 3,
+      "ultimateCd": 20
+    },
+    {
+      "id": "dengdeng",
+      "name": "灯灯",
+      "rarity": 4,
+      "element": "electro",
+      "weapon": "longblade",
+      "role": "output",
+      "notes": [
+        "主力输出"
+      ],
+      "version": "1.4",
+      "tier": "T3",
+      "roles": [
+        "sub"
+      ],
+      "systems": [
+        "双形态"
+      ],
+      "resonanceCd": 1,
+      "ultimateCd": 20
+    },
+    {
+      "id": "buling",
+      "name": "卜灵",
+      "rarity": 4,
+      "element": "electro",
+      "weapon": "instrument",
+      "role": "buffer",
+      "marks": [
+        "电磁"
+      ],
+      "notes": [
+        "生存治疗",
+        "伤害加深",
+        "电磁异常"
+      ],
+      "version": "2.8",
+      "tier": "T1",
+      "roles": [
+        "healer",
+        "support"
+      ],
+      "systems": [
+        "电磁效应",
+        "治疗"
+      ],
+      "resonanceCd": 15,
+      "ultimateCd": 24
+    },
+    {
+      "id": "danjin",
+      "name": "丹瑾",
+      "rarity": 4,
+      "element": "havoc",
+      "weapon": "sword",
+      "role": "output",
+      "notes": [
+        "快速协奏",
+        "湮灭伤害加深"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roles": [
+        "main"
+      ],
+      "systems": [
+        "普攻"
+      ],
+      "resonanceCd": 0,
+      "ultimateCd": 16
+    },
+    {
+      "id": "taoqi",
+      "name": "桃祈",
+      "rarity": 4,
+      "element": "havoc",
+      "weapon": "longblade",
+      "role": "buffer",
+      "notes": [
+        "生存辅助",
+        "护盾"
+      ],
+      "version": "1.0",
+      "tier": "T3",
+      "roleLabel": "副C / 护盾",
+      "systems": [
+        "护盾",
+        "防御转模"
+      ],
+      "resonanceCd": 15,
+      "ultimateCd": 16
+    }
+  ]
+}

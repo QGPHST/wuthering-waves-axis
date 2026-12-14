@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>鸣潮排轴 · 悬浮窗</title>
+  <link rel="stylesheet" href="overlay.css">
+</head>
+<body>
+  <div class="overlay-root" id="overlay-root" data-state="idle">
+
+    <!-- 一体化面板: 顶栏 / 编辑栏 / 轨道 / 状态条 共用同一块底板 -->
+    <div class="overlay-panel" id="overlay-panel">
+
+      <!-- 顶栏: 阶段 + 轴名 + 进度 + 常驻控制 -->
+      <div class="panel-top" id="panel-top">
+        <div class="panel-ident">
+          <span class="phase-chip" id="phase-chip" data-phase="idle">待机</span>
+          <span class="axis-name" id="axis-name"></span>
+        </div>
+        <div class="panel-right">
+          <span class="compact-key" id="compact-key" aria-hidden="true"></span>
+          <span class="phase-progress" id="phase-progress"></span>
+          <div class="overlay-controls" id="overlay-controls">
+            <button class="oc-btn has-key" id="btn-peek" title="临时隐藏 / 恢复"><span class="oc-ico" data-oc="eye"></span><span class="oc-key" id="oc-key-peek"></span></button>
+            <button class="oc-btn" id="btn-minimize" title="缩小悬浮窗"><span class="oc-ico" data-oc="minimize"></span></button>
+            <button class="oc-btn has-key" id="btn-lock-toggle" title="锁定 / 解锁"><span class="oc-ico" data-oc="lock"></span><span class="oc-key" id="oc-key-lock"></span></button>
+            <button class="oc-btn oc-close" id="btn-overlay-close" title="关闭悬浮窗"><span class="oc-ico" data-oc="close"></span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 编辑模式工具栏（锁定态隐藏；整窗可拖动） -->
+      <div class="edit-bar" id="edit-bar">
+        <div class="edit-actions">
+          <button id="btn-restart" title="回到开头"><span class="edit-ico" data-ico="restart"></span></button>
+          <button id="btn-prev" title="上一步"><span class="edit-ico" data-ico="prev"></span></button>
+          <button class="play-btn" id="btn-play" title="开始 / 暂停（F7，锁定与缩小态可用）"><span class="edit-ico" id="play-ico" data-ico="play"></span><span id="play-label">开始</span><span class="oc-key" id="oc-key-play"></span></button>
+          <button id="btn-next" title="下一步"><span class="edit-ico" data-ico="next"></span></button>
+          <button class="loop-btn on" id="btn-loop" title="循环播放（只循环循环轴）"><span class="edit-ico" data-ico="loop"></span><span id="loop-label">循环开</span></button>
+          <button id="btn-sound" title="步骤提示音"><span class="edit-ico" id="sound-ico" data-ico="mute"></span></button>
+        </div>
+
+        <span class="edit-sep"></span>
+
+        <div class="edit-selects">
+          <label title="切换轴文件">轴<select id="axis-select"><option value="">当前轴</option></select></label>
+          <label title="悬浮窗布局">布局<select id="layout-select">
+            <option value="track">完整</option>
+            <option value="focus">聚焦</option>
+            <option value="mini">极简</option>
+          </select></label>
+        </div>
+
+        <div class="edit-sliders">
+          <label>背景<input type="range" id="slider-bg" min="0" max="100" step="1" value="0"></label>
+          <label>内容<input type="range" id="slider-content" min="0" max="100" step="1" value="90"></label>
+          <label>指针<input type="range" id="slider-pointer" min="0" max="100" step="1" value="100"></label>
+          <label>指针位<input type="range" id="slider-ratio" min="20" max="40" step="1" value="30"></label>
+        </div>
+      </div>
+
+      <!-- 操作录制面板（录制时替代编辑栏 / 轨道） -->
+      <div class="record-panel" id="record-panel" hidden>
+        <div class="record-head">
+          <span class="record-dot"></span>
+          <span class="record-title" id="record-title">记录操作</span>
+          <span class="record-hint" id="record-hint"></span>
+          <span class="record-stat" id="record-count">0 步</span>
+          <span class="record-stat" id="record-elapsed">0.0s</span>
+        </div>
+        <div class="record-main">
+          <div class="record-char" id="record-char">
+            <span class="record-slot" id="record-slot">—</span>
+            <img class="record-avatar" id="record-avatar" alt="" hidden>
+            <span class="record-name" id="record-name">等待选择起始角色</span>
+          </div>
+          <div class="record-steps" id="record-steps"></div>
+        </div>
+        <div class="record-actions">
+          <button class="record-btn primary" id="record-stop" type="button">停止并生成轴</button>
+          <button class="record-btn" id="record-cancel" type="button">取消</button>
+        </div>
+      </div>
+
+      <!-- 轨道视口 -->
+      <div class="track-viewport" id="viewport">
+        <div class="track" id="track">
+          <div class="spacer" id="spacer-left"></div>
+          <div class="spacer" id="spacer-right"></div>
+        </div>
+
+        <div class="pointer" id="pointer"></div>
+        <div class="pointer-label" id="pointer-label"></div>
+        <div class="countdown-ring" id="countdown-ring"><span id="countdown-num">3</span></div>
+
+        <div class="empty-hint" id="empty-hint">
+          <div class="empty-icon"></div>
+          <div>轴为空 · 在主窗口点「显示悬浮窗」</div>
+        </div>
+      </div>
+
+      <!-- 底部状态条: 倒计时 / 等待按键 / 按错 / 阶段切换 -->
+      <div class="play-status" id="play-status" data-tone="info"></div>
+
+    </div>
+  </div>
+
+  <!-- 角色数据 + 轴文件模块（复用主窗口同一套） -->
+  <script src="../data/constants.js"></script>
+  <script src="../data/mechanics.js"></script>
+  <script src="../data/characters.js"></script>
+  <script src="../data/i18n-en.js"></script>
+  <script src="../data/character-index.js"></script>
+  <script src="../data/i18n-en-base.js"></script>
+  <script src="../js/axis-v4.js"></script>
+  <script src="../js/step-model.js"></script>
+  <script src="../js/axis-file.js"></script>
+  <script src="../js/i18n-rules.js"></script>
+  <script src="../js/i18n.js"></script>
+  <script src="../js/overlay-appearance.js"></script>
+  <script src="../js/character-packs.js"></script>
+  <script src="../js/image-fallback.js"></script>
+  <script src="core.js"></script>
+  <script src="render.js"></script>
+  <script src="pointer.js"></script>
+  <script src="play.js"></script>
+  <script src="edit-bar.js"></script>
+  <script src="record.js"></script>
+  <script src="overlay.js"></script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+/* ============================================================
+ * IPC 分组 · 操作录制
+ *
+ *   record:start   打开悬浮窗 + 启动只读监听，开始记录玩家操作
+ *   record:stop    停止并生成步骤（推给主窗口 record:done）
+ *   record:cancel  放弃本次记录
+ *   record:status  当前录制快照
+ *
+ * 记录期间复用 input-monitor 的只读钩子，不与播放状态机同时运行；
+ * 录制时悬浮窗切到锁定态（鼠标穿透），录制面板悬停时才临时接管点击。
+ * ============================================================ */
+
+const Recorder = require('../recorder');
+
+module.exports = function registerRecordIpc(ctx) {
+  const {
+    ipcMain, Settings, Windows, InputMonitor, runtime, sendToOverlay
+  } = ctx;
+
+  let overlayWasVisible = false;
+  let editingBefore = false;
+
+  function sendState(snapshot) {
+    sendToOverlay('record:state', snapshot);
+  }
+
+  function sendDone(result) {
+    const win = typeof Windows.getMainWindow === 'function' ? Windows.getMainWindow() : null;
+    if (win && !win.isDestroyed() && !win.webContents.isLoading()) {
+      win.webContents.send('record:done', result);
+    }
+  }
+
+  function focusMain() {
+    const win = typeof Windows.getMainWindow === 'function' ? Windows.getMainWindow() : null;
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  }
+
+  function stopMonitor() {
+    if (InputMonitor.status().running) InputMonitor.stop();
+  }
+
+  // 结束 / 取消后恢复悬浮窗原状态：原来没开就收起，原来开着就还原编辑态
+  function restoreOverlay() {
+    if (overlayWasVisible) Windows.setEditing(editingBefore);
+    else Windows.hideOverlay();
+    overlayWasVisible = false;
+  }
+
+  function cleanup() {
+    stopMonitor();
+    restoreOverlay();
+  }
+
+  ipcMain.handle('record:start', (_event, payload) => {
+    if (!InputMonitor.available()) {
+      return { ok: false, error: '原生键鼠监听不可用（未安装 uiohook-napi），无法记录操作' };
+    }
+
+    // 播放中不允许同时录制：先停状态机，再接管只读钩子
+    if (runtime && (runtime.state === 'running' || runtime.state === 'armed')) runtime.stop();
+    stopMonitor();
+
+    const data = payload && typeof payload === 'object' ? payload : {};
+    const saved = Settings.get();
+    const status = Windows.getStatus();
+    overlayWasVisible = !!(status && status.visible);
+    editingBefore = !!(status && status.editing);
+
+    // 悬浮窗用于显示录制状态；录制时锁定，避免误拖动
+    Windows.showOverlay(Windows.getCurrentAxis());
+    Windows.setEditing(false);
+
+    const started = Recorder.start({
+      team: data.team,
+      keymap: saved.keymap,
+      startSlot: data.startSlot,
+      heavyHoldMs: (saved.play || {}).heavyHoldMs,
+      onState: sendState,
+      onDone: result => {
+        cleanup();
+        focusMain();
+        sendDone(result);
+      }
+    });
+
+    if (!started.ok) {
+      cleanup();
+      return started;
+    }
+
+    if (!InputMonitor.start(event => {
+      // 鼠标悬停在悬浮窗控制区（停止 / 取消等）时，这次点击属于操作悬浮窗，
+      // 不应写进录制轴；其余按键与鼠标照常记录
+      if (event.type === 'mousedown' || event.type === 'mouseup') {
+        const status = Windows.getStatus();
+        if (status && status.interactive) return;
+      }
+      Recorder.feed(event);
+    })) {
+      Recorder.cancel();
+      cleanup();
+      return { ok: false, error: '全局键鼠监听启动失败，请检查系统权限后重试' };
+    }
+
+    sendState(Recorder.status());
+    // 悬浮窗新建时可能还在加载, 延迟再推一次保证录制面板一定出现
+    setTimeout(() => {
+      if (Recorder.status().recording) sendState(Recorder.status());
+    }, 600);
+    return { ok: true, status: Recorder.status() };
+  });
+
+  ipcMain.handle('record:stop', () => {
+    const result = Recorder.stop('manual');
+    if (!result.ok) cleanup();
+    return result;
+  });
+
+  ipcMain.handle('record:cancel', () => {
+    Recorder.cancel();
+    cleanup();
+    sendState(Recorder.status());
+    return { ok: true };
+  });
+
+  ipcMain.handle('record:status', () => Recorder.status());
+};

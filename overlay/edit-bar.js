@@ -1,0 +1,424 @@
+/* ============================================================
+ * 鸣潮可视化排轴器 · 悬浮窗编辑栏
+ *
+ * 从 overlay.js 拆出（1.1.1 结构收敛）:
+ *   透明度 / 指针位滑杆、编辑态与锁定、临时隐藏、缩小态
+ *   控制按钮事件绑定（播放 / 上一步 / 下一步 / 循环）
+ *
+ * 所有可写设置经 overlayAPI.saveSettings 落到 overlay-settings.json。
+ * ============================================================ */
+
+const OverlayEditBar = (function () {
+  'use strict';
+
+  const { els, state, hasAPI, clamp, esc } = OverlayCore;
+
+  let saveTimer = null;
+
+  /* ---------- 设置 ---------- */
+
+  function applyCss() {
+    els.root.style.setProperty('--overlay-bg-alpha', String(state.bgAlpha));
+    els.root.style.setProperty('--overlay-content-alpha', String(state.contentAlpha));
+    els.root.style.setProperty('--overlay-pointer-alpha', String(state.pointerAlpha));
+    els.root.style.setProperty('--pointer-ratio', String(state.pointerRatio));
+    els.root.classList.toggle('no-anim', state.animation === false);
+    els.root.classList.toggle('hide-char-name', state.showCharName === false);
+    // 背景完全透明时收起右上角控制, 避免眼睛 / 锁头等图标悬空显示
+    els.root.classList.toggle('bg-clear', state.bgAlpha <= 0.001);
+    els.root.dataset.layout = state.layout;
+  }
+
+  function applyOverlaySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    if (Number.isFinite(s.bgAlpha)) state.bgAlpha = clamp(s.bgAlpha, 0, 1);
+    if (Number.isFinite(s.contentAlpha)) state.contentAlpha = clamp(s.contentAlpha, 0, 1);
+    if (Number.isFinite(s.pointerAlpha)) state.pointerAlpha = clamp(s.pointerAlpha, 0, 1);
+    if (Number.isFinite(s.pointerRatio)) state.pointerRatio = clamp(s.pointerRatio, 0.2, 0.4);
+    if (Number.isFinite(s.scale)) state.scale = clamp(s.scale, 0.5, 1.5);
+    if (typeof s.animation === 'boolean') state.animation = s.animation;
+    if (typeof s.showCharName === 'boolean') state.showCharName = s.showCharName;
+    if (s.layout === 'track' || s.layout === 'focus' || s.layout === 'mini') {
+      applyLayout(s.layout, false);
+    }
+    if (s.layoutsByWidth && typeof s.layoutsByWidth === 'object') {
+      state.layoutsByWidth = Object.assign({}, s.layoutsByWidth);
+    }
+    if (typeof s.sound === 'boolean') state.sound = s.sound;
+    if (Number.isFinite(s.soundVolume)) state.soundVolume = clamp(s.soundVolume, 0, 1);
+    // 玩家自定义外观: 字号 / 强调色 / HUD 色 / 卡片尺寸, 统一写成 CSS 变量
+    if (typeof OverlayAppearance !== 'undefined') {
+      OverlayAppearance.apply(s.appearance, document.documentElement);
+    }
+    updateSoundButton();
+  }
+
+  /* ---------- 布局 ---------- */
+
+  // 宽度档位: 每 100px 一档, 用于「按分辨率记忆布局」
+  function widthBucket() {
+    const width = (els.root && els.root.clientWidth) || OverlayCore.UI_BASE_WIDTH;
+    return String(Math.max(400, Math.round(width / 100) * 100));
+  }
+
+  // 优先精确档位; 没有就取 ±200px 内最接近的; 再没有用全局布局
+  function resolveLayoutForWidth() {
+    const map = state.layoutsByWidth || {};
+    const bucket = Number(widthBucket());
+    if (map[bucket]) return map[bucket];
+
+    let best = null;
+    let bestDiff = Infinity;
+    Object.keys(map).forEach(key => {
+      const value = Number(key);
+      if (!Number.isFinite(value)) return;
+      const diff = Math.abs(value - bucket);
+      if (diff <= 200 && diff < bestDiff) {
+        best = map[key];
+        bestDiff = diff;
+      }
+    });
+    return best || state.layout || 'track';
+  }
+
+  function syncLayoutForWidth() {
+    const next = resolveLayoutForWidth();
+    if (next !== state.layout) applyLayout(next, false);
+  }
+
+  function applyLayout(value, persist) {
+    const next = ['track', 'focus', 'mini'].includes(value) ? value : 'track';
+    state.layout = next;
+    els.root.dataset.layout = next;
+    if (els.layoutSelect) els.layoutSelect.value = next;
+    if (persist) {
+      state.layoutsByWidth = Object.assign({}, state.layoutsByWidth, {
+        [widthBucket()]: next
+      });
+      persistSettings();
+    }
+    // 布局变化会改变可用宽度, 重新对齐当前步骤
+    requestAnimationFrame(() => {
+      OverlayPointer.updateSpacers();
+      OverlayPointer.alignTo(state.index, false);
+    });
+    return next;
+  }
+
+  /* ---------- 提示音开关 ---------- */
+
+  function updateSoundButton() {
+    if (!els.btnSound) return;
+    els.btnSound.classList.toggle('on', !!state.sound);
+    els.btnSound.title = state.sound ? '关闭步骤提示音' : '开启步骤提示音';
+    if (els.soundIco) els.soundIco.dataset.ico = state.sound ? 'sound' : 'mute';
+  }
+
+  function toggleSound() {
+    state.sound = !state.sound;
+    updateSoundButton();
+    persistSettings();
+    OverlayPlay.flashStatus(state.sound ? '提示音已开启' : '提示音已关闭', 'info', 900);
+  }
+
+  function syncSliders() {
+    document.getElementById('slider-bg').value = String(Math.round(state.bgAlpha * 100));
+    document.getElementById('slider-content').value = String(Math.round(state.contentAlpha * 100));
+    document.getElementById('slider-pointer').value = String(Math.round(state.pointerAlpha * 100));
+    document.getElementById('slider-ratio').value = String(Math.round(state.pointerRatio * 100));
+  }
+
+  function persistSettings() {
+    if (!hasAPI) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      window.overlayAPI.saveSettings({
+        bgAlpha: state.bgAlpha,
+        contentAlpha: state.contentAlpha,
+        pointerAlpha: state.pointerAlpha,
+        pointerRatio: state.pointerRatio,
+        scale: state.scale,
+        layout: state.layout,
+        layoutsByWidth: state.layoutsByWidth,
+        sound: state.sound,
+        soundVolume: state.soundVolume
+      });
+    }, 250);
+  }
+
+  /* ---------- 悬浮窗内切换轴 ---------- */
+
+  async function refreshAxisList() {
+    if (!hasAPI || typeof window.overlayAPI.listAxes !== 'function' || !els.axisSelect) return;
+    try {
+      const res = await window.overlayAPI.listAxes();
+      const files = res && Array.isArray(res.files) ? res.files : [];
+      state.axisFiles = files;
+      els.axisSelect.innerHTML = '<option value="">当前轴</option>' + files.map(file =>
+        `<option value="${esc(file.fileName)}">${esc(file.name)}（${file.startup}+${file.loop}）</option>`
+      ).join('');
+      if (state.activeAxisFile) els.axisSelect.value = state.activeAxisFile;
+    } catch (err) {
+      console.warn('[overlay] 轴文件列表读取失败:', err && err.message);
+    }
+  }
+
+  async function switchAxis(fileName) {
+    if (!hasAPI || !fileName || typeof window.overlayAPI.switchAxis !== 'function') return false;
+    try {
+      const res = await window.overlayAPI.switchAxis(fileName);
+      if (res && res.ok) {
+        state.activeAxisFile = fileName;
+        OverlayPlay.flashStatus('已切换到 ' + ((res.axis && res.axis.name) || fileName), 'phase', 1600);
+        return true;
+      }
+      OverlayPlay.flashStatus('切换失败：' + ((res && res.error) || '未知错误'), 'warn', 2200);
+    } catch (err) {
+      OverlayPlay.flashStatus('切换失败：' + err.message, 'warn', 2200);
+    }
+    if (els.axisSelect) els.axisSelect.value = '';
+    return false;
+  }
+
+  /* ---------- 编辑 / 锁定 ---------- */
+
+  function updateLockButton() {
+    if (!els.btnLockToggle) return;
+    const ico = els.btnLockToggle.querySelector('.oc-ico');
+    if (ico) ico.dataset.oc = state.editing ? 'unlock' : 'lock';
+    const key = state.hotkeys ? state.hotkeys.lock : '';
+    if (els.keyLock) els.keyLock.textContent = key || '';
+    const label = state.editing ? '锁定悬浮窗（鼠标穿透）' : '解锁悬浮窗（可拖动 / 调节）';
+    els.btnLockToggle.title = (typeof I18n !== 'undefined' ? I18n.t(label) : label) +
+      (key ? ` · ${key}` : '');
+    els.btnLockToggle.classList.toggle('on', state.editing);
+  }
+
+  function setEditing(value) {
+    state.editing = !!value;
+    // 进入编辑时自动恢复显示, 避免在隐藏态下调参数
+    if (state.editing && state.peeking) setPeek(false);
+    els.root.classList.toggle('editing', state.editing);
+    updateLockButton();
+    // 进入编辑态时拉取最新轴文件列表
+    if (state.editing) refreshAxisList();
+
+    // 锁定时如果指针还停在控制按钮上, 保持可点击, 移出后再恢复穿透
+    if (!state.editing && els.controls && els.controls.matches(':hover')) {
+      setOverlayInteractive(true);
+    }
+
+    // 编辑栏出现/消失会改变视口高度, 由 ResizeObserver 重新对齐
+    OverlayPointer.updateSpacers();
+    OverlayPointer.alignTo(state.index, false);
+  }
+
+  // 锁定 / 解锁切换（锁头按钮与系统级锁定快捷键共用）
+  function toggleEditing() {
+    const next = !state.editing;
+    if (hasAPI) window.overlayAPI.setEditing(next);
+    else setEditing(next);
+  }
+
+  // 锁定态下鼠标穿透, 悬停控制按钮时临时接管点击
+  function setOverlayInteractive(value) {
+    if (hasAPI && typeof window.overlayAPI.setInteractive === 'function') {
+      window.overlayAPI.setInteractive(value);
+    }
+  }
+
+  /* ---------- 临时隐藏 / 缩小 ---------- */
+
+  // P3: 临时隐藏。悬浮窗快捷键（默认 F5）或右上角眼睛按钮都可切换
+  function setPeek(active) {
+    const on = !!active;
+    state.peeking = on;
+    els.root.classList.toggle('peek', on);
+    if (!els.btnPeek) return;
+    const key = state.hotkeys ? state.hotkeys.peek : '';
+    const label = typeof I18n !== 'undefined' ? I18n.t('临时隐藏 / 恢复') : '临时隐藏 / 恢复';
+    els.btnPeek.classList.toggle('on', on);
+    els.btnPeek.title = key ? `${label} · ${key}` : label;
+  }
+
+  // 缩小 / 恢复: 只保留顶栏, 窗口高度由主进程调整
+  function applyCompact(value) {
+    state.compact = !!value;
+    els.root.classList.toggle('compact', state.compact);
+    if (els.btnMinimize) {
+      const ico = els.btnMinimize.querySelector('.oc-ico');
+      if (ico) ico.dataset.oc = state.compact ? 'expand' : 'minimize';
+      els.btnMinimize.title = state.compact ? '恢复悬浮窗' : '缩小悬浮窗';
+      els.btnMinimize.classList.toggle('on', state.compact);
+    }
+    if (!state.compact) {
+      requestAnimationFrame(() => {
+        OverlayPointer.updateSpacers();
+        OverlayPointer.alignTo(state.index, false);
+      });
+    }
+  }
+
+  /* ---------- 事件 ---------- */
+
+  function bindControls() {
+    const defs = [
+      { id: 'slider-bg', key: 'bgAlpha', map: v => v / 100 },
+      { id: 'slider-content', key: 'contentAlpha', map: v => v / 100 },
+      { id: 'slider-pointer', key: 'pointerAlpha', map: v => v / 100 },
+      { id: 'slider-ratio', key: 'pointerRatio', map: v => v / 100 }
+    ];
+
+    defs.forEach(def => {
+      const input = document.getElementById(def.id);
+      input.addEventListener('input', () => {
+        state[def.key] = def.map(Number(input.value));
+        applyCss();
+        OverlayPointer.updateSpacers();
+        OverlayPointer.alignTo(state.index, false);
+        persistSettings();
+      });
+    });
+
+    els.btnRestart.addEventListener('click', () => {
+      if (hasAPI) {
+        OverlayPlay.control('restart');
+        return;
+      }
+      state.localPhase = OverlayCore.firstPhase();
+      state.localIndex = 0;
+      OverlayPointer.alignTo(OverlayCore.domIndex(state.localPhase, 0), false);
+      OverlayPlay.updateChrome();
+      OverlayPlay.updateStatusPill();
+    });
+
+    els.btnPrev.addEventListener('click', () => {
+      if (hasAPI) {
+        OverlayPlay.control('prev');
+        return;
+      }
+      OverlayPlay.localMove(-1);
+      if (state.playing) OverlayPlay.scheduleNext();
+    });
+    els.btnNext.addEventListener('click', () => {
+      if (hasAPI) {
+        OverlayPlay.control('next');
+        return;
+      }
+      OverlayPlay.localMove(1);
+      if (state.playing) OverlayPlay.scheduleNext();
+    });
+
+    els.btnPlay.addEventListener('click', OverlayPlay.togglePlayback);
+    if (els.btnSound) els.btnSound.addEventListener('click', toggleSound);
+
+    if (els.layoutSelect) {
+      els.layoutSelect.addEventListener('change', () => {
+        applyLayout(els.layoutSelect.value, true);
+        OverlayPlay.flashStatus(
+          els.layoutSelect.value === 'track' ? '布局：完整轨道'
+            : els.layoutSelect.value === 'focus' ? '布局：仅当前步骤' : '布局：极简',
+          'info', 900
+        );
+      });
+    }
+
+    if (els.axisSelect) {
+      els.axisSelect.addEventListener('change', () => {
+        switchAxis(els.axisSelect.value);
+      });
+    }
+
+    // 点击轨道任意步骤 = 跳转到该步（主进程状态下发 progress 后自动对齐）
+    if (els.track) {
+      els.track.addEventListener('click', (e) => {
+        const step = e.target.closest('.step');
+        if (!step) return;
+        const phase = step.dataset.phase;
+        const index = Number(step.dataset.index);
+        const label = phase === 'startup' ? '启动轴' : '循环轴';
+
+        if (!hasAPI) {
+          state.localPhase = phase;
+          state.localIndex = index;
+          OverlayPointer.alignTo(OverlayCore.domIndex(phase, index), true);
+          OverlayPlay.updateChrome();
+          OverlayPlay.updateStatusPill();
+          return;
+        }
+
+        OverlayPlay.control('jump', { phase, index });
+        OverlayPlay.flashStatus(`跳转到${label}第 ${index + 1} 步`, 'info', 900);
+      });
+    }
+    els.btnLoop.addEventListener('click', () => {
+      state.loop = !state.loop;
+      OverlayPlay.updateLoopButton();
+      if (hasAPI) OverlayPlay.control('set-loop', state.loop);
+    });
+
+    // 常驻控制: 悬停时临时接管鼠标, 移出后恢复穿透（编辑态整窗可交互, 不切换）
+    els.controls.addEventListener('mouseenter', () => {
+      if (!state.editing) setOverlayInteractive(true);
+    });
+    els.controls.addEventListener('mouseleave', () => {
+      if (!state.editing) setOverlayInteractive(false);
+    });
+
+    if (els.btnPeek) els.btnPeek.addEventListener('click', () => setPeek(!state.peeking));
+
+    if (els.btnMinimize) {
+      els.btnMinimize.addEventListener('click', () => {
+        const next = !state.compact;
+        applyCompact(next);
+        if (hasAPI && typeof window.overlayAPI.setCompact === 'function') {
+          window.overlayAPI.setCompact(next);
+        }
+      });
+    }
+
+    if (els.btnLockToggle) {
+      els.btnLockToggle.addEventListener('click', toggleEditing);
+    }
+
+    if (els.btnOverlayClose) {
+      els.btnOverlayClose.addEventListener('click', () => {
+        if (hasAPI) window.overlayAPI.closeOverlay();
+        else setEditing(false);
+      });
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && state.editing) {
+        if (hasAPI) window.overlayAPI.setEditing(false);
+        else setEditing(false);
+        return;
+      }
+      // 编辑模式下空格开始/暂停
+      if (e.code === 'Space' && state.editing &&
+          !['INPUT', 'TEXTAREA'].includes((e.target.tagName || ''))) {
+        e.preventDefault();
+        OverlayPlay.togglePlayback();
+      }
+    });
+  }
+
+  return {
+    applyCss,
+    applyOverlaySettings,
+    applyLayout,
+    syncLayoutForWidth,
+    updateSoundButton,
+    refreshAxisList,
+    switchAxis,
+    syncSliders,
+    persistSettings,
+    setEditing,
+    toggleEditing,
+    setOverlayInteractive,
+    setPeek,
+    applyCompact,
+    updateLockButton,
+    bindControls
+  };
+})();

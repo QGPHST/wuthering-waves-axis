@@ -1,0 +1,144 @@
+/* ============================================================
+ * 鸣潮可视化排轴器 · 本地存储封装
+ * localStorage 管理: 草稿、轴库、设置
+ * ============================================================ */
+
+const Storage = (function () {
+
+  const KEYS = {
+    DRAFT:   'wuthering_axis_draft_v1',
+    LIB:     'wuthering_axis_lib_v1',
+    SETTING: 'wuthering_axis_settings_v1',
+    GROUPS:  'wuthering_axis_groups_v1'
+  };
+
+  function safeGet(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      console.warn('[Storage] 读取失败:', key, e);
+      return fallback;
+    }
+  }
+
+  function safeSet(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+      return true;
+    } catch (e) {
+      console.warn('[Storage] 写入失败:', key, e);
+      return false;
+    }
+  }
+
+  /* ---------- 草稿 ---------- */
+  // 结构: { startupSteps, loopSteps, team, settings }
+  // 旧草稿的 steps 自动迁移到 loopSteps
+  function getDraft() {
+    const raw = safeGet(KEYS.DRAFT, null);
+    const draft = raw && typeof raw === 'object' ? raw : {};
+
+    let startupSteps = Array.isArray(draft.startupSteps) ? draft.startupSteps : [];
+    let loopSteps = Array.isArray(draft.loopSteps) ? draft.loopSteps : null;
+    if (loopSteps === null) {
+      loopSteps = Array.isArray(draft.steps) ? draft.steps : [];
+    }
+
+    return {
+      startupSteps,
+      loopSteps,
+      team: Array.isArray(draft.team) ? draft.team : [],
+      settings: draft.settings && typeof draft.settings === 'object' ? draft.settings : null,
+      // v4: 变量 / 条件 / 循环轮数
+      variables: draft.variables && typeof draft.variables === 'object' ? draft.variables : {},
+      conditions: Array.isArray(draft.conditions) ? draft.conditions : [],
+      loopCount: Number.isFinite(draft.loopCount) ? draft.loopCount : 0
+    };
+  }
+
+  // data = { startupSteps, loopSteps, team, settings, variables, conditions, loopCount }
+  // 省略 settings / v4 字段时沿用草稿里已有的值（自动保存只带步骤与队伍）
+  function saveDraft(data) {
+    const source = data && typeof data === 'object' ? data : {};
+    const prev = getDraft();
+    return safeSet(KEYS.DRAFT, {
+      startupSteps: Array.isArray(source.startupSteps) ? source.startupSteps : [],
+      loopSteps: Array.isArray(source.loopSteps) ? source.loopSteps : [],
+      team: Array.isArray(source.team) ? source.team : [],
+      settings: source.settings === undefined ? (prev.settings || null) : (source.settings || null),
+      variables: source.variables === undefined ? (prev.variables || {}) : (source.variables || {}),
+      conditions: source.conditions === undefined ? (prev.conditions || []) : (source.conditions || []),
+      loopCount: source.loopCount === undefined ? (prev.loopCount || 0) : (source.loopCount || 0)
+    });
+  }
+
+  function clearDraft() {
+    localStorage.removeItem(KEYS.DRAFT);
+  }
+
+  /* ---------- 轴库 ---------- */
+  function getAxisLib() {
+    return safeGet(KEYS.LIB, []);
+  }
+
+  function saveAxis(axisData) {
+    const lib = getAxisLib();
+    axisData.id = 'axis_' + Date.now();
+    axisData.created = Date.now();
+    lib.unshift(axisData);
+    safeSet(KEYS.LIB, lib);
+    return axisData;
+  }
+
+  function deleteAxis(id) {
+    const lib = getAxisLib();
+    const idx = lib.findIndex(a => a.id === id);
+    if (idx >= 0) {
+      lib.splice(idx, 1);
+      safeSet(KEYS.LIB, lib);
+      return true;
+    }
+    return false;
+  }
+
+  function updateAxis(id, patch) {
+    const lib = getAxisLib();
+    const item = lib.find(a => a.id === id);
+    if (item) {
+      Object.assign(item, patch);
+      safeSet(KEYS.LIB, lib);
+      return item;
+    }
+    return null;
+  }
+
+  /* ---------- 自定义角色分组 ---------- */
+  function getGroups() {
+    const groups = safeGet(KEYS.GROUPS, []);
+    return Array.isArray(groups) ? groups : [];
+  }
+
+  function saveGroups(groups) {
+    return safeSet(KEYS.GROUPS, groups);
+  }
+
+  /* ---------- 设置 ---------- */
+  function getSettings() {
+    return safeGet(KEYS.SETTING, { autoSave: true });
+  }
+
+  function saveSettings(patch) {
+    const settings = getSettings();
+    Object.assign(settings, patch);
+    safeSet(KEYS.SETTING, settings);
+    return settings;
+  }
+
+  return {
+    getDraft, saveDraft, clearDraft,
+    getAxisLib, saveAxis, deleteAxis, updateAxis,
+    getGroups, saveGroups,
+    getSettings, saveSettings
+  };
+})();

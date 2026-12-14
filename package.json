@@ -1,0 +1,99 @@
+{
+  "name": "wuthering-waves-axis",
+  "version": "1.0.2",
+  "private": true,
+  "license": "MIT",
+  "description": "鸣潮可视化排轴器 · 本地后端 + 桌面悬浮窗",
+  "author": "WWAxis contributors",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server/server.js",
+    "test": "node tests/run-all.mjs",
+    "data:pack": "node tools/build-character-pack.mjs",
+    "test:unit": "node tests/unit/axis-file.test.js",
+    "test:unit:runtime": "node tests/unit/axis-runtime.test.js",
+    "test:unit:share": "node tests/unit/share.test.js",
+    "test:unit:update": "node tests/unit/updater.test.js",
+    "test:unit:team": "node tests/unit/team-slot.test.js",
+    "test:unit:overlay": "node tests/unit/overlay-position.test.js",
+    "test:unit:kits": "node tests/unit/character-kits.test.js",
+    "test:unit:mechanics": "node tests/unit/mechanics.test.js",
+    "test:unit:contract": "node tests/unit/dom-contract.test.js",
+    "test:unit:v4": "node tests/unit/v4.test.js",
+    "test:unit:backup": "node tests/unit/backup.test.js",
+    "test:unit:i18n": "node tests/unit/i18n-packs.test.js",
+    "test:unit:recommend": "node tests/unit/recommend.test.js",
+    "test:unit:teams": "node tests/unit/team-library.test.js",
+    "test:unit:data": "node tests/unit/data-validate.test.js",
+    "test:unit:pack-sync": "node tests/unit/character-pack-sync.test.js",
+    "test:unit:theme": "node tests/unit/theme.test.js",
+    "test:unit:team-axis": "node tests/unit/team-axis.test.js",
+    "test:unit:recorder": "node tests/unit/recorder.test.js",
+    "test:unit:axis-files": "node tests/unit/axis-files.test.js",
+    "test:unit:hotkey": "node tests/unit/hotkey-accel.test.js",
+    "test:unit:server-security": "node tests/unit/server-security.test.js",
+    "test:unit:appearance": "node tests/unit/overlay-appearance.test.js",
+    "test:unit:structure": "node tests/unit/structure-budget.test.js",
+    "test:perf": "node tests/perf/budget.mjs",
+    "test:e2e": "electron tests/e2e/overlay.test.js",
+    "test:e2e:main": "electron tests/e2e/main-window.test.js",
+    "dist": "electron-builder --win portable",
+    "dist:setup": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.wutheringwavestool.axis",
+    "productName": "WWAxis",
+    "directories": {
+      "output": "dist"
+    },
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "asarUnpack": [
+      "**/node_modules/uiohook-napi/**"
+    ],
+    "files": [
+      "index.html",
+      "css/**/*",
+      "js/**/*",
+      "data/**/*",
+      "assets/**/*",
+      "server/server.js",
+      "desktop/**/*",
+      "overlay/**/*"
+    ],
+    "extraResources": [
+      "LICENSE",
+      "NOTICE"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "WWAxis-${version}-portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "WWAxis-${version}-setup.exe"
+    }
+  },
+  "optionalDependencies": {
+    "electron-updater": "^6.8.11",
+    "uiohook-napi": "^1.5.5"
+  }
+}

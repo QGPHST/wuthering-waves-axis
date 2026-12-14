@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鸣潮可视化排轴器</title>
+<link rel="stylesheet" href="css/style.css">
+<!-- 主题需在首屏渲染前应用，放在 head 内同步加载 -->
+<script src="js/theme.js"></script>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ========== 顶栏（品牌 / 轴名 / 队伍 / 状态） ========== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"><span class="ui-ico" data-ui="brand"></span></span>
+      <span class="brand-text">鸣潮 <b>可视化排轴器</b></span>
+    </div>
+
+    <div class="axis-title">
+      <input id="axis-name-input" maxlength="60" placeholder="当前队伍名" readonly
+             title="当前队伍名（在下方队伍栏修改）" spellcheck="false">
+    </div>
+
+    <div class="topbar-actions">
+      <div class="play-mode" id="play-mode-toggle" title="悬浮窗步骤推进方式">
+        <span class="pm-label">推进方式</span>
+        <button class="play-mode-btn on" data-play-mode="input" title="只读识别键鼠，按游戏操作推进悬浮窗"><span class="pm-icon ui-ico" data-ui="keyboard"></span><span class="pm-text">识别键鼠</span></button>
+        <button class="play-mode-btn" data-play-mode="timer" title="不注册全局钩子，按步骤时长自动推进悬浮窗"><span class="pm-icon ui-ico" data-ui="timer"></span><span class="pm-text">安全计时</span></button>
+      </div>
+      <span class="backend-status offline" id="backend-status" title="后端连接状态">● 本地模式</span>
+    </div>
+
+    <!-- 自绘标题栏控制（仅桌面端显示） -->
+    <div class="win-controls" id="win-controls">
+      <button class="win-btn" id="win-min" title="最小化"><span class="ui-ico" data-ui="win-min" aria-hidden="true"></span></button>
+      <button class="win-btn" id="win-max" title="最大化"><span class="ui-ico" data-ui="win-max" aria-hidden="true"></span></button>
+      <button class="win-btn close" id="win-close" title="关闭"><span class="ui-ico" data-ui="win-close" aria-hidden="true"></span></button>
+    </div>
+  </header>
+
+  <!-- ========== 左侧导航栏 ========== -->
+  <nav class="nav-rail" id="nav-rail">
+    <button class="nav-item" data-page="home"><span class="ui-ico" data-ui="home"></span>主页</button>
+    <button class="nav-item active" data-page="editor"><span class="ui-ico" data-ui="panel"></span>编辑轴</button>
+    <button class="nav-item" data-page="files"><span class="ui-ico" data-ui="folder"></span>轴文件管理</button>
+    <button class="nav-item" data-page="settings"><span class="ui-ico" data-ui="gear"></span>设置</button>
+    <button class="nav-item" data-page="about"><span class="ui-ico" data-ui="info"></span>关于</button>
+  </nav>
+
+  <!-- ========== 页面容器 ========== -->
+  <div class="pages" id="pages">
+
+  <!-- ===== 编辑轴页 ===== -->
+  <section class="page page-editor active" data-page="editor">
+
+  <!-- ========== 动作栏：常用操作直出，其余按分组收进下拉 ========== -->
+  <div class="action-bar" id="action-bar">
+
+    <button class="btn primary" id="btn-save"><span class="ui-ico" data-ui="save"></span>保存为轴</button>
+    <button class="btn outline" id="btn-overlay" title="把当前轴显示到桌面透明悬浮窗"><span class="ui-ico" data-ui="overlay"></span>显示悬浮窗</button>
+
+    <!-- 悬浮设置：独立按钮直出，不再收进「更多」 -->
+    <button class="btn ghost" type="button" id="btn-overlay-edit" title="调整悬浮窗位置 / 缩放 / 透明度 / 锁定状态"><span class="ui-ico" data-ui="overlay-edit"></span>悬浮设置</button>
+
+    <span class="action-sep"></span>
+
+    <span class="action-sep"></span>
+
+    <div class="dropdown" id="team-dropdown">
+      <button class="btn ghost" type="button" id="btn-team-menu" data-dropdown title="队伍与轴生成操作"><span class="ui-ico" data-ui="grid"></span>队伍 <span class="caret">▾</span></button>
+      <div class="dropdown-menu" id="team-menu">
+        <button type="button" id="btn-open-team-manager" title="管理最多 30 只队伍：命名 / 编辑角色 / 保存"><span class="ui-ico" data-ui="grid"></span>队伍编成</button>
+        <button type="button" id="btn-recommend" title="根据角色数据推荐配队"><span class="ui-ico" data-ui="target"></span>配队推荐</button>
+        <button type="button" id="btn-generate" title="一键生成启动轴 + 循环轴（总时长 ≤30s）"><span class="ui-ico" data-ui="bolt"></span>生成推荐轴</button>
+        <span class="dropdown-sep" aria-hidden="true"></span>
+        <button type="button" id="btn-clear-team" class="danger" title="清空当前队伍"><span class="ui-ico" data-ui="trash"></span>清空队伍</button>
+      </div>
+    </div>
+
+    <span class="action-sep"></span>
+
+    <button class="btn ghost" type="button" id="btn-lib" title="打开轴库，载入已保存的轴"><span class="ui-ico" data-ui="library"></span>轴库</button>
+
+    <div class="dropdown" id="export-dropdown">
+      <button class="btn ghost" type="button" id="btn-export-menu">文件 <span class="caret">▾</span></button>
+      <div class="dropdown-menu" id="export-menu">
+        <button type="button" id="btn-import"><span class="ui-ico" data-ui="import"></span>导入</button>
+        <button type="button" data-export="txt"><span class="ui-ico" data-ui="file-text"></span>导出文本 .txt</button>
+        <button type="button" data-export="img"><span class="ui-ico" data-ui="image"></span>导出图片 .png</button>
+        <button type="button" data-export="axis"><span class="ui-ico" data-ui="package"></span>导出轴文件 .wwaxis</button>
+        <button type="button" data-export="axis-v3"><span class="ui-ico" data-ui="package"></span>导出 v3 兼容 .wwaxis</button>
+        <button type="button" id="btn-share"><span class="ui-ico" data-ui="share"></span>分享</button>
+        <span class="dropdown-sep" aria-hidden="true"></span>
+        <button type="button" id="btn-clear" class="danger"><span class="ui-ico" data-ui="trash"></span>清空轴</button>
+      </div>
+    </div>
+
+    <span class="action-spacer"></span>
+
+    <div class="mode-toggle" id="mode-toggle">
+      <button class="mode-btn active" data-mode="flat"><span class="ui-ico" data-ui="list"></span>扁平</button>
+      <button class="mode-btn" data-mode="time"><span class="ui-ico" data-ui="timer"></span>时间轴</button>
+    </div>
+  </div>
+
+  <div class="editor-body">
+
+  <!-- ========== 侧边栏 ========== -->
+  <aside class="sidebar">
+    <div class="sidebar-main">
+      <div class="sidebar-head">
+        <h3>角色</h3>
+        <div class="view-switch" id="category-switch"></div>
+      </div>
+
+      <!-- 角色搜索 -->
+      <div class="char-search">
+        <span class="char-search-icon ui-ico" data-ui="search"></span>
+        <input id="char-search" type="search" placeholder="搜索角色名" autocomplete="off" spellcheck="false">
+        <button class="char-search-clear" id="char-search-clear" type="button" title="清空搜索">✕</button>
+      </div>
+
+      <!-- 筛选（默认收起） -->
+      <button class="filter-toggle" id="filter-toggle" type="button">
+        <span>筛选</span>
+        <span class="filter-count" id="filter-count"></span>
+        <span class="filter-caret">▾</span>
+      </button>
+      <div class="filter-bar collapsed" id="filter-bar">
+        <div class="filter-row">
+          <span class="filter-label">定位</span>
+          <button class="filter-btn active" data-filter="role" data-value="">全部</button>
+          <button class="filter-btn" data-filter="role" data-value="main">主C</button>
+          <button class="filter-btn" data-filter="role" data-value="sub">副C</button>
+          <button class="filter-btn" data-filter="role" data-value="support">辅助</button>
+          <button class="filter-btn" data-filter="role" data-value="healer">治疗</button>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">武器</span>
+          <button class="filter-btn active" data-filter="weapon" data-value="">全部</button>
+          <button class="filter-btn" data-filter="weapon" data-value="longblade">长刃</button>
+          <button class="filter-btn" data-filter="weapon" data-value="sword">迅刀</button>
+          <button class="filter-btn" data-filter="weapon" data-value="pistol">佩枪</button>
+          <button class="filter-btn" data-filter="weapon" data-value="gauntlet">臂铠</button>
+          <button class="filter-btn" data-filter="weapon" data-value="instrument">音感仪</button>
+        </div>
+        <div class="filter-row">
+          <span class="filter-label">稀有</span>
+          <button class="filter-btn active" data-filter="rarity" data-value="">全部</button>
+          <button class="filter-btn" data-filter="rarity" data-value="5">★5</button>
+          <button class="filter-btn" data-filter="rarity" data-value="4">★4</button>
+        </div>
+      </div>
+
+      <div id="char-list" class="char-list"></div>
+    </div>
+  </aside>
+
+  <!-- 左侧分隔条：拖动调整角色栏宽度 -->
+  <div class="editor-splitter" id="split-sidebar" role="separator" aria-orientation="vertical"
+    title="拖动调整角色栏宽度（双击恢复默认）"></div>
+
+  <!-- ========== 主区域 ========== -->
+  <main class="main">
+
+    <!-- 队伍栏：拖拽左侧头像进槽位，1 / 2 / 3 号位对应默认切人键 -->
+    <section class="team-bar" id="team-bar">
+      <input class="team-bar-name-input" id="team-bar-name" maxlength="30" value="自定义队伍"
+             title="点击直接修改当前队伍名字（回车或点外面生效）" spellcheck="false">
+      <div class="team-slots" id="team-slots"></div>
+      <button class="btn outline" id="btn-team-list" title="切换已保存的队伍编队"><span class="ui-ico" data-ui="list"></span>队伍列表</button>
+      <button class="btn primary" id="btn-open-axis-editor" title="打开全屏轴编辑面板：左边选技能，拖进启动轴 / 循环轴"><span class="ui-ico" data-ui="panel"></span>编辑轴</button>
+      <button class="btn ghost" id="btn-save-team-axis" title="把当前队伍与轴保存为本地 .wwaxis 文件（同名会提示是否替换）"><span class="ui-ico" data-ui="save"></span>保存队伍轴</button>
+      <span class="team-bar-hint">拖头像到框内按顺序加入 · 长按槽位拖到另一槽交换 · 序号即切人键</span>
+    </section>
+
+    <!-- 排轴区 -->
+    <div class="timeline-area">
+      <div class="timeline-container" id="timeline-container"></div>
+
+      <!-- 轴尾部：编辑段切换 + 显式添加切人 / 注释 -->
+      <div class="timeline-tail">
+        <div class="segment-switch" id="segment-switch" title="选择正在编辑的轴段">
+          <button class="seg-btn" data-segment="startup">启动轴 <b>×1</b></button>
+          <button class="seg-btn on" data-segment="loop">循环轴 <b>↻</b></button>
+        </div>
+        <button class="btn ghost" id="btn-add-switch">＋ 切人</button>
+        <button class="btn ghost" id="btn-add-note">＋ 注释</button>
+        <span class="tail-hint">当前编辑段内拖拽排序 · 双击删除</span>
+      </div>
+
+      <!-- 技能面板 -->
+      <div class="skills-panel" id="skills-panel">
+        <h4>当前队伍技能 (点击追加 / 拖拽插入)</h4>
+        <div class="skills-grid">
+          <div class="empty">先在左侧选择至少一个角色</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- 右侧分隔条：拖动调整详情面板宽度 -->
+  <div class="editor-splitter" id="split-inspector" role="separator" aria-orientation="vertical"
+    title="拖动调整详情面板宽度（双击恢复默认）"></div>
+
+  <!-- ========== 右侧信息面板 ========== -->
+  <aside class="inspector" id="inspector">
+    <div class="inspector-tabs" id="inspector-tabs">
+      <button class="inspector-tab active" data-tab="step">当前步骤</button>
+      <button class="inspector-tab" data-tab="mechanics">机制</button>
+      <button class="inspector-tab" data-tab="warnings">警告</button>
+    </div>
+    <div class="inspector-body">
+      <div class="inspector-panel active" id="panel-step">
+        <div class="empty-hint">点击轴上的步骤查看详情</div>
+      </div>
+      <div class="inspector-panel" id="panel-mechanics">
+        <div class="chain-status" id="chain-status">
+          <div style="color:var(--ink-mute);font-size:12px">选择角色后显示效应概览</div>
+        </div>
+      </div>
+      <div class="inspector-panel" id="panel-warnings">
+        <div class="empty-hint">暂无警告</div>
+      </div>
+    </div>
+
+    <!-- 常驻使用提示：与上方面板用分隔线分开 -->
+    <div class="inspector-help">
+      <div class="inspector-help-head">使用提示</div>
+      <div class="inspector-help-body">
+        • 轴分「启动轴 ×1」与「循环轴 ↻」，启动轴只打第一遍<br>
+        • 拖头像到队伍卡片内 = 按顺序入队<br>
+        • 长按队伍槽位拖到另一槽位 = 交换位置<br>
+        • 点角色 = 查看技能详情，右侧 ＋ = 加入队伍<br>
+        • 详情里点技能 = 追加到当前编辑段<br>
+        • 双击轴上步骤 = 删除，拖动可重排<br>
+        • 侧栏可搜索名字，分类支持属性 / 星级 / 武器<br>
+        • 默认键位：E 共鸣技能 · Q 声骸 · R 解放 · 1/2/3 切人
+      </div>
+    </div>
+  </aside>
+
+  </div><!-- /editor-body -->
+  </section><!-- /page-editor -->
+
+  <!-- ===== 主页 ===== -->
+  <section class="page page-home" data-page="home">
+    <div class="page-scroll">
+      <h2 class="page-title"><span class="ui-ico" data-ui="home"></span>主页</h2>
+      <p class="page-sub">当前轴概览与常用快捷操作。</p>
+      <div class="home-card" id="home-summary">
+        <div class="empty">正在读取当前轴…</div>
+      </div>
+      <div class="home-actions">
+        <button class="btn primary home-cta" id="home-edit"><span class="ui-ico" data-ui="panel"></span>进入编辑轴</button>
+        <button class="btn outline home-cta" id="home-overlay"><span class="ui-ico" data-ui="overlay"></span>显示悬浮窗</button>
+        <button class="btn outline home-cta" id="home-overlay-edit"><span class="ui-ico" data-ui="overlay-edit"></span>悬浮设置</button>
+      </div>
+      <div class="settings-hint">
+        使用说明：左侧「编辑轴」里选好 3 名角色，把下方技能卡片拖进启动轴 / 循环轴即可排轴。
+        排好后点「显示悬浮窗」投到桌面，或点「保存为轴」存进轴库。主页只做概览，不会改动你的轴。
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== 轴文件管理 ===== -->
+  <section class="page page-files" data-page="files">
+    <div class="page-scroll">
+      <h2 class="page-title"><span class="ui-ico" data-ui="folder"></span>轴文件管理</h2>
+      <p class="page-sub">管理保存在本机的 .wwaxis 轴文件（桌面程序专用）。</p>
+      <div class="files-toolbar">
+        <button class="btn primary" id="files-add-current"><span class="ui-ico" data-ui="plus"></span>保存当前轴到文件夹</button>
+        <button class="btn" id="files-import"><span class="ui-ico" data-ui="import"></span>添加轴文件</button>
+        <button class="btn ghost" id="files-choose-dir" title="选择轴文件的保存位置"><span class="ui-ico" data-ui="folder"></span>更改目录</button>
+        <button class="btn ghost" id="files-open-folder"><span class="ui-ico" data-ui="folder"></span>打开文件夹</button>
+        <button class="btn ghost" id="files-reset-dir" title="恢复到默认轴文件目录" hidden><span class="ui-ico" data-ui="refresh"></span>恢复默认目录</button>
+        <button class="btn ghost" id="files-refresh"><span class="ui-ico" data-ui="refresh"></span>刷新</button>
+      </div>
+      <div class="files-hint" id="files-hint"></div>
+      <div class="axis-list" id="axis-files-list"></div>
+    </div>
+  </section>
+
+  <!-- ===== 设置（全部设置项，页面内上下滚动） ===== -->
+  <section class="page page-settings" data-page="settings">
+    <div class="page-scroll settings-page">
+      <h2 class="page-title"><span class="ui-ico" data-ui="gear"></span>设置</h2>
+      <p class="page-sub">所有可调项都在这里，向下滚动查看。</p>
+
+      <section class="settings-section">
+        <h3>悬浮窗</h3>
+        <div class="settings-hint" id="settings-desktop-hint"></div>
+
+        <div class="settings-row">
+          <label for="set-bg">背景透明度</label>
+          <input type="range" id="set-bg" min="0" max="1" step="0.05" value="0">
+          <span class="settings-value" id="set-bg-value">0%</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-content">内容透明度</label>
+          <input type="range" id="set-content" min="0" max="1" step="0.05" value="0.9">
+          <span class="settings-value" id="set-content-value">90%</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-pointer">指针透明度</label>
+          <input type="range" id="set-pointer" min="0" max="1" step="0.05" value="1">
+          <span class="settings-value" id="set-pointer-value">100%</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-ratio">指针位置</label>
+          <input type="range" id="set-ratio" min="0.2" max="0.4" step="0.01" value="0.3">
+          <span class="settings-value" id="set-ratio-value">30%</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-scale">缩放</label>
+          <input type="range" id="set-scale" min="0.5" max="1.5" step="0.05" value="1">
+          <span class="settings-value" id="set-scale-value">100%</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-animation">动画</label>
+          <label class="settings-inline-check"><input type="checkbox" id="set-animation" checked> 轨道滑动 / 步骤过渡</label>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label for="set-char-name">角色名</label>
+          <label class="settings-inline-check"><input type="checkbox" id="set-char-name" checked> 在步骤卡片显示</label>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label for="set-overlay-layout">悬浮窗布局</label>
+          <select id="set-overlay-layout" title="完整轨道 / 仅当前步骤 / 极简键帽">
+            <option value="track">完整轨道</option>
+            <option value="focus">仅当前步骤</option>
+            <option value="mini">极简（仅键帽）</option>
+          </select>
+          <span class="settings-value">按分辨率记忆</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-sound">步骤提示音</label>
+          <label class="settings-inline-check"><input type="checkbox" id="set-sound"> 切换步骤时提示</label>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label for="set-sound-volume">提示音音量</label>
+          <input type="range" id="set-sound-volume" min="0" max="1" step="0.05" value="0.5">
+          <span class="settings-value" id="set-sound-volume-value">50%</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-icon-style">图标风格</label>
+          <select id="set-icon-style" title="轴编辑面板 / 技能面板里技能图标的来源">
+            <option value="game">游戏原图（缺图回退动作图标）</option>
+            <option value="action">自绘动作图标</option>
+          </select>
+          <span></span>
+        </div>
+        <div class="settings-hint">
+          独占全屏的游戏可能遮挡悬浮窗，建议游戏使用窗口化或无边框全屏。
+        </div>
+
+        <div class="settings-actions">
+          <button class="btn" id="settings-open-overlay">显示悬浮窗</button>
+          <button class="btn ghost" id="settings-reset-position">重置位置</button>
+          <button class="btn ghost" id="settings-lock">锁定悬浮窗</button>
+        </div>
+      
+        <h4 class="settings-subtitle">悬浮窗快捷键</h4>
+        <div class="settings-row">
+          <label for="set-play-hotkey">播放 / 暂停</label>
+          <input class="hotkey-input" id="set-play-hotkey" type="text" readonly
+                 placeholder="点击后按下快捷键" title="点击输入框后按下 F1–F12，或带 Ctrl / Alt / Shift 的组合键">
+          <span class="settings-value" id="set-play-hotkey-hint">默认 F7</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-lock-hotkey">锁定 / 解锁</label>
+          <input class="hotkey-input" id="set-lock-hotkey" type="text" readonly
+                 placeholder="点击后按下快捷键" title="锁定 / 解锁悬浮窗（切换鼠标穿透）">
+          <span class="settings-value" id="set-lock-hotkey-hint">默认 F6</span>
+        </div>
+        <div class="settings-row">
+          <label for="set-peek-hotkey">临时隐藏 / 恢复</label>
+          <input class="hotkey-input" id="set-peek-hotkey" type="text" readonly
+                 placeholder="点击后按下快捷键" title="临时隐藏 / 恢复悬浮窗内容">
+          <span class="settings-value" id="set-peek-hotkey-hint">默认 F5</span>
+        </div>
+        <div class="settings-actions">
+          <button class="btn ghost" id="set-play-hotkey-reset" type="button">恢复默认 F7</button>
+          <button class="btn ghost" id="set-lock-hotkey-reset" type="button">恢复默认 F6</button>
+          <button class="btn ghost" id="set-peek-hotkey-reset" type="button">恢复默认 F5</button>
+        </div>
+        <div class="settings-hint">
+          锁定或缩小悬浮窗后，按快捷键开始 / 暂停、锁定 / 解锁、临时隐藏 / 恢复，不用再找悬浮窗上的按钮。
+          点击输入框后按下 F1–F12，或带 Ctrl / Alt / Shift 的组合键（避免单键抢走游戏操作）；
+          Backspace 清空 = 禁用，Esc 取消。三个动作不能使用同一个快捷键；
+          快捷键只在悬浮窗可见时生效，隐藏 / 关闭后自动释放。
+        </div>
+      
+      </section>
+
+      <section class="settings-section">
+        <h3>主题</h3>
+        <div class="theme-presets" id="theme-presets"></div>
+        <div class="settings-grid theme-custom">
+          <label>自定义底色 <input type="color" id="theme-bg" value="#f2f5fb"></label>
+          <label>强调色 <input type="color" id="theme-accent" value="#4f63e8"></label>
+        </div>
+        <div class="settings-actions">
+          <button class="btn" id="theme-apply-custom" type="button">应用自定义配色</button>
+          <button class="btn ghost" id="theme-reset" type="button">恢复默认</button>
+        </div>
+        <div class="settings-hint">
+          预设只定义「底色 + 强调色」，面板、卡片、描边与文字色按明暗自动派生；
+          自定义底色会按对比度自动选择深 / 浅文字，并校正正文与次要文字的可读性；
+          强调色过浅时按钮文字自动反色。若仍觉得不清晰，可换用预设或提高底色明度。
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>数据</h3>
+        <h4 class="settings-subtitle">数据备份</h4>
+        <div class="settings-actions">
+          <button class="btn primary" id="backup-export" type="button">导出设置备份</button>
+          <button class="btn" id="backup-import" type="button">导入设置备份</button>
+        </div>
+        <div class="settings-hint" id="backup-status">
+          备份包含：悬浮窗外观（含自定义字号 / 配色 / 卡片尺寸）/ 布局、主题、键位、播放行为、队伍编队与界面语言。
+          悬浮窗位置不备份，避免换机器后跑到屏幕外。
+        </div>
+
+        <h4 class="settings-subtitle">角色数据包</h4>
+        <div class="settings-actions">
+          <button class="btn primary" id="packs-import" type="button">导入角色包</button>
+          <button class="btn ghost" id="packs-open-folder" type="button">打开角色包目录</button>
+          <button class="btn ghost" id="packs-reload" type="button">重新加载</button>
+        </div>
+        <div class="settings-hint" id="packs-status">角色数据以内置包形式随程序分发；可导入自定义 JSON 覆盖或追加角色。</div>
+      </section>
+
+      <section class="settings-section">
+        <h3>键位</h3>
+        <div class="settings-grid keymap-grid">
+          <label>普攻 <input class="keymap-input" data-key="normal" readonly placeholder="点击设置"></label>
+          <label>重击 <input class="keymap-input" data-key="heavy" readonly placeholder="点击设置"></label>
+          <label>共鸣技能 <input class="keymap-input" data-key="resonance" readonly placeholder="点击设置"></label>
+          <label>声骸技能 <input class="keymap-input" data-key="echo" readonly placeholder="点击设置"></label>
+          <label>共鸣解放 <input class="keymap-input" data-key="ultimate" readonly placeholder="点击设置"></label>
+          <label>协奏技能 <input class="keymap-input fixed" data-key="assist" readonly disabled value="切人触发" title="协奏技能在切人时触发，无需绑定按键"></label>
+          <label>手动下一步 <input class="keymap-input" data-key="note" readonly placeholder="点击设置"></label>
+          <label>切人 1 <input class="keymap-input" data-key="switch0" readonly placeholder="点击设置"></label>
+          <label>切人 2 <input class="keymap-input" data-key="switch1" readonly placeholder="点击设置"></label>
+          <label>切人 3 <input class="keymap-input" data-key="switch2" readonly placeholder="点击设置"></label>
+        </div>
+        <div class="settings-actions">
+          <button class="btn ghost" id="settings-reset-keymap">恢复默认键位</button>
+        </div>
+        <div class="settings-hint">
+          默认键位：普攻 / 重击为鼠标左键，共鸣技能 E、声骸技能 Q、共鸣解放 R，切人 1 / 2 / 3。
+          协奏技能由「共鸣回路充满后切人」触发，不需要绑定按键。
+          点击输入框后按下要绑定的键（可带 Ctrl / Shift / Alt）或鼠标键；Esc 取消，Backspace 清空。
+          步骤里与默认相同的键位会实时跟随这里的修改，轴文件中自定义过的键位保持不变。
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>语言 / Language</h3>
+        <div class="settings-row">
+          <label for="set-language">界面语言</label>
+          <select id="set-language">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+          <span class="settings-value" id="set-language-hint">切换后悬浮窗同步</span>
+        </div>
+        <div class="settings-hint">
+          中英切换即时生效：主窗口文案、设置页、悬浮窗按钮与状态都会跟随；
+          语言写入 overlay-settings.json，下次启动保持。
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>播放与跟随</h3>
+        <h4 class="settings-subtitle">播放模式</h4>
+        <label class="settings-toggle">
+          <input type="checkbox" id="set-input-follow">
+          <span>识别键鼠操作（只读监听，按游戏按键推进悬浮窗）</span>
+        </label>
+        <div class="settings-hint" id="set-input-follow-status">默认开启：只读识别键鼠；关闭后为安全计时模式，按步骤时长自动推进。</div>
+        <div class="settings-hint settings-warn">
+          ACE 风险声明：开启后使用系统级只读键鼠钩子（uiohook-napi），只接收按键事件，
+          不拦截、不吞键、不模拟输入、不读取游戏内存、不注入游戏进程。但鸣潮使用 ACE 反作弊，
+          无法保证其对输入监听零误判，请自行评估风险；建议先在低压力场景验证，出现卡顿掉线立即关闭。
+        </div>
+        <label class="settings-toggle">
+          <input type="checkbox" id="set-mouse-switch">
+          <span>识别鼠标点击游戏队伍栏切人（只读坐标，不注入）</span>
+        </label>
+        <div class="settings-grid">
+          <label>横向位置 % <input type="number" id="set-mouse-x" min="50" max="100" step="0.5"></label>
+          <label>第一槽纵向 % <input type="number" id="set-mouse-y" min="0" max="80" step="0.5"></label>
+          <label>槽间距 % <input type="number" id="set-mouse-gap" min="2" max="30" step="0.5"></label>
+          <label>命中半径 % <input type="number" id="set-mouse-radius" min="1" max="15" step="0.5"></label>
+        </div>
+        <div class="settings-actions">
+          <button class="btn ghost" id="mouse-switch-test" type="button">测试当前鼠标位置</button>
+        </div>
+        <div class="settings-hint">
+          按点击所在显示器的屏幕比例计算，默认按 16:9 队伍栏估算；点击 1/2/3 号位等价于按对应切人键。
+          仅在输入跟随 + 播放中生效，建议使用无边框 / 窗口化模式。
+        </div>
+      
+        <h4 class="settings-subtitle">当前轴覆盖</h4>
+        <div class="settings-row">
+          <label for="set-axis-timeout">超时推进</label>
+          <select id="set-axis-timeout">
+            <option value="global">跟随全局</option>
+            <option value="0">关闭（一直等待按键）</option>
+            <option value="3">3 秒</option>
+            <option value="5">5 秒</option>
+            <option value="8">8 秒</option>
+            <option value="10">10 秒</option>
+          </select>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label for="set-axis-mismatch">按错反馈</label>
+          <select id="set-axis-mismatch">
+            <option value="global">跟随全局</option>
+            <option value="warn">提示（抖动 + 文案）</option>
+            <option value="loose">宽松（不响应也不提示）</option>
+            <option value="advance">忽略并继续（按错也推进）</option>
+          </select>
+          <span></span>
+        </div>
+        <div class="settings-hint" id="axis-override-hint"></div>
+        <div class="settings-hint">
+          覆盖只写入当前轴的 settings（导出 .wwaxis 时一并保存，导入 / 切换轴时恢复），不修改全局默认。
+          重击长按阈值仍是全局设置；单个重击步骤可在右侧步骤详情里单独覆盖。
+        </div>
+      
+        <h4 class="settings-subtitle">播放行为</h4>
+        <div class="settings-row">
+          <label for="set-heavy-hold">重击长按</label>
+          <select id="set-heavy-hold">
+            <option value="0">关闭（按下即命中）</option>
+            <option value="200">200 ms（偏灵敏）</option>
+            <option value="250">250 ms</option>
+            <option value="300">300 ms（通用推荐）</option>
+            <option value="400">400 ms</option>
+            <option value="500">500 ms（蓄力二段）</option>
+          </select>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label for="set-timeout">超时推进</label>
+          <select id="set-timeout">
+            <option value="0">关闭（一直等待按键）</option>
+            <option value="3">3 秒</option>
+            <option value="5">5 秒</option>
+            <option value="8">8 秒</option>
+            <option value="10">10 秒</option>
+          </select>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label for="set-mismatch">按错反馈</label>
+          <select id="set-mismatch">
+            <option value="warn">提示（抖动 + 文案）</option>
+            <option value="loose">宽松（不响应也不提示）</option>
+            <option value="advance">忽略并继续（按错也推进）</option>
+          </select>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label for="set-loop-countdown">循环重开</label>
+          <label class="settings-inline-check"><input type="checkbox" id="set-loop-countdown"> 先 3 秒倒计时</label>
+          <span></span>
+        </div>
+        <div class="settings-hint">
+          重击由长按普攻派生，通用阈值约 0.2–0.3 秒；蓄力型角色（如二段蓄力）可调高。
+          连续按住不放时，普攻会直接接着蓄力重击；提前按下的下一步按键在约 0.2 秒内视为预输入。
+          这里改的是全局默认值，轴内可通过上方「当前轴覆盖」单独指定超时、按错反馈；
+          全局值本身不写入轴文件。超时推进在安全模式与输入跟随模式下都生效。
+          循环轴一轮结束后默认立即从循环轴第 1 步继续；勾选「先 3 秒倒计时」会在重开前插入 3 秒倒计时。
+        </div>
+      
+      </section>
+
+      <section class="settings-section">
+        <h3>版本检查</h3>
+        <div class="settings-row">
+          <label for="update-url">更新清单</label>
+          <input id="update-url" type="text" spellcheck="false"
+                 placeholder="https://example.com/update.json（留空 = 不检查）">
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label>更新</label>
+          <div class="settings-actions">
+            <button class="btn" id="update-check" type="button">检查更新</button>
+            <button class="btn primary" id="update-open" type="button" hidden>打开下载页</button>
+          </div>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label for="set-auto-update">自动更新</label>
+          <label class="settings-inline-check"><input type="checkbox" id="set-auto-update"> 启用自动更新（默认关闭）</label>
+          <span></span>
+        </div>
+        <div class="settings-row">
+          <label>自动更新状态</label>
+          <div class="settings-actions">
+            <button class="btn" id="update-auto-download" type="button" hidden>下载并安装</button>
+            <button class="btn primary" id="update-auto-install" type="button" hidden>重启安装</button>
+          </div>
+          <span></span>
+        </div>
+        <div class="settings-hint" id="update-auto-status">
+          自动更新依赖 electron-updater（可选组件）；未签名安装包可能被 SmartScreen 拦截。
+        </div>
+        <div class="settings-hint" id="update-status">尚未检查更新。</div>
+        <div class="settings-hint">
+          只读取清单并提示新版本，不自动下载、不自动安装。<br>
+          清单格式：{"version":"1.0.2","url":"https://…/WWAxis-1.0.2-setup.exe","notes":"更新内容"}<br>
+          也支持环境变量 WWAXIS_UPDATE_URL 统一指定（优先于这里填写的地址）。
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ===== 关于 ===== -->
+  <section class="page page-about" data-page="about">
+    <div class="page-scroll">
+      <h2 class="page-title"><span class="ui-ico" data-ui="info"></span>关于</h2>
+      <div class="about-body">
+        <p class="about-line"><b>鸣潮可视化排轴器 · <span id="about-version">—</span></b></p>
+        <p>一款桌面端鸣潮（Wuthering Waves）排轴辅助工具，把「启动轴 ×1 + 循环轴 ↻」的节奏可视化，配合透明悬浮窗在实战中按步骤提示。</p>
+        <p>角色数据、机制与技能图标均为本地静态资源，程序只做展示与提示，不读取游戏进程。</p>
+        <ul class="about-list">
+          <li>只做窗口展示，不注入游戏、不模拟输入、不注册全局热键。</li>
+          <li>输入跟随为可选只读监听（默认关闭），不拦截、不吞键。</li>
+          <li>悬浮窗支持背景 / 内容 / 指针透明度、等比缩放与锁定穿透。</li>
+          <li>一键生成推荐轴保证「启动轴 + 循环轴」总时长不超过 30 秒。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  </div><!-- /pages -->
+
+  <!-- ========== 状态栏 ========== -->
+  <footer class="statusbar">
+    <span id="status-save"><span class="ui-ico" data-ui="save"></span>未保存</span>
+    <span id="status-axis">0 步 · 0.0s · 0 人</span>
+    <span id="status-overlay">悬浮窗：关</span>
+    <button type="button" class="status-hint" id="status-fullscreen-hint"
+            title="独占全屏时悬浮窗会被游戏画面遮挡，建议把游戏改成无边框窗口">⚠ 全屏提示</button>
+    <span id="status-backend">本地模式</span>
+    <span class="status-toast" id="status-toast"></span>
+  </footer>
+
+</div>
+
+<!-- ========== 全屏轴编辑面板 ========== -->
+<div class="axis-editor-overlay" id="axis-editor-overlay">
+  <div class="axis-editor-header">
+    <div class="ae-header-left">
+      <h2 class="ae-title"><span class="ui-ico" data-ui="panel"></span>轴编辑面板</h2>
+      <span class="ae-autosave-hint" title="修改会实时写入本地草稿">自动保存</span>
+      <button class="btn ghost" id="ae-team-list" title="打开队伍列表，点击队伍直接切换"><span class="ui-ico" data-ui="list"></span>队伍列表</button>
+      <button class="btn ghost" id="ae-record" title="打开悬浮窗记录游戏中的按键并生成轴"><span class="ui-ico" data-ui="target"></span>记录操作</button>
+      <div class="dropdown" id="ae-more-dropdown">
+        <button class="btn ghost" type="button" id="ae-more-btn" title="更多操作：保存队伍轴 / 添加注释 / 清空轴">更多 <span class="caret">▾</span></button>
+        <div class="dropdown-menu" id="ae-more-menu">
+          <button type="button" id="ae-more-save-team" title="把当前队伍与轴保存为本地 .wwaxis 文件"><span class="ui-ico" data-ui="save"></span>保存队伍轴</button>
+          <button type="button" id="ae-more-note" title="在时间轴尾部追加注释"><span class="ui-ico" data-ui="edit"></span>添加注释</button>
+          <span class="dropdown-sep" aria-hidden="true"></span>
+          <button type="button" id="ae-more-clear" class="danger" title="清空启动轴与循环轴的全部步骤"><span class="ui-ico" data-ui="trash"></span>清空轴</button>
+        </div>
+      </div>
+    </div>
+    <div class="ae-header-actions">
+      <span class="ae-search">
+        <input type="search" id="ae-step-search" placeholder="搜索步骤（角色 / 动作 / 注释）"
+               autocomplete="off" spellcheck="false" title="输入关键字后高亮匹配步骤，回车定位第一个">
+        <span class="ae-search-count" id="ae-step-search-count"></span>
+      </span>
+      <label class="ae-target" title="启动轴 + 循环轴的目标总时长（秒）">
+        目标轴长
+        <input type="number" id="ae-target-length" min="1" max="120" step="1" value="30" title="目标轴长（秒）">
+        <span class="ae-target-unit">s</span>
+      </label>
+      <span class="ae-win-sep" aria-hidden="true"></span>
+      <div class="win-controls ae-win-controls">
+        <button class="win-btn" id="ae-win-min" title="最小化窗口"><span class="ui-ico" data-ui="win-min" aria-hidden="true"></span></button>
+        <button class="win-btn" id="ae-win-max" title="最大化窗口"><span class="ui-ico" data-ui="win-max" aria-hidden="true"></span></button>
+        <button class="win-btn close" id="ae-win-close" title="关闭轴编辑面板（Esc）"><span class="ui-ico" data-ui="win-close" aria-hidden="true"></span></button>
+      </div>
+    </div>
+  </div>
+  <div class="axis-editor-body" id="axis-editor-body">
+    <aside class="ae-left">
+      <h3><span class="ui-ico" data-ui="users"></span>队伍角色</h3>
+      <div class="ae-team-chars" id="ae-team-chars"></div>
+      <div class="ae-left-hint">点图标 = 追加到当前编辑段末尾<br>拖图标 = 插入到时间轴任意位置<br>右键步骤 = 批注 / 删除</div>
+    </aside>
+    <!-- 左右分隔条：拖动调整左侧栏宽度 -->
+    <div class="ae-splitter" id="ae-splitter" role="separator" aria-orientation="vertical" tabindex="0"
+      title="拖动调整左侧栏宽度（双击恢复默认）"></div>
+    <main class="ae-main">
+      <div class="ae-selection-bar" id="ae-selection-bar">
+        <span class="ae-sel-count" id="ae-sel-count">已选 0 步</span>
+        <button class="btn ghost" type="button" id="ae-sel-delete">删除所选</button>
+        <button class="btn ghost" type="button" id="ae-sel-copy">复制到另一段</button>
+        <button class="btn ghost" type="button" id="ae-sel-move">移到另一段</button>
+        <button class="btn ghost" type="button" id="ae-sel-split" title="把所选步骤及其后全部拆到循环轴">从所选拆分</button>
+        <button class="btn ghost" type="button" id="ae-sel-clear">取消选择</button>
+      </div>
+      <div class="ae-stats" id="ae-stats">
+        <div class="ae-meta" id="ae-meta">—</div>
+      </div>
+      <div class="ae-timeline" id="ae-timeline">
+        <div class="ae-zoom" id="ae-zoom"></div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ========== 轴库弹窗 ========== -->
+<div class="modal-overlay" id="modal-lib">
+  <div class="modal">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="library"></span>轴库</h2>
+      <button class="modal-close" id="modal-lib-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="axis-list" id="axis-lib-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 导入弹窗 ========== -->
+<div class="modal-overlay" id="modal-import">
+  <div class="modal">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="import"></span>导入轴</h2>
+      <button class="modal-close" id="modal-import-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- 文件导入 -->
+      <div class="import-drop" id="import-drop">
+        <div class="import-drop-icon"><span class="ui-ico" data-ui="file-text"></span></div>
+        <div>把 <b>.wwaxis</b> 文件拖到这里</div>
+        <div class="import-drop-or">或</div>
+        <button class="btn" id="import-file-btn" type="button">选择轴文件</button>
+        <input type="file" id="import-file-input" accept=".wwaxis,.json" hidden>
+      </div>
+
+      <!-- 文本 / 链接导入 -->
+      <div class="import-divider"><span>或粘贴分享链接 / JSON</span></div>
+      <textarea id="import-input" rows="4" style="
+        width:100%;background:var(--bg-card);border:1px solid var(--border);
+        border-radius:var(--radius-sm);color:var(--ink);padding:10px;
+        font-size:13px;resize:vertical;font-family:monospace;
+      " placeholder="wuthering-axis:...... / 6 位分享码 / .wwaxis 的 JSON 文本"></textarea>
+      <div style="margin-top:12px;text-align:right">
+        <button class="btn primary" id="import-confirm">解析导入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 分享弹窗 ========== -->
+<div class="modal-overlay" id="modal-share">
+  <div class="modal" style="width:560px">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="share"></span>分享当前轴</h2>
+      <button class="modal-close" id="modal-share-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="share-status" id="share-status">选择一种分享方式</div>
+      <textarea id="share-output" rows="4" readonly placeholder="生成后显示分享链接或分享码"></textarea>
+      <div class="share-actions">
+        <button class="btn primary" id="share-link">生成哈希链接</button>
+        <button class="btn" id="share-code">生成 6 位分享码</button>
+        <button class="btn ghost" id="share-copy">复制结果</button>
+      </div>
+      <div class="settings-hint">哈希链接离线可用；6 位分享码需要本地后端在线。</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 选择角色（切人步骤） ========== -->
+<div class="modal-overlay" id="modal-choose">
+  <div class="modal" style="width:420px">
+    <div class="modal-header">
+      <h2 id="choose-title">选择角色</h2>
+      <button class="modal-close" id="modal-choose-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="choose-list" id="choose-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 配队推荐弹窗 ========== -->
+<div class="modal-overlay" id="modal-recommend">
+  <div class="modal" style="width:600px">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="target"></span>配队推荐</h2>
+      <button class="modal-close" id="modal-recommend-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="recommend-desc" style="font-size:12px;color:var(--ink-dim);margin-bottom:12px"></div>
+      <div class="axis-list" id="recommend-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 角色详情弹窗 ========== -->
+<div class="modal-overlay" id="modal-char">
+  <div class="modal" style="width:700px">
+    <div class="modal-header">
+      <h2 id="char-detail-title">角色详情</h2>
+      <button class="modal-close" id="modal-char-close">✕</button>
+    </div>
+    <div class="modal-body" id="char-detail-body"></div>
+  </div>
+</div>
+
+<!-- ========== 队伍列表弹窗 ========== -->
+<div class="modal-overlay" id="modal-team-list">
+  <div class="modal" style="width:560px">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="list"></span>队伍列表</h2>
+      <button class="modal-close" id="team-list-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="tm-current" id="team-list-current"></div>
+      <div class="tm-list" id="team-list-box"></div>
+      <div class="tm-list-actions">
+        <button class="btn" id="team-list-save-current"><span class="ui-ico" data-ui="plus"></span>把当前队伍保存为新队伍</button>
+        <button class="btn primary" id="team-list-open-manager"><span class="ui-ico" data-ui="grid"></span>打开队伍编成</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 操作录制弹窗 ========== -->
+<div class="modal-overlay" id="modal-record">
+  <div class="modal record-modal" style="width:600px">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="target"></span>记录操作并生成轴</h2>
+      <button class="modal-close" id="record-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="record-note">
+        <b>先在游戏里把队伍配成与下面 1 / 2 / 3 号位一致</b>，再开始记录；
+        记录期间悬浮窗会显示当前角色与最近操作。
+      </div>
+      <div class="record-team" id="record-team"></div>
+      <div class="record-start-row">
+        <span class="record-start-label">起始角色</span>
+        <div class="record-start-modes" id="record-start-mode">
+          <button type="button" class="filter-btn active" data-slot="0">等待首次按键</button>
+          <button type="button" class="filter-btn" data-slot="1">1 号位</button>
+          <button type="button" class="filter-btn" data-slot="2">2 号位</button>
+          <button type="button" class="filter-btn" data-slot="3">3 号位</button>
+        </div>
+      </div>
+      <div class="record-note small">
+        按 E / Q / R / 鼠标左键 / Shift / 鼠标右键 记录对应操作，按 1 / 2 / 3 切人并继续记录；
+        按住左键超过重击阈值会记为「重击」。停止可点悬浮窗按钮或按 F9；开始记录会替换当前轴（启动轴 + 循环轴）。
+      </div>
+      <div class="record-warn">仅使用系统级只读键鼠钩子，不注入、不拦截游戏操作；请自行评估 ACE 风险。</div>
+      <div class="record-actions">
+        <button class="btn primary" id="record-start"><span class="ui-ico" data-ui="play"></span>打开悬浮窗并开始记录</button>
+        <button class="btn ghost" id="record-cancel">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 队伍编成面板 ========== -->
+<div class="modal-overlay" id="modal-team-manager">
+  <div class="modal" style="width:720px">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="grid"></span>队伍编成 <span class="tm-count" id="team-manager-count"></span></h2>
+      <button class="modal-close" id="team-manager-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="gm-toolbar">
+        <button class="btn primary" id="team-manager-add">＋ 新增队伍</button>
+        <button class="btn ghost" id="team-export" title="把全部队伍导出为单个 .wwteam 文件，便于分享">导出队伍</button>
+        <button class="btn ghost" id="team-import" title="从 .wwteam 文件导入队伍（同名覆盖 / 新名追加）">导入队伍</button>
+        <span class="gm-toolbar-hint">每队可命名、点角色槽选择角色，改完点「保存」。最多 30 只队伍。</span>
+      </div>
+      <div class="tm-manager-list" id="team-manager-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 队伍选人弹窗 ========== -->
+<div class="modal-overlay" id="modal-team-pick">
+  <div class="modal" style="width:460px">
+    <div class="modal-header">
+      <h2>选择角色</h2>
+      <button class="modal-close" id="team-pick-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="char-search">
+        <span class="char-search-icon ui-ico" data-ui="search"></span>
+        <input id="team-pick-search" type="search" placeholder="搜索角色名" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="choose-list" id="team-pick-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 通用提示 / 确认弹窗（跟随主题） ========== -->
+<div class="modal-overlay ui-dialog-overlay" id="modal-ui-dialog">
+  <div class="modal ui-dialog">
+    <div class="modal-header">
+      <h2 id="ui-dialog-title">提示</h2>
+    </div>
+    <div class="modal-body">
+      <div class="ui-dialog-msg" id="ui-dialog-message"></div>
+      <input class="ui-dialog-input" id="ui-dialog-input" type="text" hidden>
+      <div class="ui-dialog-actions">
+        <button class="btn ghost" id="ui-dialog-cancel" type="button">取消</button>
+        <button class="btn primary" id="ui-dialog-ok" type="button">确定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 首次启动引导 ========== -->
+<div class="modal-overlay" id="modal-firstrun">
+  <div class="modal" style="width:600px">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="spark"></span>首次使用</h2>
+      <button class="modal-close" id="modal-firstrun-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <ol class="firstrun-steps">
+        <li><b>选 3 名角色</b>：左侧角色卡点选，或点空队伍槽选择。</li>
+        <li><b>拖技能进轴</b>：下方分「启动轴 ×1」和「循环轴 ↻」；启动轴只打第一遍，循环轴反复播放。</li>
+        <li><b>打开悬浮窗</b>：点动作栏「显示悬浮窗」，在悬浮窗编辑栏点「开始」；F8 可快速显示 / 隐藏；F5（可自定义）或眼睛按钮可临时压低内容。</li>
+      </ol>
+      <div class="firstrun-safety">
+        <b>安全模式（默认）</b>：只做窗口展示，不读取游戏进程、不注入、不模拟键鼠、不注册系统全局热键。<br>
+        输入跟随默认关闭；开启后也只读取键鼠事件，不拦截、不吞键、不合成输入。独占全屏可能遮挡悬浮窗，建议游戏使用窗口化或无边框全屏。
+      </div>
+      <div class="settings-actions" style="justify-content:flex-end">
+        <button class="btn primary" id="firstrun-start">知道了，开始排轴</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 快捷键速查（F1） ========== -->
+<div class="modal-overlay" id="modal-shortcuts">
+  <div class="modal shortcut-modal">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="panel"></span>快捷键速查</h2>
+      <button class="modal-close" id="modal-shortcuts-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="settings-hint">按 F1 随时打开，Esc 关闭。悬浮窗的播放 / 锁定 / 临时隐藏快捷键在悬浮窗可见时全局生效；其余快捷键仅在应用窗口内生效。不注入游戏、不模拟键鼠。</div>
+
+      <div class="shortcut-section">主窗口</div>
+      <div class="shortcut-grid">
+        <span class="sc-key">Ctrl + S</span><span>保存为轴</span>
+        <span class="sc-key">Ctrl + O</span><span>导入轴</span>
+        <span class="sc-key">Ctrl + E</span><span>导出 .wwaxis 轴文件</span>
+        <span class="sc-key">Ctrl + L</span><span>打开轴库</span>
+        <span class="sc-key">F8</span><span>显示 / 隐藏悬浮窗</span>
+        <span class="sc-key">Ctrl + Z</span><span>撤销编辑</span>
+        <span class="sc-key">Ctrl + Shift + Z</span><span>重做</span>
+        <span class="sc-key">Shift + 点击</span><span>多选轴上的步骤</span>
+        <span class="sc-key">Delete</span><span>删除所选步骤</span>
+        <span class="sc-key">F1</span><span>打开本速查</span>
+        <span class="sc-key">Esc</span><span>关闭弹窗 / 面板</span>
+      </div>
+
+      <div class="shortcut-section">悬浮窗</div>
+      <div class="shortcut-grid">
+        <span class="sc-key">F7</span><span>开始 / 暂停（锁定与缩小态可用）</span>
+        <span class="sc-key">F6</span><span>锁定 / 解锁</span>
+        <span class="sc-key">F5</span><span>临时隐藏 / 恢复</span>
+        <span class="sc-key">空格</span><span>播放 / 暂停（编辑态）</span>
+        <span class="sc-key">Esc</span><span>退出编辑态（回到锁定穿透）</span>
+      </div>
+
+      <div class="shortcut-section">轴编辑面板</div>
+      <div class="shortcut-grid">
+        <span class="sc-key">滚轮</span><span>缩放整个编辑面板</span>
+        <span class="sc-key">Ctrl + 滚轮</span><span>调整时间轴比例（20–120 px/s）</span>
+        <span class="sc-key">左键拖拽空白</span><span>平移时间轴</span>
+        <span class="sc-key">右键步骤</span><span>耗时 / 批注 / 删除菜单</span>
+        <span class="sc-key">拖到边缘</span><span>自动滚动时间轴</span>
+        <span class="sc-key">双击分隔条</span><span>恢复默认宽度</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 角色 Tooltip (全局) ========== -->
+<div class="char-tooltip" id="char-tooltip"></div>
+
+<!-- ========== 脚本 ========== -->
+<script src="data/constants.js"></script>
+<script src="data/mechanics.js"></script>
+<script src="data/characters.js"></script>
+<script src="data/character-kits.js"></script>
+<script src="data/i18n-en.js"></script>
+<script src="data/character-index.js"></script>
+<script src="data/teams.js"></script>
+<script src="data/i18n-en-base.js"></script>
+<script src="js/axis-v4.js"></script>
+<script src="js/step-model.js"></script>
+<script src="js/axis-file.js"></script>
+<script src="js/team-axis.js"></script>
+<script src="js/i18n-rules.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/overlay-appearance.js"></script>
+<script src="js/select-enhance.js"></script>
+<script src="js/app-collapse.js"></script>
+<script src="js/settings-backup.js"></script>
+<script src="js/team-file.js"></script>
+<script src="js/character-packs.js"></script>
+<script src="js/api.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/share.js"></script>
+<script src="js/simulator.js"></script>
+<script src="js/team-library.js"></script>
+<script src="js/recommend.js"></script>
+<script src="js/timeline-render.js"></script>
+<script src="js/timeline.js"></script>
+<script src="js/input-capture.js"></script>
+<script src="js/app-splitter.js"></script>
+<script src="js/app-roster-mechanics.js"></script>
+<script src="js/app-roster.js"></script>
+<script src="js/app-skills-panel.js"></script>
+<script src="js/app-char-detail.js"></script>
+<script src="js/app-recommend-ui.js"></script>
+<script src="js/app-update.js"></script>
+<script src="js/hotkey-accel.js"></script>
+<script src="js/app-settings-hotkey.js"></script>
+<script src="js/app-settings-input.js"></script>
+<script src="js/app-settings.js"></script>
+<script src="js/app-axis-file.js"></script>
+<script src="js/app-axis-io.js"></script>
+<script src="js/app-export.js"></script>
+<script src="js/app-dialogs.js"></script>
+<script src="js/app-window.js"></script>
+<script src="js/app-statusbar.js"></script>
+<script src="js/app-shell.js"></script>
+<script src="js/app-team-bar.js"></script>
+<script src="js/app-step-panel.js"></script>
+<script src="js/app-overlay-bridge.js"></script>
+<script src="js/app-axis-editor-tools.js"></script>
+<script src="js/app-axis-editor.js"></script>
+<script src="js/app-recorder.js"></script>
+<script src="js/app-team-manager.js"></script>
+<script src="js/app-team-list.js"></script>
+<script src="js/app-teams.js"></script>
+<script src="js/app-files.js"></script>
+<script src="js/app-language.js"></script>
+<script src="js/app-backup.js"></script>
+<script src="js/app-packs.js"></script>
+<script src="js/app-team-file.js"></script>
+<script src="js/app-editor-layout.js"></script>
+<script src="js/app-shortcuts.js"></script>
+<script src="js/image-fallback.js"></script>
+<script src="js/main.js"></script>
+
+</body>
+</html>

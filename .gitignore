@@ -1,0 +1,14 @@
+# 依赖与构建产物
+node_modules/
+dist/
+
+# 运行数据（用户轴库 / 本地数据）
+server/data/
+
+# 日志与系统文件
+*.log
+.DS_Store
+Thumbs.db
+
+# 性能预算产物
+tests/perf/report.json

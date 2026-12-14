@@ -1,0 +1,1419 @@
+﻿/* ============================================================
+ * 鸣潮可视化排轴器 · 悬浮窗样式
+ *
+ * 一体化面板:
+ *   顶栏（阶段 / 轴名 / 进度 / 控制）
+ *   编辑栏（仅编辑态）
+ *   双段轨道（启动轴 ×1 → 循环轴 ↻）
+ *   底部状态条（倒计时 / 等待 / 按错 / 切换提示）
+ *
+ * 分层透明:
+ *   --overlay-bg-alpha       整个一体化面板底色 (默认 0 = 完全透明)
+ *   --overlay-content-alpha  卡片/文字 (默认 .9, 可调到 0)
+ *   --overlay-pointer-alpha  指针/高亮 (默认 1, 可调到 0)
+ *
+ * 整体缩放:
+ *   --ui-scale = 窗口宽度 / 980, 面板按该比例整体缩放,
+ *   顶栏 / 编辑栏 / 卡片 / 状态条一起放大缩小
+ * ============================================================ */
+
+:root {
+  /* 玩家自定义外观（预留框架, 由 js/overlay-appearance.js 写入） */
+  --fs-scale: 1;
+  --card-radius: 8px;
+  --card-height: 74px;
+
+  --overlay-bg-alpha: 0;
+  --overlay-content-alpha: 0.9;
+  --overlay-pointer-alpha: 1;
+  --pointer-ratio: 0.3;
+  --ink: #e8ebf5;
+  --accent: #8b7cf6;
+  --accent-hi: color-mix(in srgb, var(--accent) 55%, #ffffff);
+  --hud: #3ee7ff;
+  --hud-dim: color-mix(in srgb, var(--hud) 26%, transparent);
+  --success: #3ddc97;
+  --danger: #ff5c7a;
+  --warn: #ffcb6b;
+  /* 按错反馈色（可被主题覆盖, 1.1.1） */
+  --warn-color: var(--danger);
+
+  /* 字体: 与主窗口 1.0.2 排版口径一致（中文 MiSans / 英文 Segoe UI） */
+  --font-ui: "MiSans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-num: "Bahnschrift", "Segoe UI", "Microsoft YaHei", sans-serif;
+  --font-mono: "Bahnschrift", "Cascadia Mono", "Consolas", monospace;
+
+  /* 字号 token: 980px 设计宽度下的基准, 随 --fs-scale 整体放大 / 缩小 */
+  --fs-micro: calc(9px * var(--fs-scale));
+  --fs-caption: calc(10px * var(--fs-scale));
+  --fs-label: calc(11px * var(--fs-scale));
+  --fs-body: calc(13px * var(--fs-scale));
+  --fs-keycap: calc(12.5px * var(--fs-scale));
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  font-family: var(--font-ui);
+  user-select: none;
+  cursor: default;
+}
+
+/* 表单控件继承界面字体, 避免英文界面回退到系统默认 */
+button, input, select {
+  font-family: inherit;
+}
+
+/* 英文界面: 与主窗口一致使用 Segoe UI, 数字键帽继续使用 Bahnschrift */
+html[lang="en"] body,
+html[lang="en"] button,
+html[lang="en"] input,
+html[lang="en"] select {
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+}
+html[lang="en"] .keycap,
+html[lang="en"] .phase-progress,
+html[lang="en"] .oc-key,
+html[lang="en"] .step-index {
+  font-family: var(--font-mono);
+}
+
+#overlay-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  /* 不留内边距: 面板贴满窗口, 避免透明窗口边缘出现一圈淡色方框 */
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ============================================================
+ * 一体化底板
+ * 固定 980×200 设计尺寸, 按窗口宽度整体缩放:
+ *   顶栏 / 编辑栏 / 轨道 / 状态条一起放大缩小, 不再只缩放卡片
+ * 顶栏 / 编辑栏 / 轨道 / 状态条共用这一层底色:
+ *   「背景」滑杆直接控制整块面板, 最低档完全透明, 不画外框
+ * ============================================================ */
+.overlay-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 980px;
+  height: 200px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  border: 0;
+  background: rgba(13, 15, 26, var(--overlay-bg-alpha));
+  box-shadow: 0 10px 28px rgba(0, 0, 0, calc(0.32 * var(--overlay-bg-alpha)));
+  overflow: hidden;
+  transform: scale(var(--ui-scale, 1));
+  transform-origin: top left;
+}
+/* 未来科技风 HUD 四角刻度: 只画四角短线, 不构成封闭边框 */
+.overlay-panel::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: 0;
+  pointer-events: none;
+  --hud-line: rgba(62, 231, 255, calc(0.55 * var(--overlay-content-alpha)));
+  background:
+    linear-gradient(var(--hud-line), var(--hud-line)) left top / 16px 1px no-repeat,
+    linear-gradient(var(--hud-line), var(--hud-line)) left top / 1px 12px no-repeat,
+    linear-gradient(var(--hud-line), var(--hud-line)) right top / 16px 1px no-repeat,
+    linear-gradient(var(--hud-line), var(--hud-line)) right top / 1px 12px no-repeat,
+    linear-gradient(var(--hud-line), var(--hud-line)) left bottom / 16px 1px no-repeat,
+    linear-gradient(var(--hud-line), var(--hud-line)) left bottom / 1px 12px no-repeat,
+    linear-gradient(var(--hud-line), var(--hud-line)) right bottom / 16px 1px no-repeat,
+    linear-gradient(var(--hud-line), var(--hud-line)) right bottom / 1px 12px no-repeat;
+}
+
+#overlay-root.editing .overlay-panel {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, calc(0.4 * var(--overlay-bg-alpha)));
+}
+
+/* 编辑态整窗可拖动, 交互控件单独排除 */
+#overlay-root.editing {
+  -webkit-app-region: drag;
+  cursor: grab;
+}
+
+#overlay-root.editing button,
+#overlay-root.editing input,
+#overlay-root.editing select,
+#overlay-root.editing .edit-actions,
+#overlay-root.editing .edit-selects,
+#overlay-root.editing .edit-sliders,
+#overlay-root.editing .overlay-controls {
+  -webkit-app-region: no-drag;
+}
+
+/* ============================================================
+ * 顶栏
+ * ============================================================ */
+.panel-top {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 8px 0 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hud) 20%, transparent);
+  /* 局部 scrim: 亮场景（雪地 / 天空）下保证顶栏文字可读, 不依赖整面板底色 */
+  background: linear-gradient(180deg,
+    rgba(8, 12, 20, calc(0.55 * var(--overlay-content-alpha))),
+    rgba(8, 12, 20, 0));
+  /* 不再单独铺底色, 跟随 .overlay-panel 的整面板背景滑杆 */
+}
+
+.panel-ident {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.phase-chip {
+  flex-shrink: 0;
+  height: 19px;
+  padding: 0 9px;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-caption);
+  font-weight: 700;
+  letter-spacing: 1px;
+  font-family: var(--font-num);
+  border: 1px solid color-mix(in srgb, var(--hud) 50%, transparent);
+  color: color-mix(in srgb, var(--hud) 92%, transparent);
+  background: color-mix(in srgb, var(--hud) 12%, transparent);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  opacity: var(--overlay-content-alpha);
+}
+
+.phase-chip[data-phase="startup"] {
+  color: var(--warn);
+  border-color: rgba(255, 203, 107, 0.5);
+  background: rgba(255, 203, 107, 0.12);
+}
+
+.phase-chip[data-phase="loop"] {
+  color: var(--hud);
+  border-color: color-mix(in srgb, var(--hud) 55%, transparent);
+  background: color-mix(in srgb, var(--hud) 14%, transparent);
+}
+
+.phase-chip[data-phase="finished"] {
+  color: var(--success);
+  border-color: rgba(61, 220, 151, 0.5);
+  background: rgba(61, 220, 151, 0.12);
+}
+
+.axis-name {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  color: rgba(232, 246, 255, calc(0.92 * var(--overlay-content-alpha)));
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 0 6px rgba(0, 0, 0, 0.35);
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-right {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+}
+
+.phase-progress {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--hud) 80%, transparent);
+  white-space: nowrap;
+}
+
+/* 缩小态: 顶栏常驻「下一步按键」, 不展开也能看到该按什么 */
+.compact-key {
+  display: none;
+  flex-shrink: 0;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--hud) 40%, transparent);
+  background: rgba(6, 12, 24, 0.62);
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: var(--fs-caption);
+  font-weight: 800;
+  font-family: var(--font-num);
+  color: #eafcff;
+  opacity: var(--overlay-content-alpha);
+  white-space: nowrap;
+}
+.compact-key .keycap-ico {
+  width: 16px;
+  height: 16px;
+}
+.compact-key .keycap-text {
+  display: none;
+}
+#overlay-root.compact .compact-key {
+  display: inline-flex;
+}
+#overlay-root.compact .compact-key:empty {
+  display: none;
+}
+
+/* ============================================================
+ * 编辑栏
+ * ============================================================ */
+.edit-bar {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--hud) 14%, transparent);
+  color: #cfe9ff;
+}
+
+#overlay-root.editing .edit-bar { display: flex; }
+
+.edit-sep {
+  width: 1px;
+  height: 16px;
+  flex-shrink: 0;
+  background: rgba(62, 231, 255, 0.2);
+}
+
+.edit-sliders {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  -webkit-app-region: no-drag;
+}
+
+.edit-sliders label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-label);
+  letter-spacing: 0.3px;
+  color: #9db8cf;
+  white-space: nowrap;
+}
+
+.edit-sliders input[type="range"] {
+  width: 58px;
+  height: 4px;
+  accent-color: var(--hud);
+  cursor: pointer;
+}
+
+.edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  -webkit-app-region: no-drag;
+}
+
+.edit-actions button {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--hud) 20%, transparent);
+  background: color-mix(in srgb, var(--hud) 6%, transparent);
+  color: #d7ecff;
+  font-size: var(--fs-label);
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+}
+
+/* 编辑栏按钮图标 */
+.edit-ico {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  background: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}
+.edit-ico[data-ico="play"]  { -webkit-mask-image: url('../assets/icons/overlay/play.svg');  mask-image: url('../assets/icons/overlay/play.svg'); }
+.edit-ico[data-ico="pause"] { -webkit-mask-image: url('../assets/icons/overlay/pause.svg'); mask-image: url('../assets/icons/overlay/pause.svg'); }
+.edit-ico[data-ico="prev"]  { -webkit-mask-image: url('../assets/icons/overlay/prev.svg');  mask-image: url('../assets/icons/overlay/prev.svg'); }
+.edit-ico[data-ico="next"]  { -webkit-mask-image: url('../assets/icons/overlay/next.svg');  mask-image: url('../assets/icons/overlay/next.svg'); }
+.edit-ico[data-ico="loop"]  { -webkit-mask-image: url('../assets/icons/overlay/loop.svg');  mask-image: url('../assets/icons/overlay/loop.svg'); }
+
+.edit-actions button:hover {
+  border-color: var(--hud);
+  background: color-mix(in srgb, var(--hud) 16%, transparent);
+  color: #fff;
+}
+
+.edit-actions .play-btn.playing {
+  background: var(--success);
+  border-color: var(--success);
+  color: #04120a;
+  font-weight: 600;
+}
+
+.edit-actions .loop-btn.on {
+  border-color: var(--hud);
+  color: var(--hud);
+  background: color-mix(in srgb, var(--hud) 12%, transparent);
+}
+
+/* ============================================================
+ * 轨道视口
+ * ============================================================ */
+.track-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  /* 指针与键帽标签共用的当前卡片颜色; 由 JS 按属性色覆盖 */
+  --pointer-ink: #3ee7ff;
+}
+
+/* ============================================================
+ * 轨道与卡片
+ * ============================================================ */
+.track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  /* 卡片间距与小三角宽度统一由变量控制, 保证箭头左右留白相等 */
+  --step-gap: 28px;
+  --arrow-size: 10px;
+  gap: var(--step-gap);
+  height: 100%;
+  width: max-content;
+  will-change: transform;
+  z-index: 1;
+  /* 内容滑杆统一切换整条轨道的可见度（含头像 / 徽标 / 分界） */
+  opacity: var(--overlay-content-alpha);
+  /* 缩放作用于整条轨道: 卡片、间距、箭头一起放大, 不会互相压住 */
+  transform-origin: left center;
+}
+
+.track.animated {
+  transition: transform 220ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* 设置里关闭动画: 轨道 / 卡片 / 指针都不做过渡 */
+#overlay-root.no-anim .track,
+#overlay-root.no-anim .track.animated,
+#overlay-root.no-anim .step,
+#overlay-root.no-anim .pointer,
+#overlay-root.no-anim .pointer-label {
+  transition: none !important;
+}
+
+/* 设置里关闭角色名: 卡片只保留图标与键帽 */
+#overlay-root.hide-char-name .step-name {
+  display: none;
+}
+
+.spacer {
+  flex-shrink: 0;
+  height: 1px;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: var(--card-height);
+  padding: 8px 13px 8px 12px;
+  border-radius: var(--card-radius);
+  border: 1px solid color-mix(in srgb, var(--hud) 20%, transparent);
+  background: linear-gradient(155deg, rgba(11, 19, 36, 0.94), rgba(7, 11, 22, 0.9));
+  box-shadow: inset 0 1px 0 rgba(126, 240, 255, 0.12);
+  color: #ffffff;
+  transition: transform 180ms ease, opacity 180ms ease, border-color 180ms ease;
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+/* 卡片右上角 HUD 短刻度 */
+.step::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 10px;
+  height: 1px;
+  background: color-mix(in srgb, var(--hud) 50%, transparent);
+  pointer-events: none;
+}
+
+.step.done {
+  opacity: 0.32;
+  filter: grayscale(0.8);
+  transform: scale(0.94);
+}
+
+.step.locked {
+  /* 光圈跟随当前角色属性色; 声骸技能由 JS 写成白色 */
+  border-color: var(--step-glow, var(--step-color, var(--accent)));
+  box-shadow: 0 0 0 1px var(--step-glow, var(--step-color, var(--accent))),
+              0 0 22px -4px var(--step-glow, var(--step-color, var(--accent))),
+              inset 0 0 18px rgba(62, 231, 255, 0.1);
+  transform: scale(1.06);
+  z-index: 3;
+}
+
+.step.next {
+  opacity: 0.82;
+}
+
+/* 步骤之间的连接: 放大 + 辉光的小三角, 指向下一张卡片;
+   分界条前后同样带箭头, 箭头左右留白相等, 整条链路间距一致 */
+.step + .step::before,
+.step + .segment-divider::after,
+.segment-divider + .step::before {
+  content: "";
+  position: absolute;
+  /* 间距 28 + 箭头 10: 居中后左右各留 9px */
+  left: calc(-1 * (var(--step-gap) + var(--arrow-size)) / 2);
+  top: 50%;
+  width: 0;
+  height: 0;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-left: var(--arrow-size) solid color-mix(in srgb, var(--hud) 90%, transparent);
+  transform: translateY(-50%);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--hud) 70%, transparent));
+  pointer-events: none;
+}
+
+/* 头像 */
+.thumb {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--step-color, #444);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--step-color, var(--hud)) 55%, transparent);
+}
+
+.thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.thumb .fallback {
+  position: relative;
+  z-index: 0;
+}
+
+/* 技能小徽标 */
+.skill-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: #0d0f1a;
+  overflow: hidden;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: #cfd6ea;
+}
+
+.skill-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 卡片主体 */
+.step-main {
+  min-width: 84px;
+  max-width: 130px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.step-name {
+  font-size: var(--fs-body);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-action {
+  font-size: var(--fs-caption);
+  color: rgba(255, 255, 255, 0.62);
+  white-space: nowrap;
+}
+
+/* 步骤提示: 无法自动判断的前置条件 */
+.step-hint {
+  max-width: 130px;
+  font-size: var(--fs-caption);
+  line-height: 1.3;
+  color: rgba(255, 208, 102, 0.82);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 键帽 */
+.keycap {
+  min-width: 42px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--hud) 45%, transparent);
+  background: color-mix(in srgb, var(--hud) 10%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-keycap);
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  font-family: var(--font-num);
+  color: #eafcff;
+  flex-shrink: 0;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+
+/* 键帽提示图标: 左键 / E / R / 切人 1·2·3 用键帽素材, 文字隐藏但保留在 DOM 中 */
+.keycap-ico {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+.keycap .keycap-text,
+.pointer-label .keycap-text {
+  display: none;
+}
+.keycap:has(.keycap-ico) {
+  min-width: 34px;
+  padding: 0 4px;
+  border-color: color-mix(in srgb, var(--hud) 22%, transparent);
+  background: rgba(8, 14, 28, 0.42);
+}
+
+.step-index {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  font-family: var(--font-mono);
+  color: color-mix(in srgb, var(--hud) 60%, transparent);
+}
+
+/* 注释卡片 */
+.step.note {
+  background: linear-gradient(155deg, rgba(18, 28, 48, 0.86), rgba(10, 16, 30, 0.82));
+  border-style: dashed;
+  border-color: rgba(62, 231, 255, 0.26);
+}
+
+.step.note .note-text {
+  font-size: 12px;
+  max-width: 180px;
+  line-height: 1.45;
+}
+
+/* 启动轴 ↦ 循环轴 分界 */
+.segment-divider {
+  position: relative;
+  flex-shrink: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  z-index: 1;
+}
+
+.segment-divider::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--hud) 0%, transparent),
+    color-mix(in srgb, var(--hud) 65%, transparent),
+    color-mix(in srgb, var(--success) 55%, transparent),
+    color-mix(in srgb, var(--success) 0%, transparent));
+}
+
+.segment-divider span {
+  position: relative;
+  writing-mode: vertical-rl;
+  font-size: var(--fs-caption);
+  letter-spacing: 1px;
+  font-family: var(--font-num);
+  color: color-mix(in srgb, var(--hud) 70%, transparent);
+  /* 不再固定深色药丸底: 背景透明时靠文字阴影保证可读 */
+  background: transparent;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 4px rgba(0, 0, 0, 0.6);
+  padding: 3px 1px;
+  border-radius: 3px;
+}
+
+/* ============================================================
+ * 指针：上下双三角，不画竖线，避免遮挡卡片文字
+ * ============================================================ */
+.pointer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--pointer-ratio) * 100%);
+  width: 28px;
+  transform: translateX(-50%);
+  background: none;
+  opacity: var(--overlay-pointer-alpha);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.pointer::before,
+.pointer::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--pointer-ink) 70%, transparent));
+}
+
+/* 上三角: 尖端朝下, 指向当前卡片上沿 */
+.pointer::before {
+  top: 3px;
+  border-top: 11px solid var(--pointer-ink);
+}
+
+/* 下三角: 尖端朝上, 指向当前卡片下沿 */
+.pointer::after {
+  bottom: 3px;
+  border-bottom: 11px solid var(--pointer-ink);
+}
+
+.pointer.pulse::before,
+.pointer.pulse::after {
+  animation: pointerPulse 260ms ease;
+}
+
+@keyframes pointerPulse {
+  0% { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--pointer-ink) 70%, transparent)); }
+  40% { filter: drop-shadow(0 0 12px var(--pointer-ink)); }
+  100% { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--pointer-ink) 70%, transparent)); }
+}
+
+.pointer.shake {
+  animation: pointerShake 150ms ease;
+}
+
+@keyframes pointerShake {
+  0%, 100% { transform: translateX(-50%); }
+  25% { transform: translateX(calc(-50% - 5px)); }
+  75% { transform: translateX(calc(-50% + 5px)); }
+}
+
+/* 指针键帽标签: 贴在上三角右侧, 不压住卡片正文; 1.0.2 放大到 24px 提升可读性 */
+.pointer-label {
+  position: absolute;
+  top: 0;
+  left: calc(var(--pointer-ratio) * 100%);
+  margin-left: 14px;
+  transform: none;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pointer-ink) 90%, transparent);
+  color: var(--pointer-label-ink, #fff);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  z-index: 6;
+  pointer-events: none;
+  opacity: var(--overlay-pointer-alpha);
+  box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--pointer-ink) 60%, transparent);
+}
+
+.pointer-label .keycap-ico {
+  width: 20px;
+  height: 20px;
+}
+.pointer-label:has(.keycap-ico) {
+  min-width: 26px;
+  padding: 0 5px;
+}
+
+/* ============================================================
+ * 底部状态条（一体化面板的最后一行）
+ * ============================================================ */
+/* 底部状态: 不再占一条独立边界条, 改成浮在轨道底部的文字 */
+.play-status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  z-index: 8;
+  min-height: 16px;
+  padding: 1px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  /* 局部 scrim: 亮场景下状态文字不糊; 内容透明度仍由内容滑杆控制 */
+  background: linear-gradient(0deg,
+    rgba(8, 12, 20, calc(0.62 * var(--overlay-content-alpha))),
+    rgba(8, 12, 20, 0));
+  color: rgba(190, 224, 240, 0.82);
+  opacity: var(--overlay-content-alpha);
+  font-size: var(--fs-label);
+  letter-spacing: 0.4px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+/* 没有文案时整条隐藏, 避免留下空边界 */
+.play-status:empty {
+  display: none;
+  background: none;
+}
+
+.play-status[data-tone="armed"],
+.play-status[data-tone="running"] {
+  color: #d8f7ff;
+}
+
+.play-status[data-tone="warn"] {
+  color: #ffd7de;
+  background: rgba(52, 12, 22, 0.72);
+}
+.play-status[data-tone="paused"],
+.play-status[data-tone="timed"] {
+  color: #ffe6ad;
+}
+
+.play-status[data-tone="finished"],
+.play-status[data-tone="phase"] {
+  color: #c9ffe6;
+}
+
+.play-status.flash {
+  animation: statusFlash 300ms ease;
+}
+
+@keyframes statusFlash {
+  0% { filter: brightness(1.7); }
+  100% { filter: brightness(1); }
+}
+
+/* P3: 临时隐藏（快捷键 / 眼睛）: 内容与面板底完全透明, 只留右上角控制按钮 */
+#overlay-root.peek .overlay-panel {
+  background: transparent;
+  box-shadow: none;
+}
+
+#overlay-root.peek .overlay-panel::before {
+  opacity: 0;
+}
+
+#overlay-root.peek .panel-top {
+  border-bottom-color: transparent;
+  background: none;
+}
+
+#overlay-root.peek .track,
+#overlay-root.peek .pointer,
+#overlay-root.peek .pointer-label,
+#overlay-root.peek .countdown-ring,
+#overlay-root.peek .panel-ident,
+#overlay-root.peek .phase-progress,
+#overlay-root.peek .compact-key,
+#overlay-root.peek .play-status,
+#overlay-root.peek .edit-bar,
+#overlay-root.peek .empty-hint {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+#overlay-root.peek .edit-bar,
+#overlay-root.peek .empty-hint {
+  pointer-events: none;
+}
+
+#btn-peek.on {
+  color: var(--accent-hi);
+  border-color: var(--accent);
+}
+
+/* 输入模式等待按键时, 指针标签呼吸提示 */
+#overlay-root[data-play="running"][data-mode="input"] .pointer-label {
+  animation: keyLabelBreath 1.4s ease-in-out infinite;
+}
+
+@keyframes keyLabelBreath {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(139, 124, 246, 0); }
+  50% { box-shadow: 0 0 10px 2px rgba(139, 124, 246, 0.6); }
+}
+
+/* ============================================================
+ * 其他
+ * ============================================================ */
+.empty-hint {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  z-index: 7;
+  opacity: var(--overlay-content-alpha);
+}
+
+.empty-hint .empty-icon {
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(62, 231, 255, 0.55);
+  border-radius: 3px;
+  transform: rotate(45deg);
+  box-shadow: 0 0 14px rgba(62, 231, 255, 0.25) inset;
+  opacity: 0.8;
+}
+
+/* ============================================================
+ * 常驻控制: 悬停时由渲染层临时接管鼠标点击
+ * ============================================================ */
+.overlay-controls {
+  display: flex;
+  gap: 4px;
+  opacity: 0.72;
+  transition: opacity 0.15s;
+  -webkit-app-region: no-drag;
+}
+
+.overlay-controls:hover,
+.overlay-controls:focus-within,
+#overlay-root.editing .overlay-controls { opacity: 1; }
+
+/* 背景全透明时, 右上角控制不再常驻显示; 鼠标移到热区或进入编辑态才出现 */
+.overlay-root.bg-clear:not(.editing) .overlay-controls { opacity: 0; }
+.overlay-root.bg-clear:not(.editing) .overlay-controls:hover,
+.overlay-root.bg-clear:not(.editing) .overlay-controls:focus-within { opacity: 1; }
+.overlay-root.bg-clear .panel-top {
+  border-bottom-color: transparent;
+  /* 背景全透明时 scrim 减半: 仍保证亮场景可读, 又尽量不破坏「无背板」观感 */
+  background: linear-gradient(180deg,
+    rgba(8, 12, 20, calc(0.32 * var(--overlay-content-alpha))),
+    rgba(8, 12, 20, 0));
+}
+
+.oc-btn {
+  position: relative;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--hud) 22%, transparent);
+  background: rgba(6, 12, 24, 0.72);
+  color: #9fdcf0;
+  cursor: pointer;
+  clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+/* 游戏中更好点: 视觉尺寸不变, 垂直扩 5px / 水平扩 2px（不吞并相邻按钮） */
+.oc-btn::after {
+  content: "";
+  position: absolute;
+  inset: -5px -2px;
+}
+
+/* 右上角控制图标: 用遮罩, 颜色跟随按钮状态 */
+.oc-ico {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  background: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}
+.oc-ico[data-oc="eye"]      { -webkit-mask-image: url('../assets/icons/overlay/eye.svg');      mask-image: url('../assets/icons/overlay/eye.svg'); }
+.oc-ico[data-oc="lock"]     { -webkit-mask-image: url('../assets/icons/overlay/lock.svg');     mask-image: url('../assets/icons/overlay/lock.svg'); }
+.oc-ico[data-oc="unlock"]   { -webkit-mask-image: url('../assets/icons/overlay/unlock.svg');   mask-image: url('../assets/icons/overlay/unlock.svg'); }
+.oc-ico[data-oc="minimize"] { -webkit-mask-image: url('../assets/icons/overlay/minimize.svg'); mask-image: url('../assets/icons/overlay/minimize.svg'); }
+.oc-ico[data-oc="expand"]   { -webkit-mask-image: url('../assets/icons/overlay/expand.svg');   mask-image: url('../assets/icons/overlay/expand.svg'); }
+.oc-ico[data-oc="close"]    { -webkit-mask-image: url('../assets/icons/overlay/close.svg');    mask-image: url('../assets/icons/overlay/close.svg'); }
+
+.oc-btn:hover {
+  border-color: var(--hud);
+  background: color-mix(in srgb, var(--hud) 20%, transparent);
+  color: #fff;
+}
+
+.oc-btn.on {
+  border-color: var(--hud);
+  color: var(--hud);
+  background: color-mix(in srgb, var(--hud) 16%, transparent);
+}
+
+.oc-close:hover {
+  border-color: var(--danger);
+  background: rgba(255, 92, 122, 0.24);
+  color: #fff;
+}
+
+/* 右上角快捷键角标: 眼睛 = 临时隐藏快捷键（默认 F5）, 锁头 = 锁定快捷键（默认 F6） */
+.oc-btn.has-key {
+  width: auto;
+  min-width: 24px;
+  padding: 0 6px;
+  gap: 4px;
+}
+
+.oc-key {
+  font-weight: 600;
+  font-size: var(--fs-caption);
+  line-height: 1;
+  font-family: var(--font-num);
+  letter-spacing: 0.3px;
+  color: currentColor;
+  opacity: 0.95;
+  white-space: nowrap;
+}
+
+.oc-key:empty { display: none; }
+
+/* 播放按钮内的快捷键角标: 键帽样式, 播放 / 暂停配色下都保持可读 */
+.edit-actions .play-btn .oc-key {
+  margin-left: 2px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
+  opacity: 0.92;
+}
+
+/* 键盘可达性: 编辑态用 Tab 操作控件时给出清晰焦点环 */
+.oc-btn:focus-visible,
+.edit-actions button:focus-visible,
+.edit-selects select:focus-visible,
+.record-btn:focus-visible,
+input[type="range"]:focus-visible {
+  outline: 2px solid var(--hud);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+ * 缩小态: 只保留顶栏, 窗口高度由主进程压到 40px
+ * ============================================================ */
+#overlay-root.compact .edit-bar,
+#overlay-root.compact .track-viewport,
+#overlay-root.compact .play-status,
+#overlay-root.compact .empty-hint {
+  display: none !important;
+}
+
+#overlay-root.compact .overlay-panel {
+  height: 40px;
+  border-radius: 8px;
+}
+
+#overlay-root.compact .panel-top {
+  height: 100%;
+  border-bottom: 0;
+}
+
+#overlay-root.compact .axis-name {
+  max-width: none;
+}
+
+/* ============================================================
+ * 1.1.1 悬浮窗: 切换轴 / 布局 / 提示音
+ * ============================================================ */
+.edit-ico[data-ico="restart"] { -webkit-mask-image: url('../assets/icons/overlay/restart.svg'); mask-image: url('../assets/icons/overlay/restart.svg'); }
+.edit-ico[data-ico="sound"]   { -webkit-mask-image: url('../assets/icons/overlay/sound.svg');   mask-image: url('../assets/icons/overlay/sound.svg'); }
+.edit-ico[data-ico="mute"]    { -webkit-mask-image: url('../assets/icons/overlay/mute.svg');    mask-image: url('../assets/icons/overlay/mute.svg'); }
+
+.edit-selects {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.edit-selects label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-label);
+  color: var(--text-dim, rgba(255, 255, 255, 0.62));
+  white-space: nowrap;
+}
+.edit-selects select {
+  max-width: 132px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text, #f4f7ff);
+  font-size: var(--fs-label);
+  outline: none;
+}
+.edit-selects select option { background: #151826; color: #f4f7ff; }
+
+#btn-sound.on {
+  color: var(--accent, #8b7cf6);
+  border-color: rgba(139, 124, 246, 0.55);
+  background: rgba(139, 124, 246, 0.16);
+}
+
+/* 聚焦布局: 只保留当前步骤, 其余淡出 */
+.overlay-root[data-layout="focus"] .track .step:not(.locked) {
+  opacity: 0.12;
+  transform: scale(0.92);
+  filter: saturate(0.4);
+}
+.overlay-root[data-layout="focus"] .track .step.locked {
+  transform: scale(1.06);
+}
+
+/* 极简布局: 只保留角色头像 + 操作按键图标, 不显示文字, 单屏约两倍步骤 */
+.overlay-root[data-layout="mini"] .track {
+  --step-gap: 16px;
+}
+.overlay-root[data-layout="mini"] .track .step {
+  height: calc(var(--card-height) - 26px);
+  padding: 3px 8px;
+  gap: 6px;
+}
+.overlay-root[data-layout="mini"] .track .step .step-main,
+.overlay-root[data-layout="mini"] .track .step .step-hint,
+.overlay-root[data-layout="mini"] .track .step .step-index,
+.overlay-root[data-layout="mini"] .track .step .skill-badge {
+  display: none;
+}
+.overlay-root[data-layout="mini"] .track .step .thumb {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+}
+.overlay-root[data-layout="mini"] .track .step .keycap {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  font-size: var(--fs-body);
+}
+.overlay-root[data-layout="mini"] .track .step .keycap:has(.keycap-ico) {
+  min-width: 28px;
+  padding: 0 3px;
+}
+.overlay-root[data-layout="mini"] .track .step .keycap-ico {
+  width: 22px;
+  height: 22px;
+}
+/* 注释卡没有头像: 保留短文本 + 键帽, 超长省略 */
+.overlay-root[data-layout="mini"] .track .step.note .note-text {
+  max-width: 96px;
+  font-size: var(--fs-caption);
+}
+
+/* ============================================================
+ * 1.1.1 播放打磨: 倒计时圆环 / 按错反馈主题化
+ * ============================================================ */
+.countdown-ring {
+  position: absolute;
+  left: calc(var(--pointer-ratio) * 100%);
+  top: 6px;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  border-radius: 50%;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 6;
+  background:
+    radial-gradient(circle at center,
+      rgba(12, 15, 26, 0.92) 58%,
+      transparent 59%),
+    conic-gradient(var(--pointer-ink, var(--hud)) calc(var(--cd-progress, 1) * 360deg),
+      rgba(255, 255, 255, 0.12) 0);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--pointer-ink, var(--hud)) 55%, transparent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.countdown-ring.on { display: flex; }
+.countdown-ring span {
+  transform: translateY(-1px);
+}
+
+/* 按错抖动使用主题色高亮, 而不是固定红色 */
+.pointer.shake {
+  filter: drop-shadow(0 0 10px var(--warn-color, #ff7a90));
+}
+.play-status[data-tone="warn"] {
+  color: var(--warn-color, #ffd7de);
+  background: color-mix(in srgb, var(--warn-color, #ff7a90) 22%, rgba(24, 14, 22, 0.82));
+  border-color: color-mix(in srgb, var(--warn-color, #ff7a90) 45%, transparent);
+}
+
+/* ============================================================
+ * 操作录制面板
+ *   录制时替代编辑栏 / 轨道 / 状态条，只保留顶栏 + 录制信息
+ * ============================================================ */
+.overlay-root.recording .edit-bar,
+.overlay-root.recording .track-viewport,
+.overlay-root.recording .play-status { display: none; }
+
+.record-panel {
+  flex: 1;
+  min-height: 0;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 14px 10px;
+  padding: 9px 14px 10px;
+  border-radius: 10px;
+  /* 录制面板自带深色底板: 不依赖全局背景透明度, 亮色游戏画面也能看清 */
+  background: rgba(12, 15, 26, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  color: #e8ebf5;
+  overflow: hidden;
+}
+.overlay-root.recording .record-panel { display: flex; }
+
+.record-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.record-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--danger, #ff5c7a);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--danger, #ff5c7a) 70%, transparent);
+  animation: recordPulse 1.2s ease-in-out infinite;
+}
+@keyframes recordPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.82); }
+}
+.record-title {
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.record-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--warn, #ffcb6b);
+  font-size: 11px;
+}
+.record-stat {
+  font-variant-numeric: tabular-nums;
+  color: rgba(232, 235, 245, 0.78);
+}
+.record-stat:first-of-type { margin-left: auto; }
+
+.record-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.record-char {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 5px 12px 5px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.record-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent, #8b7cf6) 32%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #8b7cf6) 60%, transparent);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.record-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+}
+.record-name {
+  font-size: 15px;
+  font-weight: 700;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.record-steps {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+.record-empty {
+  font-size: 11px;
+  color: rgba(232, 235, 245, 0.5);
+}
+.record-chip {
+  flex-shrink: 0;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.09);
+  font-size: 11px;
+  color: #e8ebf5;
+  white-space: nowrap;
+}
+.record-chip.sw {
+  border-color: color-mix(in srgb, var(--hud, #3ee7ff) 45%, transparent);
+  color: var(--hud, #3ee7ff);
+}
+.record-chip.latest {
+  border-color: color-mix(in srgb, var(--accent, #8b7cf6) 70%, transparent);
+  background: color-mix(in srgb, var(--accent, #8b7cf6) 26%, transparent);
+  color: #fff;
+}
+
+.record-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.record-btn {
+  padding: 5px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.12);
+  color: #e8ebf5;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.record-btn:hover { background: rgba(255, 255, 255, 0.2); }
+.record-btn.primary {
+  border-color: transparent;
+  background: var(--accent, #8b7cf6);
+  color: #fff;
+}
+.record-btn.primary:hover {
+  background: var(--accent-hi, #b3a8ff);
+}
+.record-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track.animated,
+  .step,
+  .pointer,
+  .pointer-label { transition: none !important; }
+  .pointer.pulse::before,
+  .pointer.pulse::after,
+  #overlay-root[data-play="running"][data-mode="input"] .pointer-label,
+  .play-status.flash,
+  .record-dot { animation: none !important; }
+}
