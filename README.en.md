@@ -2,7 +2,7 @@
 
 > Rotation planner for **Wuthering Waves**. Zero-runtime-dependency frontend, optional local backend and Electron desktop overlay. Each rotation can be split into a **startup axis (play once)** and a **loop axis (repeat)**.
 >
-> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin same-origin checks, static-asset allowlist and CSP hardening, 128px avatars, isolated performance-benchmark userData, long-axis windowed rendering + roster avatar lazy loading (local memory median ~224MB, post-GC steady state); local 250MB / CI 280MB budgets; share links upgraded to v3 (v4 variables/conditions/loopCount/step durations preserved), dynamic HTML escaped with CSP enabled, desktop IPC sender checks / navigation blocking / HTTPS-only update URLs; **1466 tests pass**; overlay now defaults to a Kugou-style skin (`overlay/skin.css` design tokens, `overlay.css` as the structure layer, switchable via `data-skin`); locked overlay hides all persistent controls, at 0 background only the skill track remains, and hovering for 1s reveals the unlock button. Next-step guidance highlights the next card with an accent border and a right-pointing connector triangle, adds inward arrows to the pointer bars, and keeps the pointer bars, keycap label and countdown vertically aligned with the current card in every layout. A 2026-12-15 full logic, structure and memory audit fixed recording concurrency, cross-window sync, backup rollback and listener cleanup issues. Pre-release hardening added truthful save-status feedback and failure handling, transactional save/import rollback, deduplicated autosave, ESLint + c8 coverage gates + a dependency-graph test in CI, and refactors for `runtime-controller`, IPC registration and recommendation scoring (`desktop/main.js` is now 85 effective lines).
+> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin same-origin checks, static-asset allowlist and CSP hardening, 128px avatars, isolated performance-benchmark userData, long-axis windowed rendering + roster avatar lazy loading (local memory median ~224MB, post-GC steady state); local 250MB / CI 280MB budgets (the budget covers Browser + Tab working set; the report also lists GPU / Utility / other processes and the total working set across all processes, which is not the app's overall footprint); share links upgraded to v3 (v4 variables/conditions/loopCount/step durations preserved), dynamic HTML escaped with CSP enabled, desktop IPC sender checks / navigation blocking / HTTPS-only update URLs; **1604 tests pass**; overlay now defaults to a Kugou-style skin (`overlay/skin.css` design tokens, `overlay.css` as the structure layer, switchable via `data-skin`); locked overlay hides all persistent controls, at 0 background only the skill track remains, and hovering for 1s reveals the unlock button. Next-step guidance highlights the next card with an accent border and a right-pointing connector triangle, adds inward arrows to the pointer bars, and keeps the pointer bars, keycap label and countdown vertically aligned with the current card in every layout. A 2026-12-15 full logic, structure and memory audit fixed recording concurrency, cross-window sync, backup rollback and listener cleanup issues. Pre-release hardening added truthful save-status feedback and failure handling, transactional save/import rollback, deduplicated autosave, ESLint + c8 coverage gates + a dependency-graph test in CI, and refactors for `runtime-controller`, IPC registration and recommendation scoring (`desktop/main.js` is now 85 effective lines).
 
 ---
 
@@ -39,9 +39,11 @@ npm install
 npm start            # dev: embedded backend + always-on-top overlay
 npm run dist         # portable exe → dist/WWAxis-1.0.2-portable.exe
 npm run dist:setup   # installer   → dist/WWAxis-1.0.2-setup.exe
+npm run dist:source  # clean source zip → dist/WWAxis-1.0.2-source.zip
 ```
 
 > The repo does not include `node_modules`; `dist` is generated locally with the commands above.
+> `dist:source` packs only source / data / assets / tests / docs / configs and follows `.gitignore`, so dependencies, coverage, build output and test logs are excluded; run `npm ci` after extracting.
 > The current builds are **unsigned**, so Windows may show an "Unknown publisher" prompt.
 > Publish SHA256 checksums alongside releases. Formal code signing is not planned;
 > this project is shared as-is.
@@ -218,11 +220,12 @@ Input mode loads the system-level **read-only** `uiohook-napi` hook:
 ## Testing
 
 ```bash
-npm test                    # unit + Electron integration (1466 checks)
+npm test                    # unit + Electron integration (1604 checks)
+npm run test:report         # run the full suite and write a timestamped test-output-<time>.txt
 npm run lint                # ESLint (js / overlay / desktop / server / tests / tools)
 npm run test:coverage       # c8 coverage gates (lines/statements/functions >=80%, branches >=70%)
 npm run verify              # lint + coverage + full tests + performance budget
-npm run test:perf           # performance budget (first paint / 200-step scroll / memory; local 250MB, CI 280MB)
+npm run test:perf           # performance budget (first paint / 200-step scroll / Browser + Tab memory; local 250MB, CI 280MB; GPU / Utility / all processes listed separately)
 npm run data:pack           # regenerate the built-in character pack from characters.js
 npm run test:unit           # .wwaxis (137)
 npm run test:unit:runtime   # playback state machine (194)
@@ -238,12 +241,15 @@ npm run test:unit:recommend # recommendation scoring + team library (30)
 npm run test:unit:teams     # curated team library (23)
 npm run test:unit:team-axis # per-team axis snapshots + storage (55)
 npm run test:unit:recorder  # input recording state machine + IPC (95)
-npm run test:unit:axis-files # axis folder resolution / file naming (13)
+npm run test:unit:axis-files # axis folder resolution / list / read / save / corrupted & oversized files / traversal (43)
+npm run test:unit:api       # backend health check: recovery after failure / in-flight dedupe (12)
+npm run test:unit:i18n-dom  # i18n DOM: text & attributes / skip rules / dynamic re-translation / storage errors (46)
+npm run test:unit:settings  # settings persistence: defaults / migrations / corrupt fallback / write failure (49)
 npm run test:unit:contract  # module contract (18)
 npm run test:unit:deps      # dependency graph (4: resolvable requires / acyclic / reachable / no IPC -> main cycle)
 npm run test:unit:server-security # backend Host / same-origin / static allowlist / CSP (26)
 npm run test:e2e            # Electron overlay integration (165)
-npm run test:e2e:main       # main window integration (110)
+npm run test:e2e:main       # main window integration (111)
 ```
 
 Version history: [`CHANGELOG.md`](CHANGELOG.md) · per-version records: [`changelogs/`](changelogs/README.md).

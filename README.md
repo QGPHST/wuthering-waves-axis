@@ -6,7 +6,7 @@
 
 > **1.0.2 新增**：悬浮窗快捷键自定义（F7 / F6 / F5，可改键 / 清空禁用）、缩放后 4 条滑杆不丢失、动作栏空白处可拖动窗口、锁定后隐藏全部悬浮窗常驻控制、背景全透明且锁定时只保留技能轨道、悬停 1 秒显示解锁锁头、下一步指引增强（下一步卡片属性色描边与卡片间向右小三角指向、指针上下双箭头、指针与键帽按当前卡片动态贴合）；悬浮窗视觉优化（字体与字号 token、顶栏 / 状态条局部 scrim、当前键帽放大、缩小态下一步键帽、极简布局改为头像 + 按键图标）、默认酷狗音乐风悬浮窗皮肤（`overlay/skin.css` 提供 `--ov-*` 视觉变量，与 `overlay.css` 结构层分离）与玩家自定义外观预留（字号 / 强调色 / HUD 色 / 卡片尺寸）；设置页重组（悬浮窗 + 快捷键合并、数据备份 + 角色数据包合并为「数据」、播放模式 / 轴覆盖 / 播放行为合并为「播放与跟随」）；《角色数据》4.0 全量对齐（61 名角色 / 118 支配队 / E·R CD 校正 / 共鸣技能机制行）；全英文界面与中英分字体排版（中文 MiSans / 英文 Segoe UI）；修复英文角色栏分类切换被分隔线裁切、英文启动时 `<html lang>` 未同步。1.0.1 的 `.wwaxis` v4、中英切换、设置备份、角色包、每队一份轴、操作录制、性能预算继续保留。
 >
-> **1.0.2 维护更新（2026-12-14）**：Electron 31 → 45、electron-builder 24 → 26；本地后端增加 Host / Origin 同源校验、静态资源白名单、CSP 等安全响应头；头像压缩到 128×128；性能基准隔离 userData；内存优化（长轴窗口化 + 头像懒加载 + DOM 精简）使本地内存中位数约 224MB（GC 后稳态，优化前 246–249MB），本地 250MB / CI 280MB 预算保持；分享链接升级 v3（保留 v4 变量 / 条件 / 循环轮数 / 步骤时长等字段），界面动态 HTML 统一转义并启用 CSP，桌面端新增 IPC 来源校验 / 导航拦截 / 更新地址 HTTPS 校验；新增与更新相关单测、集成测试，全量 **1466 项测试通过**；悬浮窗默认皮肤升级为酷狗音乐风（`overlay/skin.css` 设计变量 + 少量装饰覆盖，`data-skin` 可切换）；2026-12-15 完成全项目逻辑、结构与内存审计，修复录制并发、跨窗口同步、备份回滚与资源释放问题；随后完成发布前工程化：保存状态真实反馈与失败提示、保存 / 导入事务回滚、重复自动保存去重，新增 ESLint / c8 覆盖率门槛 / 依赖图单测并接入 CI，拆分 `runtime-controller` / IPC 注册 / 配队评分逻辑，`desktop/main.js` 降至 85 有效行。
+> **1.0.2 维护更新（2026-12-14）**：Electron 31 → 45、electron-builder 24 → 26；本地后端增加 Host / Origin 同源校验、静态资源白名单、CSP 等安全响应头；头像压缩到 128×128；性能基准隔离 userData；内存优化（长轴窗口化 + 头像懒加载 + DOM 精简）使本地内存中位数约 224MB（GC 后稳态，优化前 246–249MB），本地 250MB / CI 280MB 预算保持（预算口径 = 主进程 Browser + 渲染进程 Tab 的工作集，性能报告另列 GPU / Utility / 其他进程与全部进程总工作集，不代表整个应用的总占用）；分享链接升级 v3（保留 v4 变量 / 条件 / 循环轮数 / 步骤时长等字段），界面动态 HTML 统一转义并启用 CSP，桌面端新增 IPC 来源校验 / 导航拦截 / 更新地址 HTTPS 校验；新增与更新相关单测、集成测试，全量 **1604 项测试通过**；悬浮窗默认皮肤升级为酷狗音乐风（`overlay/skin.css` 设计变量 + 少量装饰覆盖，`data-skin` 可切换）；2026-12-15 完成全项目逻辑、结构与内存审计，修复录制并发、跨窗口同步、备份回滚与资源释放问题；随后完成发布前工程化：保存状态真实反馈与失败提示、保存 / 导入事务回滚、重复自动保存去重，新增 ESLint / c8 覆盖率门槛 / 依赖图单测并接入 CI，拆分 `runtime-controller` / IPC 注册 / 配队评分逻辑，`desktop/main.js` 降至 85 有效行。
 
 ---
 
@@ -410,11 +410,12 @@ node --check js/main.js
 ### 测试
 
 ```bash
-npm test              # 单测 + Electron 集成测试（合计 1466 项）
+npm test              # 单测 + Electron 集成测试（合计 1604 项）
+npm run test:report   # 运行全量测试并写入 test-output-<时间戳>.txt（发布记录从当前代码生成）
 npm run lint          # ESLint（js / overlay / desktop / server / tests / tools）
 npm run test:coverage # c8 单测覆盖率门槛（lines/statements/functions ≥80%，branches ≥70%）
 npm run verify        # lint + coverage + 全量测试 + 性能预算
-npm run test:perf     # 性能预算（首屏 / 200 步滚动帧率 / 内存；本地 250MB，CI 280MB）
+npm run test:perf     # 性能预算（首屏 / 200 步滚动帧率 / 主进程+渲染进程内存；本地 250MB，CI 280MB；报告另列 GPU / Utility / 全部进程）
 npm run data:pack     # 由 data/characters.js 生成内置角色包（改角色数据后运行）
 npm run test:unit     # 轴文件单测（137 项，不需要 GUI）
 npm run test:unit:runtime  # 状态机单测（194 项，含双段播放 / P3 键位 / 长按派生 / 预输入 / 超时 / 忽略并继续 / 循环回卷与手动末步回卷 / 轴级覆盖 / 鼠标队伍栏切人）
@@ -430,12 +431,15 @@ npm run test:unit:recommend # 配队推荐评分与配队库联动（30 项）
 npm run test:unit:teams    # 社区配队库（23 项：118 支队伍 / 梯队 / 组合查询 / 前向兼容）
 npm run test:unit:team-axis # 每队一份轴（55 项：快照 / 空轴 / 归一化 / 存档层）
 npm run test:unit:recorder # 操作录制（95 项：切人链 / 长按重击 / 鼠标按键 / F9 停止 / 时长 / 上限 / record-ipc 编排）
-npm run test:unit:axis-files # 轴文件目录（13 项：绝对路径校验 / 回退默认 / 文件名清洗 / 重名去重）
+npm run test:unit:axis-files # 轴文件目录（43 项：目录解析 / 默认与自定义目录读写 / 损坏与超大文件 / 路径穿越 / 重名去重 / 目录不可用）
+npm run test:unit:api      # 后端健康检查（12 项：file:// 离线 / 失败后可恢复 / 并发去重 / 完成后释放）
+npm run test:unit:i18n-dom # i18n DOM（46 项：文本与属性翻译 / 跳过规则 / 动态改值 / 中英还原 / 存储异常 / 异常角色数据）
+npm run test:unit:settings # 设置持久化（49 项：默认值 / 落盘 / 损坏回退 / v1–v3 迁移 / 字段清洗 / 写入失败）
 npm run test:unit:contract # 模块契约（18 项：重复 id / DOM 引用 / 脚本顺序 / CSP / esc() / 模块导出）
 npm run test:unit:deps     # 依赖图（4 项：相对 require 可解析 / 无环 / 入口可达 / IPC 不反向依赖 main）
 npm run test:unit:server-security # 后端安全（26 项：Host / 同源 Origin / 预检 / 静态白名单 / 畸形 URL / 版本接口 / v4 分享）
 npm run test:e2e      # Electron 集成测试（悬浮窗 165 项，会短暂弹出一次悬浮窗）
-npm run test:e2e:main # 主窗口集成测试（110 项：导航 / 动作栏拖拽 / 队伍 / 空槽位推荐 / 长按拖拽头像 / 队伍轴联动 / 轴编辑 / 轴编辑 ✕ 只关面板 / 轴文件与自定义目录 / 分隔条 / 操作录制 / 保存队伍轴 / 悬浮窗播放与锁定快捷键 / 设置折叠动画 / 目标轴长与图标风格跨窗口同步 / 保存状态与导入回滚）
+npm run test:e2e:main # 主窗口集成测试（111 项：导航 / 动作栏拖拽 / 队伍 / 空槽位推荐 / 长按拖拽头像与预览转义 / 队伍轴联动 / 轴编辑 / 轴编辑 ✕ 只关面板 / 轴文件与自定义目录 / 分隔条 / 操作录制 / 保存队伍轴 / 悬浮窗播放与锁定快捷键 / 设置折叠动画 / 目标轴长与图标风格跨窗口同步 / 保存状态与导入回滚）
 ```
 
 - `tests/unit/axis-file.test.js` —— 轴文件校验 / v1–v3→v4 迁移 / 启动轴+循环轴 / 默认键位 / `holdMs` / `hint` / 轴级 `settings`
@@ -448,7 +452,10 @@ npm run test:e2e:main # 主窗口集成测试（110 项：导航 / 动作栏拖�
 - `tests/unit/dom-contract.test.js` —— 模块契约：HTML 无重复 id / `getElementById` 的 id 均存在 / `<script src>` 文件均存在 / `js`、`data` 全部被引入 / 数据脚本先于业务脚本 / `main.js` 最后 / 每个 IIFE 模块只声明一次 / 跨模块调用的方法必须已导出
 - `tests/unit/team-axis.test.js` —— 每队一份轴：快照深拷贝 / 空轴判定 / 缺字段归一化 / 步骤上限 / 设置白名单 / localStorage 存档层（空轴删键、损坏回退、无存储与写入异常兜底）
 - `tests/unit/recorder.test.js` —— 操作录制：起始角色选择 / 切人链 / 长按重击 / 鼠标按键 / 自定义键位 / 时长钳制 / 自动重复过滤 / 200 步上限 / 取消与结束，以及 record-ipc 编排（悬浮窗开关、监听启停、失败回滚、结果回传、控制区点击不写轴）
-- `tests/unit/axis-files.test.js` —— 轴文件目录：空值与相对路径回退默认目录 / 绝对路径生效 / 末尾分隔符规范化 / 文件名清洗与截断 / 重名追加序号 / 文件大小上限
+- `tests/unit/axis-files.test.js` —— 轴文件目录：目录解析与回退 / 默认与自定义目录的 list・read・save / 损坏 JSON 与超大文件 / 路径穿越 / 重名去重与 overwrite / 文件名清洗 / 目录不可用
+- `tests/unit/api.test.js` —— 后端健康检查：`file://` 直接离线 / 首次失败后再次调用可恢复 / 并发只发一次请求 / 请求结束后释放去重标记
+- `tests/unit/i18n-dom.test.js` —— i18n DOM：文本与 `title / placeholder / aria-label` 翻译 / `script` 与 `data-i18n-skip` 跳过 / 动态改值后重新翻译 / 切回中文还原 / localStorage 异常 / 异常角色数据合并不报错
+- `tests/unit/desktop-settings.test.js` —— 设置持久化：默认配置 / 深拷贝 / patch 落盘与读回 / 损坏 JSON 回退 / v1–v3 迁移 / 旧键位迁移 / 非法字段清洗 / 写入失败兜底
 - `tests/unit/server-security.test.js` —— 本地后端安全：本机 Host 放行 / 非回环 Host 与端口不匹配拒绝 / 跨站与 `null` Origin 拒绝 / 仅同端口回环 Origin 放行 / ACAO 回显 / 静态资源白名单（store.json、.git 等 403）/ 畸形 URL 返回 400 / 版本接口与 v4 分享字段 / CSP 与安全响应头
 - `tests/e2e/overlay.test.js` —— 一体化悬浮窗置顶 · 打开默认可调态 · 指针对齐 · 整面板背景 · 整体缩放（顶栏与卡片同比放大、窗口拉伸同步、指针误差 <1px）· peek 全透明 · 双段分界与阶段徽标 · P2 倒计时与反馈 · 临时隐藏快捷键与 👁 按钮 · 步骤提示文案 · 多屏位置记忆（含比例与 scaleFactor）· 设置钳制与落盘（含关闭动画 / 隐藏角色名）· 卡片间向右小三角与指针双箭头 · 锁定态指针键帽贴合卡片；使用临时 `userData`，不碰真实配置
 
@@ -502,9 +509,11 @@ npm install          # 安装 electron / electron-builder (devDependencies)
 npm start            # 开发运行
 npm run dist         # 免安装 exe → dist/WWAxis-1.0.2-portable.exe
 npm run dist:setup   # 安装版 exe → dist/WWAxis-1.0.2-setup.exe
+npm run dist:source  # 源码发布包 → dist/WWAxis-1.0.2-source.zip（不含依赖）
 ```
 
 > 仓库不包含 `node_modules` 和 `dist` 构建产物，exe 需在本地执行上述命令生成。
+> `dist:source` 只打包源码 / 数据 / 素材 / 测试 / 文档 / 配置，按 `.gitignore` 自动排除 `node_modules`、`coverage`、`dist`、`test-output-*.txt` 与性能报告；使用者解压后执行 `npm ci` 即可复现。
 > 如果只是使用工具，不需要安装这些依赖（直接打开 index.html 或 node server/server.js 即可）。
 
 ### 贡献指南

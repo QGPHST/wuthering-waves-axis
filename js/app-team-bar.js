@@ -192,8 +192,16 @@ const AppTeamBar = (function () {
         const char = getChar(slot.dataset.charId);
         const ghost = document.createElement('div');
         ghost.className = 'team-slot filled slot-ghost';
-        ghost.innerHTML = `<b class="slot-key">${index + 1}</b>` +
-          `<img src="${getAvatarPath(slot.dataset.charId)}" alt=""><span>${char ? char.name : ''}</span>`;
+        // 用 DOM 节点拼装而不是 innerHTML：角色名可能来自外部角色包，必须当纯文本写入
+        const key = document.createElement('b');
+        key.className = 'slot-key';
+        key.textContent = String(index + 1);
+        const avatar = document.createElement('img');
+        avatar.src = getAvatarPath(slot.dataset.charId);
+        avatar.alt = '';
+        const name = document.createElement('span');
+        name.textContent = char ? char.name : '';
+        ghost.append(key, avatar, name);
         // 挂到 body：页面切换动画会给 .page 留下 transform，fixed 子元素会改以页面为参照而跑偏
         ghost.style.left = state.x + 'px';
         ghost.style.top = state.y + 'px';

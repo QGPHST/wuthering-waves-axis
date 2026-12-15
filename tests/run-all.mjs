@@ -66,6 +66,9 @@ const recorderCode = await run(process.execPath, ['tests/unit/recorder.test.js']
 const axisFilesCode = await run(process.execPath, ['tests/unit/axis-files.test.js'], '纯逻辑单测 · axis-files（自定义轴文件目录）');
 const hotkeyCode = await run(process.execPath, ['tests/unit/hotkey-accel.test.js'], '纯逻辑单测 · hotkey-accel（悬浮窗快捷键）');
 const serverSecurityCode = await run(process.execPath, ['tests/unit/server-security.test.js'], '纯逻辑单测 · server-security（Host / Origin / CSP）');
+const apiCode = await run(process.execPath, ['tests/unit/api.test.js'], '纯逻辑单测 · api（后端健康检查）');
+const i18nDomCode = await run(process.execPath, ['tests/unit/i18n-dom.test.js'], '纯逻辑单测 · i18n DOM（翻译 / 属性 / 异常数据）');
+const settingsCode = await run(process.execPath, ['tests/unit/desktop-settings.test.js'], '纯逻辑单测 · settings（设置持久化 / 版本迁移）');
 const appearanceCode = await run(process.execPath, ['tests/unit/overlay-appearance.test.js'], '纯逻辑单测 · overlay-appearance（玩家自定义外观）');
 const structureCode = await run(process.execPath, ['tests/unit/structure-budget.test.js'], '结构预算 · 业务模块行数 / 脚本规模');
 const dependencyCode = await run(process.execPath, ['tests/unit/dependency-graph.test.js'], '结构约束 · 桌面模块依赖图');
@@ -78,6 +81,9 @@ const unitCode = axisFileCode === 0 && runtimeCode === 0 && shareCode === 0 &&
   themeCode === 0 && teamAxisCode === 0 && recorderCode === 0 && axisFilesCode === 0 &&
   hotkeyCode === 0 &&
   serverSecurityCode === 0 &&
+  apiCode === 0 &&
+  i18nDomCode === 0 &&
+  settingsCode === 0 &&
   appearanceCode === 0 &&
   dependencyCode === 0 &&
   structureCode === 0 ? 0 : 1;

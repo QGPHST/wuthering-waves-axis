@@ -7,7 +7,11 @@
  * 预算（1.0.1 基线，1.0.2 维护更新调整 CI 内存）:
  *   首屏 first-paint      < 700ms（热加载；coldFirstPaintMs 仅记录）
  *   200 步滚动平均帧率    ≥ 55fps
- *   进程内存合计          < 250MB（本地）/ < 280MB（CI 临时）
+ *   预算内存合计          < 250MB（本地）/ < 280MB（CI 临时）
+ *                         = 主进程 Browser + 渲染进程 Tab 的工作集
+ *
+ * 注意: 250MB 不是整个 Electron 应用的占用。报告同时输出
+ *       GPU / Utility / 其他进程与全部进程总工作集, 供定位真实占用。
  *
  * CI runner 的内存读数波动较大，250MB 只剩约 3MB 余量；
  * 先临时放宽到 280MB，等后续项目优化完成后再调回 250MB。
@@ -94,7 +98,7 @@ const checks = [
     unit: 'fps'
   },
   {
-    name: `内存 < ${BUDGET.memoryMB}MB`,
+    name: `预算内存（Browser + Tab）< ${BUDGET.memoryMB}MB`,
     value: report.memoryMB,
     ok: report.memoryMB < BUDGET.memoryMB,
     unit: 'MB'
@@ -105,6 +109,16 @@ console.log('\n性能预算');
 checks.forEach(item => {
   console.log(`  ${item.ok ? '✓' : '✗'} ${item.name}（实际 ${item.value}${item.unit}）`);
 });
+
+const mb = value => (Number.isFinite(value) ? value + 'MB' : '—');
+console.log('\n内存参考（不参与预算）');
+console.log('  主进程 Browser   ' + mb(report.memoryMainMB));
+console.log('  渲染进程 Tab     ' + mb(report.memoryRendererMB));
+console.log('  GPU 进程         ' + mb(report.memoryGpuMB));
+console.log('  Utility 进程     ' + mb(report.memoryUtilityMB));
+console.log('  其他进程         ' + mb(report.memoryOtherMB));
+console.log('  全部进程工作集   ' + mb(report.memoryAllMB) +
+  '（' + (report.processes ? report.processes.length : 0) + ' 个进程）');
 
 fs.writeFileSync(REPORT, JSON.stringify({
   scope: IS_CI ? 'ci' : 'local',

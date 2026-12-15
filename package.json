@@ -10,6 +10,7 @@
     "start": "electron .",
     "server": "node server/server.js",
     "test": "node tests/run-all.mjs",
+    "test:report": "node tools/run-tests-report.mjs",
     "data:pack": "node tools/build-character-pack.mjs",
     "test:unit": "node tests/unit/axis-file.test.js",
     "test:unit:runtime": "node tests/unit/axis-runtime.test.js",
@@ -33,6 +34,9 @@
     "test:unit:axis-files": "node tests/unit/axis-files.test.js",
     "test:unit:hotkey": "node tests/unit/hotkey-accel.test.js",
     "test:unit:server-security": "node tests/unit/server-security.test.js",
+    "test:unit:api": "node tests/unit/api.test.js",
+    "test:unit:i18n-dom": "node tests/unit/i18n-dom.test.js",
+    "test:unit:settings": "node tests/unit/desktop-settings.test.js",
     "test:unit:appearance": "node tests/unit/overlay-appearance.test.js",
     "test:unit:structure": "node tests/unit/structure-budget.test.js",
     "test:unit:deps": "node tests/unit/dependency-graph.test.js",
@@ -43,7 +47,8 @@
     "test:e2e": "electron tests/e2e/overlay.test.js",
     "test:e2e:main": "electron tests/e2e/main-window.test.js",
     "dist": "electron-builder --win portable",
-    "dist:setup": "electron-builder --win nsis"
+    "dist:setup": "electron-builder --win nsis",
+    "dist:source": "node tools/package-source.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

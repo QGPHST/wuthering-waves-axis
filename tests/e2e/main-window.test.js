@@ -427,6 +427,43 @@ async function main() {
     ghostDrag.cleaned === true,
     JSON.stringify(ghostDrag));
 
+  // 角色名来自外部角色包：拖拽预览必须把名字当纯文本，不能拼出额外 HTML 元素
+  const ghostEscape = await win.webContents.executeJavaScript(`(async () => {
+    const target = getChar(App.getTeam()[0]);
+    if (!target) return { ghost: false };
+    const originalName = Object.getOwnPropertyDescriptor(target, 'name');
+    const evil = '<img src=x><b>X</b>';
+    Object.defineProperty(target, 'name', { value: evil, configurable: true, enumerable: true });
+    AppTeamBar.render();
+    const slot = document.querySelector('#team-slots .team-slot.filled');
+    const rect = slot.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const fire = type => slot.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 92, pointerType: 'mouse',
+      button: type === 'pointermove' ? -1 : 0, clientX: x, clientY: y
+    }));
+    fire('pointerdown');
+    await new Promise(r => setTimeout(r, 320));
+    const ghost = document.querySelector('.slot-ghost');
+    const span = ghost ? ghost.querySelector('span') : null;
+    const snap = {
+      ghost: !!ghost,
+      imgs: ghost ? ghost.querySelectorAll('img').length : 0,
+      bolds: ghost ? ghost.querySelectorAll('b').length : 0,
+      text: span ? span.textContent : ''
+    };
+    fire('pointerup');
+    await new Promise(r => setTimeout(r, 40));
+    Object.defineProperty(target, 'name', originalName);
+    AppTeamBar.render();
+    return snap;
+  })()`);
+  check('拖拽预览把角色名当纯文本（不注入元素）',
+    ghostEscape.ghost && ghostEscape.imgs === 1 && ghostEscape.bolds === 1 &&
+    ghostEscape.text === '<img src=x><b>X</b>',
+    JSON.stringify(ghostEscape));
+
   /* 2.5 警告收敛：摘要条只留图标 + 数量，点击切到警告页 */
   console.log('\n警告收敛');
   const warn = await win.webContents.executeJavaScript(`(() => {

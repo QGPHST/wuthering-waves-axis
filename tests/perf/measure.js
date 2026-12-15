@@ -123,13 +123,41 @@ app.whenReady().then(async () => {
         ? Math.round(performance.memory.usedJSHeapSize / 1048576 * 10) / 10
         : null
     })`);
-    // 内存只统计主进程 + 渲染进程（GPU / 网络服务的基线不计入产品预算）
+    // 内存口径:
+    //   memoryMB    = 主进程 Browser + 渲染进程 Tab（预算项）
+    //   memoryAllMB = 全部进程工作集（含 GPU / Utility / 其他）
+    // 同时拆出各类型进程, 便于判断预算外进程对总占用的影响
     const metrics = app.getAppMetrics() || [];
-    const sumWorkingSet = list => list.reduce((sum, metric) => {
-      const workingSet = metric.memory && metric.memory.workingSetSize;
-      return sum + (Number.isFinite(workingSet) ? workingSet : 0);
-    }, 0);
-    const core = metrics.filter(metric => metric.type === 'Browser' || metric.type === 'Tab');
+    const KB_PER_MB = 1024;
+    const round1 = value => Math.round(value * 10) / 10;
+    const workingSetKB = metric => {
+      const value = metric && metric.memory && metric.memory.workingSetSize;
+      return Number.isFinite(value) ? value : 0;
+    };
+    const privateKB = metric => {
+      const value = metric && metric.memory && metric.memory.privateBytes;
+      return Number.isFinite(value) ? value : 0;
+    };
+    const sumByTypes = types => metrics
+      .filter(metric => types.includes(metric.type))
+      .reduce((sum, metric) => sum + workingSetKB(metric), 0);
+
+    const mainKB = sumByTypes(['Browser']);
+    const rendererKB = sumByTypes(['Tab']);
+    const gpuKB = sumByTypes(['GPU']);
+    const utilityKB = sumByTypes(['Utility']);
+    const coreKB = mainKB + rendererKB;
+    const totalKB = metrics.reduce((sum, metric) => sum + workingSetKB(metric), 0);
+
+    // 按进程类型汇总（MB），保留未知类型，避免漏算
+    const typeTotalsKB = {};
+    metrics.forEach(metric => {
+      const type = metric.type || 'Unknown';
+      typeTotalsKB[type] = (typeTotalsKB[type] || 0) + workingSetKB(metric);
+    });
+    const memoryByTypeMB = Object.fromEntries(
+      Object.entries(typeTotalsKB).map(([type, kb]) => [type, round1(kb / KB_PER_MB)])
+    );
 
     const report = {
       firstPaintMs: paint['first-paint'] || loadMs,
@@ -144,9 +172,23 @@ app.whenReady().then(async () => {
       heapMB: dom.heapMB,
       domNodes: dom.nodes,
       timelineNodes: dom.timelineNodes,
-      memoryMB: Math.round(sumWorkingSet(core) / 1024 * 10) / 10,
-      memoryAllMB: Math.round(sumWorkingSet(metrics) / 1024 * 10) / 10,
-      processes: metrics.map(metric => ({ type: metric.type, pid: metric.pid })),
+      // 预算项: 主进程 + 渲染进程
+      memoryMB: round1(coreKB / KB_PER_MB),
+      // 分项与总计（参考, 不参与预算）
+      memoryAllMB: round1(totalKB / KB_PER_MB),
+      memoryMainMB: round1(mainKB / KB_PER_MB),
+      memoryRendererMB: round1(rendererKB / KB_PER_MB),
+      memoryGpuMB: round1(gpuKB / KB_PER_MB),
+      memoryUtilityMB: round1(utilityKB / KB_PER_MB),
+      memoryOtherMB: round1((totalKB - coreKB - gpuKB - utilityKB) / KB_PER_MB),
+      memoryByTypeMB,
+      processes: metrics.map(metric => ({
+        type: metric.type,
+        pid: metric.pid,
+        name: metric.name || '',
+        workingSetMB: round1(workingSetKB(metric) / KB_PER_MB),
+        privateMB: round1(privateKB(metric) / KB_PER_MB)
+      })),
       at: new Date().toISOString()
     };
 

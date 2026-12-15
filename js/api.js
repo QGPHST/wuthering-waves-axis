@@ -48,7 +48,8 @@ const Api = (function () {
     });
   }
 
-  /* 探测后端 (结果缓存, 避免反复请求) */
+  /* 探测后端：checkPromise 只用于并发去重，请求结束立即释放；
+     否则后端晚于页面启动时，后续 check 会一直拿到旧的 false */
   function check(force) {
     if (location.protocol === 'file:') {
       status = 'offline';
@@ -56,11 +57,16 @@ const Api = (function () {
     }
     if (checkPromise && !force) return checkPromise;
 
-    checkPromise = request('/api/health', { timeout: 800 })
+    const pending = request('/api/health', { timeout: 800 })
       .then(() => { status = 'online'; return true; })
-      .catch(() => { status = 'offline'; return false; });
+      .catch(() => { status = 'offline'; return false; })
+      .then(online => {
+        if (checkPromise === pending) checkPromise = null;
+        return online;
+      });
 
-    return checkPromise;
+    checkPromise = pending;
+    return pending;
   }
 
   function isOnline() { return status === 'online'; }
