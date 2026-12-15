@@ -113,6 +113,45 @@ const legacyCall = S.decodeAxis(S.encodeAxis({
 eq('只传 steps 时进循环轴', legacyCall.loopSteps.length, 1);
 eq('只传 steps 时启动轴为空', legacyCall.startupSteps.length, 0);
 
+/* ---------- 1.5 v3: 完整 v4 元数据与逐步骤字段 ---------- */
+
+section('v3 分享负载');
+
+const v3 = S.decodeAxis(S.encodeAxis({
+  team: ['yinlin'],
+  startupSteps: [],
+  loopSteps: [
+    {
+      type: 'skill', charId: 'yinlin', action: 'resonance',
+      duration: 1.25, anchor: 'a1', condition: 'c1', setVar: [{ name: 'x', value: 1 }],
+      hint: 'h', holdMs: 300
+    },
+    { type: 'note', text: 'n', advance: 'auto', hint: 'nh' }
+  ],
+  variables: { x: 2 },
+  conditions: [{ name: 'c1', var: 'x', op: 'eq', value: 2 }],
+  loopCount: 4,
+  loop: false,
+  settings: { scale: 0.5, pointerRatio: 0.3 }
+}));
+check('v3 负载可解码', !!v3);
+eq('循环开关 false 保留', v3.loop, false);
+eq('变量保留', v3.variables, { x: 2 });
+eq('条件保留', v3.conditions, [{ name: 'c1', var: 'x', op: 'eq', value: 2 }]);
+eq('循环轮数保留', v3.loopCount, 4);
+eq('步骤时长保留', v3.loopSteps[0].duration, 1.25);
+eq('锚点保留', v3.loopSteps[0].anchor, 'a1');
+eq('步骤条件保留', v3.loopSteps[0].condition, 'c1');
+eq('设置变量保留', v3.loopSteps[0].setVar, [{ name: 'x', value: 1 }]);
+eq('缩放设置保留', v3.settings.scale, 0.5);
+eq('指针比例设置保留', v3.settings.pointerRatio, 0.3);
+
+const v2Json = JSON.stringify({ v: 2, t: ['yinlin'], u: [], s: [['K', 0, 'E']] });
+const v2 = S.decodeAxis(btoa(unescape(encodeURIComponent(v2Json))));
+check('v2 旧链接可解码', !!v2);
+eq('v2 不含变量', v2.variables, undefined);
+eq('v2 不含循环轮数', v2.loopCount, undefined);
+
 /* ---------- 2. 旧链接兼容 ---------- */
 
 section('旧链接兼容（v1 单段）');

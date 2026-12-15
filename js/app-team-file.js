@@ -119,7 +119,15 @@ const AppTeamFile = (function () {
       return false;
     }
 
-    const result = AppTeams.importData(parsed.teams, 'merge');
+    let result;
+    try {
+      result = AppTeams.importData(parsed.teams, 'merge');
+    } catch (err) {
+      const message = '导入失败：' + ((err && err.message) || '队伍保存失败');
+      ctx.toast(message);
+      if (typeof AppShell !== 'undefined') AppShell.alertDialog(message);
+      return false;
+    }
     const lines = [
       `导入完成：新增 ${result.added} 只，覆盖 ${result.replaced} 只。`,
       parsed.warnings.length ? '提示：\n' + parsed.warnings.join('\n') : '',

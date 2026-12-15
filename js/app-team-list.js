@@ -42,14 +42,14 @@ const AppTeamList = (function () {
         if (!char) {
           return '<span class="tm-slot-avatar empty" style="border:1px dashed var(--border)">＋</span>';
         }
-        return `<span class="tm-slot-avatar" style="background:${color}22;border:1px solid ${color}66" title="${char.name}">
-          <img src="${getAvatarPath(id)}" alt="" loading="lazy" decoding="async" data-img-fallback="remove">
+        return `<span class="tm-slot-avatar" style="background:${color}22;border:1px solid ${color}66" title="${esc(char.name)}">
+          <img src="${esc(getAvatarPath(id))}" alt="" loading="lazy" decoding="async" data-img-fallback="remove">
         </span>`;
       }).join('');
 
       row.innerHTML = `
         <div class="tm-info">
-          <div class="tm-name">${t.name}</div>
+          <div class="tm-name">${esc(t.name)}</div>
           <div class="tm-avatars">${avatars}</div>
         </div>
       `;

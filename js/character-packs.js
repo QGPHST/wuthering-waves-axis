@@ -211,6 +211,7 @@ const CharacterPacks = (function () {
 
   function applyAll(list) {
     const packs = Array.isArray(list) ? list : [];
+    if (typeof resetCharacterRegistry === 'function') resetCharacterRegistry();
     const results = packs.map(item => apply(item));
     return {
       ok: results.every(item => item.ok),
@@ -226,6 +227,7 @@ const CharacterPacks = (function () {
 
   function reset() {
     loaded.length = 0;
+    if (typeof resetCharacterRegistry === 'function') resetCharacterRegistry();
   }
 
   function parse(text) {

@@ -406,7 +406,6 @@ const OverlayPlay = (function () {
     const first = state.runtimeState == null;
     const next = snapshot.state || 'idle';
     const prevPhase = state.runtimePhase;
-    const prevIndex = state.runtimeIndex;
     state.runtimeState = next;
     state.runtimeMode = snapshot.mode === 'input' ? 'input' : 'timed';
     state.runtimePhase = runtimePhaseOf(snapshot);
@@ -419,12 +418,6 @@ const OverlayPlay = (function () {
     // 启动轴 → 循环轴: 明确提示一次
     if (!first && prevPhase === 'startup' && state.runtimePhase === 'loop' && next === 'running') {
       flashStatus('✓ 启动轴完成 · 进入循环轴', 'phase', 1600);
-    }
-
-    // 步骤或阶段变化时播放提示音（可关 / 音量可调）
-    if (!first && next === 'running' &&
-        (state.runtimeIndex !== prevIndex || state.runtimePhase !== prevPhase)) {
-      playCue();
     }
 
     // 倒计时圆环: armed 时显示, 其余状态隐藏

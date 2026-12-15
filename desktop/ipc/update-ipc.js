@@ -93,7 +93,7 @@ module.exports = function registerUpdateIpc(ctx) {
       const prev = Updater.sanitizeUrl((Settings.get().update || {}).manifestUrl);
       if (raw) {
         const url = Updater.sanitizeUrl(raw);
-        if (!url) return { ok: false, error: '更新清单地址必须是 http/https 链接' };
+        if (!url) return { ok: false, error: '更新清单地址必须是 https 链接（本机回环地址可用 http）' };
         next.manifestUrl = url;
       } else {
         next.manifestUrl = '';
@@ -109,7 +109,7 @@ module.exports = function registerUpdateIpc(ctx) {
 
   ipcMain.handle('update:open', async (_event, url) => {
     const target = Updater.sanitizeUrl(url);
-    if (!target) return { ok: false, error: '下载地址无效（只支持 http/https）' };
+    if (!target) return { ok: false, error: '下载地址无效（只支持 https，本机回环地址可用 http）' };
     try {
       await shell.openExternal(target);
       return { ok: true };
@@ -136,7 +136,10 @@ module.exports = function registerUpdateIpc(ctx) {
 
   ipcMain.handle('update:auto-check', () => AutoUpdate.check());
   ipcMain.handle('update:auto-download', () => AutoUpdate.download());
-  ipcMain.handle('update:auto-install', () => ({ ok: AutoUpdate.quitAndInstall() }));
+  ipcMain.handle('update:auto-install', () => {
+    const ok = AutoUpdate.quitAndInstall();
+    return ok ? { ok: true } : { ok: false, error: '没有已下载的更新，或自动更新未开启 / 开发模式不可安装' };
+  });
 
   /* ---------- 语言 ---------- */
 
@@ -151,6 +154,17 @@ module.exports = function registerUpdateIpc(ctx) {
     return { ok: true, language: lang };
   });
 
+  ipcMain.handle('app:get-icon-style', () => ({
+    iconStyle: (Settings.get().app || {}).iconStyle === 'action' ? 'action' : 'game'
+  }));
+
+  ipcMain.handle('app:set-icon-style', (_event, style) => {
+    const iconStyle = style === 'action' ? 'action' : 'game';
+    Settings.patch({ app: { iconStyle } });
+    sendToOverlay('overlay:icon-style', iconStyle);
+    return { ok: true, iconStyle };
+  });
+
   ipcMain.handle('prefs:get', () => {
     const saved = Settings.get();
     return {
@@ -163,5 +177,5 @@ module.exports = function registerUpdateIpc(ctx) {
     };
   });
 
-  return { autoCheck };
+  return { autoCheck, ensureAutoUpdate };
 };

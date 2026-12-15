@@ -401,6 +401,10 @@ const AppShell = (function () {
     AppStatusBar.markSaved();
   }
 
+  function markSaveFailed(detail) {
+    AppStatusBar.markSaveFailed(detail);
+  }
+
   /* ---------- 标题栏 / 动作栏 ---------- */
 
   function closeActionDropdowns() {
@@ -564,6 +568,7 @@ const AppShell = (function () {
     openShortcuts,
     markSaving,
     markSaved,
+    markSaveFailed,
     bindEvents
   };
 })();

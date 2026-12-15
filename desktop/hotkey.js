@@ -71,7 +71,13 @@ function applyAction(action, value) {
 }
 
 function applyAll() {
-  ACTIONS.forEach(action => applyAction(action, desired[action]));
+  const failures = [];
+  ACTIONS.forEach(action => {
+    const result = applyAction(action, desired[action]);
+    if (!result.ok) failures.push({ action, error: result.error });
+  });
+  if (failures.length) console.warn('[Hotkey] 部分快捷键注册失败:', failures);
+  return failures;
 }
 
 function normalizeDesired(map) {
@@ -102,9 +108,10 @@ function setDesired(value) {
 
 function setVisible(value) {
   visible = !!value;
-  if (visible) applyAll();
+  let failures = [];
+  if (visible) failures = applyAll();
   else unregisterAll();
-  return { ok: true };
+  return { ok: failures.length === 0, failures };
 }
 
 function conflictOf(action, value) {

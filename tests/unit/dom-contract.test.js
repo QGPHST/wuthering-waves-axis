@@ -21,6 +21,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const HTML_PATH = path.join(ROOT, 'index.html');
@@ -354,6 +355,26 @@ check('导出 bindEvents 的模块都被上层绑定事件', () => {
     if (!wired) missing.push(decl[1] + '（' + rel + '）');
   });
   assert(missing.length === 0, '未绑定事件: ' + missing.join(', '));
+});
+
+/* ---------- 11. 页面安全契约 ---------- */
+
+check('主窗口与悬浮窗均声明 CSP', () => {
+  assert(/http-equiv="Content-Security-Policy"/.test(html), 'index.html 缺少 CSP meta');
+  const overlayHtml = fs.readFileSync(path.join(ROOT, 'overlay/overlay.html'), 'utf8');
+  assert(/http-equiv="Content-Security-Policy"/.test(overlayHtml), 'overlay.html 缺少 CSP meta');
+});
+
+check('escape.js 提供全局 esc() 且先于业务脚本加载', () => {
+  const tplIdx = scriptSrcs.indexOf('js/timeline-render.js');
+  const escIdx = scriptSrcs.indexOf('js/escape.js');
+  assert(tplIdx !== -1 && escIdx !== -1 && escIdx < tplIdx, 'escape.js 必须在业务渲染脚本之前加载');
+  const sandbox = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/escape.js'), 'utf8'), sandbox);
+  const esc = sandbox.window.esc;
+  assert(typeof esc === 'function', 'window.esc 未定义');
+  assert(esc('<img src=x onerror="a\'b&">') === '&lt;img src=x onerror=&quot;a&#39;b&amp;&quot;&gt;', 'esc() 转义结果不正确');
+  assert(esc(null) === '' && esc(undefined) === '', 'esc() 空值处理不正确');
 });
 
 /* ---------- 汇总 ---------- */

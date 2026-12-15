@@ -110,15 +110,23 @@ async function main() {
 
   // 轴级播放设置（超时 / 按错反馈）应透传到悬浮窗数据
   Windows.updateAxis(Object.assign({}, AXIS, {
-    settings: { timeoutSec: 5, ignoreMismatch: true }
+    settings: { timeoutSec: 5, ignoreMismatch: true, advanceOnMismatch: true, scale: 0.5, pointerRatio: 0.3 }
   }));
   eq('轴级设置透传', Windows.getCurrentAxis().settings,
-    { timeoutSec: 5, ignoreMismatch: true });
+    { timeoutSec: 5, ignoreMismatch: true, advanceOnMismatch: true, scale: 0.5, pointerRatio: 0.3 });
   Windows.updateAxis(Object.assign({}, AXIS, {
-    settings: { timeoutSec: 'x', ignoreMismatch: 'y' }
+    variables: { x: '1' },
+    conditions: [{ name: 'c', var: 'x', op: 'truthy' }],
+    loopCount: 3
+  }));
+  eq('v4 元数据透传变量', Windows.getCurrentAxis().variables, { x: '1' });
+  eq('v4 元数据透传条件', Windows.getCurrentAxis().conditions, [{ name: 'c', var: 'x', op: 'truthy' }]);
+  eq('v4 元数据透传循环轮数', Windows.getCurrentAxis().loopCount, 3);
+  Windows.updateAxis(Object.assign({}, AXIS, {
+    settings: { timeoutSec: 'x', ignoreMismatch: 'y', advanceOnMismatch: 1, scale: 99, pointerRatio: 'bad' }
   }));
   eq('非法轴级设置回落 null', Windows.getCurrentAxis().settings,
-    { timeoutSec: null, ignoreMismatch: null });
+    { timeoutSec: null, ignoreMismatch: null, advanceOnMismatch: null, scale: 1.5, pointerRatio: null });
   Windows.updateAxis(AXIS);
 
   await new Promise((resolve, reject) => {
@@ -177,7 +185,14 @@ async function main() {
     const pointer = document.getElementById('pointer');
     const pr = pointer.getBoundingClientRect();
     const sr = locked ? locked.getBoundingClientRect() : null;
+    const arrowTop = pointer.querySelector('.pointer-arrow-top');
+    const arrowBottom = pointer.querySelector('.pointer-arrow-bottom');
+    const atr = arrowTop ? arrowTop.getBoundingClientRect() : null;
+    const abr = arrowBottom ? arrowBottom.getBoundingClientRect() : null;
     const imgs = [...track.querySelectorAll('img')];
+    const nextStep = track.querySelector('.step.next');
+    const nextConnector = nextStep ? getComputedStyle(nextStep, '::before') : null;
+    const nextTopMarker = nextStep ? getComputedStyle(nextStep, '::after') : null;
     return {
       stepCount: steps.length,
       name: document.getElementById('axis-name').textContent,
@@ -204,7 +219,19 @@ async function main() {
       pointerInk: getComputedStyle(pointer).getPropertyValue('--pointer-ink').trim(),
       dividerCount: track.querySelectorAll('.segment-divider').length,
       phaseChip: document.getElementById('phase-chip').textContent,
-      phaseProgress: document.getElementById('phase-progress').textContent
+      phaseProgress: document.getElementById('phase-progress').textContent,
+      pointerArrowCount: pointer.querySelectorAll('.pointer-arrow').length,
+      arrowTopGap: sr && atr ? sr.top - atr.bottom : -1,
+      arrowBottomGap: sr && abr ? abr.top - sr.bottom : -1,
+      nextBadgeRemoved: !track.querySelector('.step-next-badge'),
+      nextConnector: nextConnector ? {
+        content: nextConnector.content,
+        width: nextConnector.width,
+        borderLeftWidth: nextConnector.borderLeftWidth,
+        borderLeftColor: nextConnector.borderLeftColor,
+        filter: nextConnector.filter
+      } : null,
+      nextTopMarkerRemoved: !!nextTopMarker && nextTopMarker.content === 'none'
     };
   })()`);
 
@@ -240,12 +267,51 @@ async function main() {
     '误差 ' + snap.alignError.toFixed(2) + 'px');
   eq('指针标签显示该步键帽', snap.pointerLabel, snap.keycap);
   eq('步骤提示渲染到卡片', snap.firstHint, '需先叠层');
+  eq('指针带上下两个方向箭头', snap.pointerArrowCount, 2);
+  check('卡片间连接点改为向右小三角，且无文字角标 / 顶部三角',
+    snap.nextConnector && snap.nextConnector.content !== 'none' && snap.nextConnector.width === '0px' &&
+    parseFloat(snap.nextConnector.borderLeftWidth) >= 5 &&
+    snap.nextConnector.borderLeftColor !== 'rgba(170, 200, 240, 0.4)' &&
+    (snap.nextConnector.filter.match(/drop-shadow/g) || []).length >= 2 &&
+    snap.nextTopMarkerRemoved && snap.nextBadgeRemoved,
+    JSON.stringify(snap.nextConnector));
+  check('上下指针箭头紧贴当前卡片边缘',
+    snap.arrowTopGap >= -5 && snap.arrowTopGap <= 10 &&
+    snap.arrowBottomGap >= -5 && snap.arrowBottomGap <= 10,
+    JSON.stringify({ topGap: snap.arrowTopGap, bottomGap: snap.arrowBottomGap }));
 
   const imgsOk = await waitFor(() => win.webContents.executeJavaScript(`(() => {
     const imgs = [...document.querySelectorAll('#track img')];
     return imgs.length >= 5 && imgs.every(i => i.complete && i.naturalWidth > 0);
   })()`), 8000);
   check('卡片头像/技能图标全部加载成功', imgsOk === true);
+
+  const iconBefore = await win.webContents.executeJavaScript(`(() => {
+    const img = document.querySelector('#track .step .skill-badge img');
+    return img ? img.getAttribute('src') : '';
+  })()`);
+  win.webContents.send('overlay:icon-style', 'action');
+  const iconAction = await waitFor(() => win.webContents.executeJavaScript(`(() => {
+    const img = document.querySelector('#track .step .skill-badge img');
+    return img && /assets\\/icons\\/actions\\//.test(img.getAttribute('src') || '')
+      ? img.getAttribute('src') : '';
+  })()`), 5000);
+  await waitFor(() => win.webContents.executeJavaScript(
+    "!!document.querySelector('#track .step.locked')"), 2000);
+  const iconActionState = await win.webContents.executeJavaScript(`(() => ({
+    steps: document.querySelectorAll('#track .step').length,
+    locked: !!document.querySelector('#track .step.locked')
+  }))()`);
+  win.webContents.send('overlay:icon-style', 'game');
+  const iconRestored = await waitFor(() => win.webContents.executeJavaScript(`(() => {
+    const img = document.querySelector('#track .step .skill-badge img');
+    return img && img.getAttribute('src') === ${JSON.stringify(iconBefore)}
+      ? img.getAttribute('src') : '';
+  })()`), 5000);
+  check('切换图标风格即时重建悬浮窗且保留当前步骤',
+    !!iconAction && !!iconRestored && iconAction !== iconBefore &&
+    iconActionState.steps === 5 && iconActionState.locked === true,
+    JSON.stringify({ iconBefore, iconAction, iconActionState }));
 
   /* 4.5 等比缩放：拉动窗口边缘 + 内容放大都不重叠 */
 
@@ -428,10 +494,16 @@ async function main() {
     const sr = locked ? locked.getBoundingClientRect() : null;
     return {
       alignError: sr ? Math.abs((sr.left + sr.width / 2) - (pr.left + pr.width / 2)) : -1,
-      barVisible: getComputedStyle(document.getElementById('edit-bar')).display !== 'none'
+      barVisible: getComputedStyle(document.getElementById('edit-bar')).display !== 'none',
+      topDisplay: getComputedStyle(document.querySelector('.panel-top')).display,
+      controlsDisplay: getComputedStyle(document.getElementById('overlay-controls')).display,
+      revealDisplay: getComputedStyle(document.getElementById('btn-lock-reveal')).display
     };
   })()`);
   check('编辑态编辑栏可见', editSnap.barVisible === true);
+  check('编辑态顶栏与控制按钮可见、锁头浮钮隐藏',
+    editSnap.topDisplay !== 'none' && editSnap.controlsDisplay !== 'none' &&
+    editSnap.revealDisplay === 'none', JSON.stringify(editSnap));
   check('编辑态高度变化后仍对齐（误差 < 1px）', editSnap.alignError >= 0 && editSnap.alignError < 1,
     '误差 ' + editSnap.alignError.toFixed(2) + 'px');
 
@@ -444,18 +516,127 @@ async function main() {
     JSON.stringify(lastIgnore));
   check('锁定后不可聚焦', win.isFocusable() === false);
 
-  // 背景透明度 0: 右上角眼睛 / 锁头等控制默认淡出, 避免悬空图标破坏透明度效果
+  // 背景透明度 0 + 锁定: 只保留技能轨道, 所有控制按钮隐藏
   await sleep(250);
   const bgClear = await win.webContents.executeJavaScript(`(() => {
     const root = document.getElementById('overlay-root');
+    const top = document.querySelector('.panel-top');
     const controls = document.getElementById('overlay-controls');
+    const status = document.getElementById('play-status');
+    const reveal = document.getElementById('btn-lock-reveal');
+    const locked = document.querySelector('#track .step.locked');
+    const label = document.getElementById('pointer-label');
+    const viewport = document.getElementById('viewport');
+    const arrowTop = document.querySelector('#pointer .pointer-arrow-top');
+    const arrowBottom = document.querySelector('#pointer .pointer-arrow-bottom');
+    const nextStep = document.querySelector('.step.next');
+    const nextConnector = nextStep ? getComputedStyle(nextStep, '::before') : null;
+    const nextTopMarker = nextStep ? getComputedStyle(nextStep, '::after') : null;
+    const sr = locked.getBoundingClientRect();
+    const lr = label.getBoundingClientRect();
+    const vr = viewport.getBoundingClientRect();
+    const atr = arrowTop ? arrowTop.getBoundingClientRect() : null;
+    const abr = arrowBottom ? arrowBottom.getBoundingClientRect() : null;
     return {
       cls: root.classList.contains('bg-clear'),
-      opacity: Number(getComputedStyle(controls).opacity)
+      editing: root.classList.contains('editing'),
+      topDisplay: getComputedStyle(top).display,
+      controlsDisplay: getComputedStyle(controls).display,
+      statusDisplay: getComputedStyle(status).display,
+      revealDisplay: getComputedStyle(reveal).display,
+      labelGapAboveCard: sr.top - lr.bottom,
+      labelTopInViewport: lr.top - vr.top,
+      arrowTopGap: atr ? sr.top - atr.bottom : -1,
+      arrowBottomGap: abr ? abr.top - sr.bottom : -1,
+      nextConnector: nextConnector ? {
+        content: nextConnector.content,
+        borderLeftWidth: nextConnector.borderLeftWidth,
+        borderLeftColor: nextConnector.borderLeftColor,
+        filter: nextConnector.filter
+      } : null,
+      nextTopMarkerRemoved: !!nextTopMarker && nextTopMarker.content === 'none',
+      nextBadgeRemoved: !document.querySelector('.step-next-badge')
     };
   })()`);
-  check('背景全透明时右上角控制默认隐藏',
-    bgClear.cls && bgClear.opacity === 0, JSON.stringify(bgClear));
+  check('背景全透明且锁定时只保留技能模块（顶栏/控制/状态条隐藏）',
+    bgClear.cls && !bgClear.editing &&
+    bgClear.topDisplay === 'none' && bgClear.controlsDisplay === 'none' &&
+    bgClear.statusDisplay === 'none', JSON.stringify(bgClear));
+  check('锁定态锁头默认不显示', bgClear.revealDisplay === 'none', JSON.stringify(bgClear));
+  check('锁定态指针键帽仍贴合当前卡片上沿（不再跳到窗口顶部）',
+    bgClear.labelGapAboveCard > 0 && bgClear.labelGapAboveCard <= 10 &&
+    bgClear.labelTopInViewport >= 20,
+    JSON.stringify({ gap: bgClear.labelGapAboveCard, top: bgClear.labelTopInViewport }));
+  check('锁定态上下指针箭头仍紧贴当前卡片边缘',
+    bgClear.arrowTopGap >= -5 && bgClear.arrowTopGap <= 10 &&
+    bgClear.arrowBottomGap >= -5 && bgClear.arrowBottomGap <= 10,
+    JSON.stringify({ topGap: bgClear.arrowTopGap, bottomGap: bgClear.arrowBottomGap }));
+  check('锁定态卡片间向右小三角保持可见',
+    bgClear.nextConnector && bgClear.nextConnector.content !== 'none' &&
+    parseFloat(bgClear.nextConnector.borderLeftWidth) >= 5 &&
+    bgClear.nextConnector.borderLeftColor !== 'rgba(170, 200, 240, 0.4)' &&
+    (bgClear.nextConnector.filter.match(/drop-shadow/g) || []).length >= 2 &&
+    bgClear.nextTopMarkerRemoved && bgClear.nextBadgeRemoved,
+    JSON.stringify(bgClear.nextConnector));
+
+  // 锁定态: 鼠标停留不足 1 秒不显示; 满 1 秒出现锁头并临时接管点击; 移出后恢复穿透
+  await win.webContents.executeJavaScript(
+    "document.getElementById('overlay-root').dispatchEvent(new MouseEvent('mouseenter')); true");
+  await sleep(400);
+  const revealEarly = await win.webContents.executeJavaScript(`(() => ({
+    on: document.getElementById('overlay-root').classList.contains('lock-reveal-on'),
+    display: getComputedStyle(document.getElementById('btn-lock-reveal')).display
+  }))()`);
+  check('停留不足 1 秒不显示锁头',
+    revealEarly.on === false && revealEarly.display === 'none', JSON.stringify(revealEarly));
+
+  const revealReady = await waitFor(async () => {
+    const snap = await win.webContents.executeJavaScript(`(() => {
+      const reveal = document.getElementById('btn-lock-reveal');
+      return {
+        on: document.getElementById('overlay-root').classList.contains('lock-reveal-on'),
+        display: getComputedStyle(reveal).display,
+        title: reveal.title
+      };
+    })()`);
+    return snap.on && snap.display !== 'none' ? snap : null;
+  }, 4000);
+  await sleep(120);
+  const revealIgnore = ignoreCalls[ignoreCalls.length - 1];
+  check('悬停 1 秒显示锁头浮钮',
+    !!revealReady && revealReady.display !== 'none' && revealReady.title.includes('F6'),
+    JSON.stringify(revealReady));
+  check('显示锁头后临时接管点击 (false, forward:true)',
+    !!revealIgnore && revealIgnore.flag === false &&
+    revealIgnore.options && revealIgnore.options.forward === true,
+    JSON.stringify(revealIgnore));
+
+  await win.webContents.executeJavaScript(
+    "document.getElementById('overlay-root').dispatchEvent(new MouseEvent('mouseleave')); true");
+  await waitFor(async () => {
+    const hidden = await win.webContents.executeJavaScript(
+      "!document.getElementById('overlay-root').classList.contains('lock-reveal-on')");
+    const last = ignoreCalls[ignoreCalls.length - 1];
+    return hidden && !!last && last.flag === true;
+  }, 3000);
+  const revealHidden = await win.webContents.executeJavaScript(
+    "getComputedStyle(document.getElementById('btn-lock-reveal')).display === 'none'");
+  const leaveIgnore = ignoreCalls[ignoreCalls.length - 1];
+  check('鼠标移出后锁头隐藏并恢复穿透',
+    revealHidden === true && !!leaveIgnore && leaveIgnore.flag === true,
+    JSON.stringify({ revealHidden, leaveIgnore }));
+
+  await win.webContents.executeJavaScript(
+    "document.getElementById('overlay-root').dispatchEvent(new MouseEvent('mouseenter')); true");
+  const revealAgain = await waitFor(() => win.webContents.executeJavaScript(
+    "document.getElementById('overlay-root').classList.contains('lock-reveal-on')"), 4000);
+  await win.webContents.executeJavaScript(
+    "document.getElementById('btn-lock-reveal').click(); true");
+  const unlockedByReveal = await waitFor(() => Windows.getStatus().editing === true, 5000);
+  check('点击锁头浮钮解锁（进入编辑态）',
+    revealAgain === true && unlockedByReveal === true);
+  Windows.setEditing(false);
+  await sleep(200);
 
   // 锁定态没有可点按钮: F7 由主进程转发, 渲染层应发出 start 控制
   controlCalls.length = 0;
@@ -1022,7 +1203,11 @@ async function main() {
   console.log('\n悬浮窗内自解锁与关闭');
   Windows.setEditing(false);
   await sleep(200);
-  await win.webContents.executeJavaScript("document.getElementById('btn-lock-toggle').click(); true");
+  await win.webContents.executeJavaScript(
+    "document.getElementById('overlay-root').dispatchEvent(new MouseEvent('mouseenter')); true");
+  await waitFor(() => win.webContents.executeJavaScript(
+    "document.getElementById('overlay-root').classList.contains('lock-reveal-on')"), 4000);
+  await win.webContents.executeJavaScript("document.getElementById('btn-lock-reveal').click(); true");
   const unlockedByOverlay = await waitFor(() => Windows.getStatus().editing === true, 5000);
   check('点悬浮窗锁头可解锁（进入编辑态）', unlockedByOverlay === true);
 
@@ -1037,15 +1222,16 @@ async function main() {
   check('移出控制按钮后恢复穿透',
     !!lastIgnoreCall && lastIgnoreCall.flag === true, JSON.stringify(lastIgnoreCall));
 
-  // 1.0.1: 退出编辑要恢复进入前的悬停接管状态，而不是一律强制穿透
+  // 退出编辑一律回到穿透锁定态（悬停接管只属于锁定态）
   Windows.setInteractive(true);
   Windows.setEditing(true);
   await sleep(120);
   Windows.setEditing(false);
   await sleep(120);
   lastIgnoreCall = ignoreCalls[ignoreCalls.length - 1];
-  check('退出编辑后恢复悬停接管（不强制穿透）',
-    !!lastIgnoreCall && lastIgnoreCall.flag === false, JSON.stringify(lastIgnoreCall));
+  check('退出编辑后回到锁定穿透态',
+    !!lastIgnoreCall && lastIgnoreCall.flag === true &&
+    Windows.getStatus().interactive === false, JSON.stringify(lastIgnoreCall));
   Windows.setInteractive(false);
 
   await win.webContents.executeJavaScript("document.getElementById('btn-overlay-close').click(); true");

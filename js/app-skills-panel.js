@@ -154,8 +154,8 @@ const AppSkillsPanel = (function () {
         <span>${iconText}</span>
       </div>
       <div class="sk-info">
-        <div class="sk-name">${label}</div>
-        <div class="sk-cd">${subLabel}</div>
+        <div class="sk-name">${esc(label)}</div>
+        <div class="sk-cd">${esc(subLabel)}</div>
       </div>
     `;
 
@@ -200,10 +200,15 @@ const AppSkillsPanel = (function () {
       const item = document.createElement('button');
       item.className = 'choose-item';
       item.type = 'button';
-      item.innerHTML = `<img src="${getAvatarPath(id)}" alt="${char.name}">
-        <div><div>${char.name}</div><small>${ELEMENT_LABEL[char.element] || ''} · 切人键 ${selected.indexOf(id) + 1}</small></div>`;
+      item.innerHTML = `<img src="${esc(getAvatarPath(id))}" alt="${esc(char.name)}">
+        <div><div>${esc(char.name)}</div><small>${esc(ELEMENT_LABEL[char.element] || '')} · 切人键 ${selected.indexOf(id) + 1}</small></div>`;
       item.addEventListener('click', () => {
-        Timeline.appendStep({ type: 'switch', to: id });
+        if (!Timeline.appendSafe({ type: 'switch', to: id })) {
+          ctx.toast(typeof I18n !== 'undefined'
+            ? I18n.t('每段最多 {n} 步', { n: Timeline.MAX_STEPS })
+            : `每段最多 ${Timeline.MAX_STEPS} 步`);
+          return;
+        }
         ctx.closeModal(els.modalChoose);
         ctx.toast(`已添加切人步骤：${char.name}`);
       });
@@ -219,7 +224,12 @@ const AppSkillsPanel = (function () {
       placeholder: '输入注释文字'
     });
     if (!text || !text.trim()) return;
-    Timeline.appendStep({ type: 'note', text: text.trim() });
+    if (!Timeline.appendSafe({ type: 'note', text: text.trim() })) {
+      ctx.toast(typeof I18n !== 'undefined'
+        ? I18n.t('每段最多 {n} 步', { n: Timeline.MAX_STEPS })
+        : `每段最多 ${Timeline.MAX_STEPS} 步`);
+      return;
+    }
     ctx.toast(`已添加注释步骤到${segmentName()}`);
   }
 

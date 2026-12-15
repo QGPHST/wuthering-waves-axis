@@ -104,12 +104,20 @@
       // 先订阅再取初始快照, 避免错过状态机事件
       window.overlayAPI.onAxis(axis => {
         OverlayRender.renderAxis(axis);
+        if (state.editing) OverlayEditBar.refreshAxisList();
         if (typeof I18n !== 'undefined') I18n.apply(document.body);
       });
       if (typeof window.overlayAPI.onLanguage === 'function') {
         window.overlayAPI.onLanguage(lang => {
           I18n.setLang(lang);
           I18n.apply(document.body);
+        });
+      }
+      if (typeof window.overlayAPI.onIconStyle === 'function') {
+        window.overlayAPI.onIconStyle(style => {
+          if (typeof setIconStyle === 'function') setIconStyle(style);
+          OverlayRender.renderAxis(state.axis, { forceRebuild: true });
+          if (typeof I18n !== 'undefined') I18n.apply(document.body);
         });
       }
       // 播放 / 锁定 / 临时隐藏快捷键: 锁定与缩小态没有可点按钮, 由主进程转发
@@ -173,6 +181,9 @@
         if (typeof I18n !== 'undefined' && init && init.language) {
           I18n.setLang(init.language, { silent: true });
         }
+        if (init && init.iconStyle && typeof setIconStyle === 'function') {
+          setIconStyle(init.iconStyle);
+        }
         if (init && Array.isArray(init.packs) && typeof CharacterPacks !== 'undefined') {
           CharacterPacks.applyAll(init.packs);
         }
@@ -191,6 +202,11 @@
         return;
       } catch (err) {
         console.error('[overlay] 初始化失败, 进入预览模式:', err);
+        // hasAPI 在模块加载时已固定, 只能带 ?preview=1 重载到纯预览分支
+        if (!new URLSearchParams(location.search).has('preview')) {
+          location.search = '?preview=1';
+          return;
+        }
       }
     }
 

@@ -76,8 +76,12 @@ section('4. sanitizeUrl');
 
 eq('https 通过', Updater.sanitizeUrl('https://example.com/a.exe'),
   'https://example.com/a.exe');
-eq('http 通过', Updater.sanitizeUrl('http://example.com/a.exe'),
-  'http://example.com/a.exe');
+eq('公网 http 被拒绝', Updater.sanitizeUrl('http://example.com/a.exe'), '');
+eq('本机 http 回环放行', Updater.sanitizeUrl('http://127.0.0.1:8080/a.exe'),
+  'http://127.0.0.1:8080/a.exe');
+eq('localhost http 放行', Updater.sanitizeUrl('http://localhost:8080/a.exe'),
+  'http://localhost:8080/a.exe');
+eq('带凭据链接被拒绝', Updater.sanitizeUrl('https://user:pass@example.com/a.exe'), '');
 eq('去掉首尾空格', Updater.sanitizeUrl('  https://example.com/x  '),
   'https://example.com/x');
 eq('拒绝 ftp', Updater.sanitizeUrl('ftp://example.com/a.exe'), '');

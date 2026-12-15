@@ -61,7 +61,8 @@ const AppPacks = (function () {
       };
       render();
 
-      if (summary.loaded && ctx && typeof ctx.refreshCharacters === 'function') {
+      // 即使一个包都没加载，也要刷新回内置角色（可能刚移除了自定义包）
+      if (ctx && typeof ctx.refreshCharacters === 'function') {
         ctx.refreshCharacters();
       }
       if (!silent && ctx && ctx.toast) {

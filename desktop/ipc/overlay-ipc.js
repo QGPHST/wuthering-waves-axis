@@ -6,6 +6,7 @@
 
 const CharacterPacks = require('../character-packs');
 const Recorder = require('../recorder');
+const RecordIpc = require('./record-ipc');
 
 module.exports = function registerOverlayIpc(ctx) {
   const {
@@ -16,6 +17,7 @@ module.exports = function registerOverlayIpc(ctx) {
   // 录制期间关闭 / 隐藏 / 切轴 → 直接放弃本次录制，避免钩子空转
   function abortRecording() {
     if (!Recorder.status().recording) return;
+    if (typeof RecordIpc.abortSession === 'function' && RecordIpc.abortSession()) return;
     Recorder.cancel();
     if (ctx.InputMonitor) ctx.InputMonitor.stop();
     sendToOverlay('record:state', Recorder.status());
@@ -34,9 +36,19 @@ module.exports = function registerOverlayIpc(ctx) {
   });
 
   ipcMain.handle('overlay:update-axis', (_event, axis) => {
+    const prevState = runtime.state;
+    const prevPhase = runtime.phase;
+    const prevIndex = runtime.index;
     const ok = Windows.updateAxis(axis);
-    if (runtime.state === 'idle' || runtime.state === 'finished') {
-      runtime.load(Windows.getCurrentAxis());
+    if (!ok) return ok;
+
+    runtime.load(Windows.getCurrentAxis());
+    if (prevState === 'armed') {
+      runtime.start();
+    } else if (prevState === 'running' || prevState === 'paused') {
+      // load() 会把状态重置为 idle；先定位到原步骤，再显式恢复运行/暂停
+      const moved = runtime.jumpTo(prevPhase, prevIndex);
+      if (moved) runtime.restorePlaybackState(prevState);
     }
     return ok;
   });
@@ -61,6 +73,7 @@ module.exports = function registerOverlayIpc(ctx) {
       settings,
       app: settings.app,
       language: (settings.app || {}).language || 'zh',
+      iconStyle: (settings.app || {}).iconStyle === 'action' ? 'action' : 'game',
       packs: CharacterPacks.allData(),
       axis: Windows.getCurrentAxis(),
       editing: Windows.getStatus().editing,
@@ -82,7 +95,26 @@ module.exports = function registerOverlayIpc(ctx) {
     if (Number.isFinite(p.contentAlpha)) next.contentAlpha = clamp(p.contentAlpha, 0, 1);
     if (Number.isFinite(p.pointerAlpha)) next.pointerAlpha = clamp(p.pointerAlpha, 0, 1);
     if (Number.isFinite(p.pointerRatio)) next.pointerRatio = clamp(p.pointerRatio, 0.2, 0.4);
-    if (Number.isFinite(p.scale)) next.scale = clamp(p.scale, 0.8, 1.5);
+    if (Number.isFinite(p.scale)) next.scale = clamp(p.scale, 0.5, 1.5);
+    // 窗口几何 / 多显示器位置: 备份恢复时一并接受, 下次打开悬浮窗生效
+    if (Number.isFinite(p.x)) next.x = Math.round(clamp(p.x, -100000, 100000));
+    if (Number.isFinite(p.y)) next.y = Math.round(clamp(p.y, -100000, 100000));
+    if (Number.isFinite(p.width)) next.width = Math.round(clamp(p.width, 300, 4000));
+    if (Number.isFinite(p.height)) next.height = Math.round(clamp(p.height, 28, 4000));
+    if (Number.isFinite(p.displayId)) next.displayId = Math.floor(p.displayId);
+    if (p.positions && typeof p.positions === 'object' && !Array.isArray(p.positions)) {
+      const positions = {};
+      Object.keys(p.positions).slice(0, 16).forEach(key => {
+        const pos = p.positions[key];
+        if (!pos || typeof pos !== 'object') return;
+        if (!Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
+        positions[String(Number(key))] = {
+          x: Math.round(clamp(pos.x, -100000, 100000)),
+          y: Math.round(clamp(pos.y, -100000, 100000))
+        };
+      });
+      next.positions = positions;
+    }
     if (typeof p.animation === 'boolean') next.animation = p.animation;
     if (typeof p.showCharName === 'boolean') next.showCharName = p.showCharName;
     if (typeof p.fullscreenHint === 'boolean') next.fullscreenHint = p.fullscreenHint;
@@ -147,6 +179,15 @@ module.exports = function registerOverlayIpc(ctx) {
       loopCount: data.loopCount
     });
     runtime.load(Windows.getCurrentAxis());
+    if (ok) {
+      const mainWin = Windows.getMainWindow();
+      if (mainWin && !mainWin.isDestroyed() && !mainWin.webContents.isLoading()) {
+        mainWin.webContents.send('overlay:axis-switched', {
+          axis: Windows.getCurrentAxis(),
+          fileName: result.fileName
+        });
+      }
+    }
     return { ok, axis: Windows.getCurrentAxis(), fileName: result.fileName };
   });
 };

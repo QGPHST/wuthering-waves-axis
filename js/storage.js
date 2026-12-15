@@ -87,8 +87,7 @@ const Storage = (function () {
     axisData.id = 'axis_' + Date.now();
     axisData.created = Date.now();
     lib.unshift(axisData);
-    safeSet(KEYS.LIB, lib);
-    return axisData;
+    return safeSet(KEYS.LIB, lib) ? axisData : null;
   }
 
   function deleteAxis(id) {
@@ -96,8 +95,7 @@ const Storage = (function () {
     const idx = lib.findIndex(a => a.id === id);
     if (idx >= 0) {
       lib.splice(idx, 1);
-      safeSet(KEYS.LIB, lib);
-      return true;
+      return safeSet(KEYS.LIB, lib);
     }
     return false;
   }
@@ -107,8 +105,7 @@ const Storage = (function () {
     const item = lib.find(a => a.id === id);
     if (item) {
       Object.assign(item, patch);
-      safeSet(KEYS.LIB, lib);
-      return item;
+      return safeSet(KEYS.LIB, lib) ? item : null;
     }
     return null;
   }
@@ -131,8 +128,7 @@ const Storage = (function () {
   function saveSettings(patch) {
     const settings = getSettings();
     Object.assign(settings, patch);
-    safeSet(KEYS.SETTING, settings);
-    return settings;
+    return safeSet(KEYS.SETTING, settings) ? settings : null;
   }
 
   return {

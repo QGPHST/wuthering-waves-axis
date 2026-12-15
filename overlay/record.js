@@ -127,6 +127,9 @@ const OverlayRecord = (function () {
 
   function show(next) {
     if (!panel) return;
+    if (typeof OverlayEditBar !== 'undefined' && OverlayEditBar.cancelLockReveal) {
+      OverlayEditBar.cancelLockReveal();
+    }
     panel.hidden = false;
     if (els.root) els.root.classList.add('recording');
     render(next);

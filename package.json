@@ -35,15 +35,23 @@
     "test:unit:server-security": "node tests/unit/server-security.test.js",
     "test:unit:appearance": "node tests/unit/overlay-appearance.test.js",
     "test:unit:structure": "node tests/unit/structure-budget.test.js",
+    "test:unit:deps": "node tests/unit/dependency-graph.test.js",
     "test:perf": "node tests/perf/budget.mjs",
+    "lint": "eslint js overlay desktop server tests tools eslint.config.mjs",
+    "test:coverage": "c8 --check-coverage --lines 80 --functions 80 --branches 70 --statements 80 --reporter=text-summary --reporter=json-summary --reporter=html node tests/run-all.mjs --unit-only",
+    "verify": "npm run lint && npm run test:coverage && npm test && npm run test:perf",
     "test:e2e": "electron tests/e2e/overlay.test.js",
     "test:e2e:main": "electron tests/e2e/main-window.test.js",
     "dist": "electron-builder --win portable",
     "dist:setup": "electron-builder --win nsis"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "c8": "^12.0.0",
     "electron": "^45.7.0",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
   },
   "build": {
     "appId": "com.wutheringwavestool.axis",

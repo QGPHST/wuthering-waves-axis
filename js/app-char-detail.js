@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
  * 鸣潮可视化排轴器 · 角色详情弹窗
  *
  * 从 app-roster.js 拆出:
@@ -46,10 +46,10 @@ const AppCharDetail = (function () {
   }
 
   function iconHTML(src, fallback) {
-    if (!src) return `<span>${fallback}</span>`;
+    if (!src) return `<span>${esc(fallback)}</span>`;
     return `
-      <img src="${src}" alt="" decoding="async" data-img-fallback="hide-show-next">
-      <span style="display:none">${fallback}</span>
+      <img src="${esc(src)}" alt="" decoding="async" data-img-fallback="hide-show-next">
+      <span style="display:none">${esc(fallback)}</span>
     `;
   }
 
@@ -104,24 +104,24 @@ const AppCharDetail = (function () {
       }))
     );
     const extraCards = extraRows.map(row => `
-        <div class="cd-extra" title="${row.label}">
+        <div class="cd-extra" title="${esc(row.label)}">
           <div class="cd-skill-icon" style="background:${color}18;border-color:${color}44">
             ${iconHTML(row.src, fallbackInitial(row.label))}
           </div>
-          <span>${row.label}</span>
+          <span>${esc(row.label)}</span>
         </div>
       `).join('');
 
-    const marks = (char.marks || []).map(m => `<span class="cd-mark">${m}</span>`).join('');
-    const notes = (char.notes || []).map(n => `<li>${n}</li>`).join('');
+    const marks = (char.marks || []).map(m => `<span class="cd-mark">${esc(m)}</span>`).join('');
+    const notes = (char.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
     const kit = char.kit;
     const kitHTML = kit
       ? `<div class="cd-section">机制</div>
          <div class="cd-kit">
-           ${kit.resonance ? `<div class="cd-kit-row"><span class="cd-kit-label">共鸣技能</span><span class="cd-kit-text">${kit.resonance}</span></div>` : ''}
-           ${kit.lib && kit.lib !== '—' ? `<div class="cd-kit-row"><span class="cd-kit-label">共鸣解放</span><span class="cd-kit-text">${kit.lib}</span></div>` : ''}
-           <div class="cd-kit-row"><span class="cd-kit-label">延奏</span><span class="cd-kit-text">${kit.outro}</span></div>
-           ${kit.core ? `<div class="cd-kit-row"><span class="cd-kit-label">核心</span><span class="cd-kit-text">${kit.core}</span></div>` : ''}
+           ${kit.resonance ? `<div class="cd-kit-row"><span class="cd-kit-label">共鸣技能</span><span class="cd-kit-text">${esc(kit.resonance)}</span></div>` : ''}
+           ${kit.lib && kit.lib !== '—' ? `<div class="cd-kit-row"><span class="cd-kit-label">共鸣解放</span><span class="cd-kit-text">${esc(kit.lib)}</span></div>` : ''}
+           <div class="cd-kit-row"><span class="cd-kit-label">延奏</span><span class="cd-kit-text">${esc(kit.outro)}</span></div>
+           ${kit.core ? `<div class="cd-kit-row"><span class="cd-kit-label">核心</span><span class="cd-kit-text">${esc(kit.core)}</span></div>` : ''}
          </div>`
       : '<div class="cd-section">机制</div><div class="cd-kit-empty">机制数据待补充</div>';
 
@@ -132,13 +132,13 @@ const AppCharDetail = (function () {
         </div>
         <div class="cd-headinfo">
           <div class="cd-name">
-            ${char.name}
-            <span class="char-rarity r${char.rarity}" title="${char.rarity} 星"><i class="rarity-star" aria-hidden="true"></i>${char.rarity}</span>
+            ${esc(char.name)}
+            <span class="char-rarity r${esc(char.rarity)}" title="${esc(char.rarity)} 星"><i class="rarity-star" aria-hidden="true"></i>${esc(char.rarity)}</span>
           </div>
           <div class="cd-tags">
-            <span style="color:${elementInkColor(char.element)}">${ELEMENT_LABEL[char.element]}</span>
-            · ${WEAPON_LABEL[char.weapon] || char.weapon}
-            · ${char.role_label || ROLE_LABEL[char.role] || '辅助'}
+            <span style="color:${elementInkColor(char.element)}">${esc(ELEMENT_LABEL[char.element])}</span>
+            · ${esc(WEAPON_LABEL[char.weapon] || char.weapon)}
+            · ${esc(char.role_label || ROLE_LABEL[char.role] || '辅助')}
           </div>
           ${marks ? `<div class="cd-marks">${marks}</div>` : ''}
         </div>
@@ -147,7 +147,7 @@ const AppCharDetail = (function () {
         </button>
       </div>
 
-      <div class="cd-section">技能 / 普攻 (点击卡片追加到「${segmentName()}」)</div>
+      <div class="cd-section">技能 / 普攻 (点击卡片追加到「${esc(segmentName())}」)</div>
       <div class="cd-skills">${skillCards}</div>
 
       <div class="cd-section">其他图标</div>
@@ -192,7 +192,9 @@ const AppCharDetail = (function () {
 
     // 上限校验统一走 Timeline.appendSafe
     if (!Timeline.appendSafe({ type: 'skill', charId, action })) {
-      AppShell.alertDialog(`当前段最多 ${Timeline.MAX_STEPS} 步`);
+      AppShell.alertDialog(typeof I18n !== 'undefined'
+        ? I18n.t('当前段最多 {n} 步', { n: Timeline.MAX_STEPS })
+        : `当前段最多 ${Timeline.MAX_STEPS} 步`);
       return;
     }
     if (joinedTeam) render();
@@ -226,4 +228,3 @@ const AppCharDetail = (function () {
     render
   };
 })();
-

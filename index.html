@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
 <title>鸣潮可视化排轴器</title>
 <link rel="stylesheet" href="css/style.css">
 <!-- 主题需在首屏渲染前应用，放在 head 内同步加载 -->
@@ -1019,6 +1020,7 @@
 <script src="data/character-index.js"></script>
 <script src="data/teams.js"></script>
 <script src="data/i18n-en-base.js"></script>
+<script src="js/escape.js"></script>
 <script src="js/axis-v4.js"></script>
 <script src="js/step-model.js"></script>
 <script src="js/axis-file.js"></script>

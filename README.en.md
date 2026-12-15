@@ -2,7 +2,7 @@
 
 > Rotation planner for **Wuthering Waves**. Zero-runtime-dependency frontend, optional local backend and Electron desktop overlay. Each rotation can be split into a **startup axis (play once)** and a **loop axis (repeat)**.
 >
-> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin/CSP hardening, 128px avatars, isolated performance-benchmark userData, long-axis windowed rendering + roster avatar lazy loading (local memory median ~224MB, post-GC steady state); local 250MB / CI 280MB budgets; 1407 tests pass.
+> **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin same-origin checks, static-asset allowlist and CSP hardening, 128px avatars, isolated performance-benchmark userData, long-axis windowed rendering + roster avatar lazy loading (local memory median ~224MB, post-GC steady state); local 250MB / CI 280MB budgets; share links upgraded to v3 (v4 variables/conditions/loopCount/step durations preserved), dynamic HTML escaped with CSP enabled, desktop IPC sender checks / navigation blocking / HTTPS-only update URLs; **1466 tests pass**; overlay now defaults to a Kugou-style skin (`overlay/skin.css` design tokens, `overlay.css` as the structure layer, switchable via `data-skin`); locked overlay hides all persistent controls, at 0 background only the skill track remains, and hovering for 1s reveals the unlock button. Next-step guidance highlights the next card with an accent border and a right-pointing connector triangle, adds inward arrows to the pointer bars, and keeps the pointer bars, keycap label and countdown vertically aligned with the current card in every layout. A 2026-12-15 full logic, structure and memory audit fixed recording concurrency, cross-window sync, backup rollback and listener cleanup issues. Pre-release hardening added truthful save-status feedback and failure handling, transactional save/import rollback, deduplicated autosave, ESLint + c8 coverage gates + a dependency-graph test in CI, and refactors for `runtime-controller`, IPC registration and recommendation scoring (`desktop/main.js` is now 85 effective lines).
 
 ---
 
@@ -64,14 +64,14 @@ npm run dist:setup   # installer   → dist/WWAxis-1.0.2-setup.exe
 - Axis-level warnings: 震谐/集谐 mutual exclusion, non-full-variation switches
 - Axis library (localStorage or backend), text/PNG export
 - **`.wwaxis` v4 files**: import/export/drag-drop/validation, v1–v3 files auto-migrate; can export v3-compatible files
-- 6-digit share codes (backend) or base64 hash links (offline); share protocol v2 carries both segments
+- 6-digit share codes (backend) or base64 hash links (offline); share protocol v3 carries both segments, axis settings, v4 variables / conditions / loop count and per-step timing; v1/v2 links remain compatible
 - Team recommender backed by a curated 118-team library (T0–T3): with 1–2 picks it recommends the third member of known teams; an empty team is ranked by each character's best team, then blended with outro buffs / damage profile / anomaly coverage / 震谐·集谐·同奏·骇破 synergy. Clicking an empty team slot also opens the recommender with the current team. One-click rule-based rotation generator emits both a startup axis and a loop axis, capped at 30s total
 - Fullscreen playback with keyboard controls
-- **Transparent desktop overlay**: borderless unified panel (phase chip / axis name / progress / controls / edit bar / dual-segment track / status bar), pointer lock, three-layer opacity (all can reach fully transparent; at 0 background the top-right controls fade out until hovered or editing), proportional edge-drag window resize (980:200) with size memory, whole-track content scale that keeps card gaps and connector arrows evenly spaced and keeps every edit-bar slider reachable, per-display position memory, click-through when locked, optional animation off / character-name hidden
+- **Transparent desktop overlay**: default Kugou-style music-player skin (deep-blue glass panel, rounded cards, pill phase chip, right-pointing triangle connectors, short-bar pointer) defined in `overlay/skin.css` with `overlay.css` as the structure layer and `--ov-*` token fallbacks, switchable via `data-skin`; borderless unified panel (phase chip / axis name / progress / controls / edit bar / dual-segment track / status bar), pointer lock, three-layer opacity (all can reach fully transparent; locked mode hides all persistent controls, and at 0 background only the skill track remains; hovering for 1s reveals an unlock button), proportional edge-drag window resize (980:200) with size memory, whole-track content scale that keeps card gaps and connector triangles evenly spaced and keeps every edit-bar slider reachable, per-display position memory, click-through when locked, optional animation off / character-name hidden
 - **Overlay playback**: 3-2-1 countdown → startup axis once → seamless loop axis (continues immediately at loop step 1 by default; optional 3s restart countdown); manual Next on the last loop step wraps back to step 1; **customizable overlay hotkeys (default F7 / F6 / F5) start-pause, lock-unlock and temporary hide** — F1–F24 alone or any key with Ctrl / Alt / Shift, clear an input in Settings to disable, registered only while the overlay is visible; read-only input follow by default (E / Q / LMB / 1-3) with wrong-key shake, one-click switch to safe timed mode in the action bar
 - **Keybinds & feel**: capture custom keys, step-level `input` override, up to 3 extra inputs (`inputs`, keyboard or mouse), one-click F10 manual confirmation (for skills whose release cannot be detected), and `hint`; heavy attack via long-press (default 0.3s), 200ms input buffer; universal Dodge (Shift / RMB) and Jump (Space) actions for every character; timeout advance and mismatch feedback (warn / loose / ignore-and-advance) global or per-axis; temporary hide via the overlay hotkey (default F5, rebindable / clearable) or the 👁 button in any mode
 - **Mouse team-slot switch**: optional read-only click detection on the in-game team bar; clicking slot 1/2/3 is treated as the matching switch key, with adjustable x / y / gap / radius and a cursor test button
-- 60 character avatars + 61 skill icon sets included, with text fallback (赞妮 currently falls back to text)
+- 61 character avatars + 61 skill icon sets included; heavy attacks reuse the basic-attack icon with a badge unless a character has a registered dedicated icon (Augusta does, plus multi-stage icons); missing icons fall back to action SVGs / text
 - **Collapsible roster**: character list grouped by element or rarity (toggle at sidebar top), categories collapsed by default with remembered state; serif display names, sans-serif weapon labels, and self-drawn gold/purple star badges
 - **Themes**: light by default; 6 presets (薄雾 / 薄荷 / 晨曦 / 樱雾 / 石墨 / 深夜) plus custom base color and accent color
 - **Hierarchical action bar**: first-level save / show overlay / overlay settings / axis library; 队伍 and 文件 dropdowns hold the rest (including clear axis); header blends into the page background
@@ -115,7 +115,9 @@ wuthering-waves-axis/
 │   ├── server.js         # zero-dependency Node backend
 │   └── data/store.json   # axis library / share codes (runtime)
 ├── desktop/
-│   ├── main.js           # Electron main process (backend + IPC)
+│   ├── main.js           # Electron main process (backend + startup)
+│   ├── runtime-controller.js # input follow / mouse team switching / runtime control
+│   ├── ipc/              # IPC groups (register-all.js sender checks; axis-files/ submodules)
 │   ├── window-manager.js # main window + transparent overlay
 │   ├── axis-runtime.js   # two-phase playback state machine (pure Node)
 │   ├── input-monitor.js  # read-only key/mouse hook (optional, fallback)
@@ -127,10 +129,11 @@ wuthering-waves-axis/
 │   └── overlay-preload.js# overlay bridge
 ├── overlay/
 │   ├── overlay.html      # unified overlay page
-│   ├── overlay.css       # panel / transparency / track / pointer
+│   ├── overlay.css       # structure layer (panel / transparency / track / pointer layout)
+│   ├── skin.css          # visual skin tokens (default Kugou-style skin, --ov-* variables)
 │   ├── core.js           # shared state / DOM / normalization / scaling
 │   ├── render.js         # step cards + incremental track rendering
-│   ├── pointer.js        # pointer, keycap label, alignment
+│   ├── pointer.js        # short-bar pointer, keycap label, alignment
 │   ├── play.js           # preview playback / runtime bridge / status / cue
 │   ├── edit-bar.js       # edit bar, lock, peek, layout & axis switching
 │   └── overlay.js        # bootstrap + local preview data
@@ -153,7 +156,7 @@ wuthering-waves-axis/
 │   ├── team-library.js   # curated team library lookup (character / tier / composition)
 │   ├── api.js            # backend client with offline fallback
 │   ├── storage.js        # localStorage wrapper (dual-segment draft)
-│   └── share.js          # share link encode/decode (v2 + v1 compat)
+│   └── share.js          # share link encode/decode (v3 + v2/v1 compat)
 └── tests/
     ├── unit/             # axis-file / axis-runtime / share / updater / team-slot / overlay-position
     └── e2e/              # Electron overlay integration
@@ -215,13 +218,16 @@ Input mode loads the system-level **read-only** `uiohook-napi` hook:
 ## Testing
 
 ```bash
-npm test                    # unit + Electron integration (1407 checks)
+npm test                    # unit + Electron integration (1466 checks)
+npm run lint                # ESLint (js / overlay / desktop / server / tests / tools)
+npm run test:coverage       # c8 coverage gates (lines/statements/functions >=80%, branches >=70%)
+npm run verify              # lint + coverage + full tests + performance budget
 npm run test:perf           # performance budget (first paint / 200-step scroll / memory; local 250MB, CI 280MB)
 npm run data:pack           # regenerate the built-in character pack from characters.js
-npm run test:unit           # .wwaxis (132)
+npm run test:unit           # .wwaxis (137)
 npm run test:unit:runtime   # playback state machine (194)
-npm run test:unit:share     # share links (25)
-npm run test:unit:update    # update manifest check (64)
+npm run test:unit:share     # share links (41)
+npm run test:unit:update    # update manifest check (67)
 npm run test:unit:team      # team-bar slot detection (18)
 npm run test:unit:overlay   # multi-display / DPI position (11)
 npm run test:unit:kits      # character kit data integrity (38)
@@ -231,12 +237,13 @@ npm run test:unit:pack-sync # characters.js ↔ built-in pack sync (4)
 npm run test:unit:recommend # recommendation scoring + team library (30)
 npm run test:unit:teams     # curated team library (23)
 npm run test:unit:team-axis # per-team axis snapshots + storage (55)
-npm run test:unit:recorder  # input recording state machine + IPC (93)
+npm run test:unit:recorder  # input recording state machine + IPC (95)
 npm run test:unit:axis-files # axis folder resolution / file naming (13)
-npm run test:unit:contract  # module contract (16)
-npm run test:unit:server-security # backend Host / Origin / CSP (15)
-npm run test:e2e            # Electron overlay integration (148)
-npm run test:e2e:main       # main window integration (102)
+npm run test:unit:contract  # module contract (18)
+npm run test:unit:deps      # dependency graph (4: resolvable requires / acyclic / reachable / no IPC -> main cycle)
+npm run test:unit:server-security # backend Host / same-origin / static allowlist / CSP (26)
+npm run test:e2e            # Electron overlay integration (165)
+npm run test:e2e:main       # main window integration (110)
 ```
 
 Version history: [`CHANGELOG.md`](CHANGELOG.md) · per-version records: [`changelogs/`](changelogs/README.md).

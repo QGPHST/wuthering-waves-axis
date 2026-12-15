@@ -89,7 +89,7 @@ const AppTeamManager = (function () {
         const char = t.members[i] ? getChar(t.members[i]) : null;
         if (char) {
           const color = ELEMENT_COLOR[char.element] || ELEMENT_COLOR.neutral;
-          slot.innerHTML = `<b>${i + 1}</b><img src="${getAvatarPath(char.id)}" alt="" data-img-fallback="remove"><span>${char.name}</span>`;
+          slot.innerHTML = `<b>${i + 1}</b><img src="${esc(getAvatarPath(char.id))}" alt="" data-img-fallback="remove"><span>${esc(char.name)}</span>`;
           slot.style.borderColor = color + '66';
         } else {
           slot.innerHTML = `<b>${i + 1}</b><span>＋ 选择角色</span>`;
@@ -177,12 +177,11 @@ const AppTeamManager = (function () {
       if (!search) return true;
       return c.name.toLowerCase().includes(search) || c.id.toLowerCase().includes(search);
     }).forEach(c => {
-      const color = ELEMENT_COLOR[c.element] || ELEMENT_COLOR.neutral;
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'choose-item' + (c.id === currentId ? ' on' : '');
-      item.innerHTML = `<img src="${getAvatarPath(c.id)}" alt="" data-img-fallback="remove">
-        <div><div>${c.name}</div><small>${ELEMENT_LABEL[c.element] || ''} · ${WEAPON_LABEL[c.weapon] || ''}</small></div>`;
+      item.innerHTML = `<img src="${esc(getAvatarPath(c.id))}" alt="" data-img-fallback="remove">
+        <div><div>${esc(c.name)}</div><small>${esc(ELEMENT_LABEL[c.element] || '')} · ${esc(WEAPON_LABEL[c.weapon] || '')}</small></div>`;
       item.addEventListener('click', () => {
         if (team) {
           team.members[pickTarget.slotIndex] = c.id;

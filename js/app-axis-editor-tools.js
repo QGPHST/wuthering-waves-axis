@@ -61,6 +61,10 @@ const AppAxisEditorTools = (function () {
       if (count) {
         ctx.toast(`已复制 ${count} 步到${Timeline.SEGMENT_LABEL[target]}`);
         ctx.scrollTimelineEnd();
+      } else {
+        ctx.toast(typeof I18n !== 'undefined'
+          ? I18n.t('目标段已满或没有选中步骤（每段最多 {n} 步）', { n: Timeline.MAX_STEPS })
+          : `目标段已满或没有选中步骤（每段最多 ${Timeline.MAX_STEPS} 步）`);
       }
     });
 
@@ -70,6 +74,10 @@ const AppAxisEditorTools = (function () {
       if (count) {
         ctx.toast(`已移动 ${count} 步到${Timeline.SEGMENT_LABEL[target]}`);
         ctx.scrollTimelineEnd();
+      } else {
+        ctx.toast(typeof I18n !== 'undefined'
+          ? I18n.t('目标段已满或没有选中步骤（每段最多 {n} 步）', { n: Timeline.MAX_STEPS })
+          : `目标段已满或没有选中步骤（每段最多 ${Timeline.MAX_STEPS} 步）`);
       }
     });
 
@@ -179,13 +187,17 @@ const AppAxisEditorTools = (function () {
       placeholder: '如：等 E 冷却 / 先叠 3 层'
     }).then(text => {
       if (text === null) return;
-      const list = Timeline.getSteps();
-      const target = list[index];
-      if (!target) return;
+      const list = segment === 'startup' ? Timeline.getStartupSteps() : Timeline.getLoopSteps();
+      const at = list.indexOf(step);
+      if (at < 0) {
+        ctx.toast('步骤已变化，请重新操作');
+        return;
+      }
+      const target = list[at];
       const hint = text.trim();
       if (hint) target.hint = hint;
       else delete target.hint;
-      Timeline.setSteps(list);
+      Timeline.setSegmentSteps(segment, list);
       ctx.toast(hint ? '批注已保存' : '已清除本步批注');
     });
   }
@@ -214,9 +226,13 @@ const AppAxisEditorTools = (function () {
 
     const rounded = Math.round(value * 10) / 10;
     const latest = segment === 'startup' ? Timeline.getStartupSteps() : Timeline.getLoopSteps();
-    const target = latest[index];
-    if (!target) return;
-    latest[index] = Object.assign({}, target, { duration: rounded });
+    const at = latest.indexOf(step);
+    if (at < 0) {
+      ctx.toast('步骤已变化，请重新操作');
+      return;
+    }
+    const target = latest[at];
+    latest[at] = Object.assign({}, target, { duration: rounded });
     Timeline.setSegmentSteps(segment, latest);
     ctx.toast(`本步耗时已设为 ${rounded.toFixed(1)}s`);
   }

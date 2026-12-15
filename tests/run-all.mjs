@@ -16,6 +16,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
+const unitOnly = process.argv.includes('--unit-only') || process.env.WW_UNIT_ONLY === '1';
 
 function run(command, args, label) {
   return new Promise(resolve => {
@@ -67,6 +68,7 @@ const hotkeyCode = await run(process.execPath, ['tests/unit/hotkey-accel.test.js
 const serverSecurityCode = await run(process.execPath, ['tests/unit/server-security.test.js'], '纯逻辑单测 · server-security（Host / Origin / CSP）');
 const appearanceCode = await run(process.execPath, ['tests/unit/overlay-appearance.test.js'], '纯逻辑单测 · overlay-appearance（玩家自定义外观）');
 const structureCode = await run(process.execPath, ['tests/unit/structure-budget.test.js'], '结构预算 · 业务模块行数 / 脚本规模');
+const dependencyCode = await run(process.execPath, ['tests/unit/dependency-graph.test.js'], '结构约束 · 桌面模块依赖图');
 const unitCode = axisFileCode === 0 && runtimeCode === 0 && shareCode === 0 &&
   updaterCode === 0 && teamCode === 0 && overlayPosCode === 0 && kitsCode === 0 &&
   mechanicsCode === 0 &&
@@ -77,9 +79,10 @@ const unitCode = axisFileCode === 0 && runtimeCode === 0 && shareCode === 0 &&
   hotkeyCode === 0 &&
   serverSecurityCode === 0 &&
   appearanceCode === 0 &&
+  dependencyCode === 0 &&
   structureCode === 0 ? 0 : 1;
 
-let e2eCode = 1;
+let e2eCode = unitOnly ? 0 : 1;
 let electronPath = null;
 try {
   electronPath = require('electron');
@@ -87,7 +90,7 @@ try {
   console.error('\n✗ 未安装 Electron，跳过集成测试: ' + err.message);
 }
 
-if (electronPath) {
+if (electronPath && !unitOnly) {
   const overlayE2e = await run(electronPath, ['tests/e2e/overlay.test.js'], 'Electron 集成测试 · 透明悬浮窗');
   const mainE2e = await run(electronPath, ['tests/e2e/main-window.test.js'], 'Electron 集成测试 · 主窗口（导航 / 队伍 / 轴编辑 / 轴文件）');
   e2eCode = overlayE2e === 0 && mainE2e === 0 ? 0 : 1;

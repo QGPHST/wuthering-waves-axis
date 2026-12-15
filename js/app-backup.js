@@ -106,51 +106,117 @@ const AppBackup = (function () {
       input.addEventListener('change', () => {
         resolve(input.files && input.files[0] ? input.files[0] : null);
       });
+      input.addEventListener('cancel', () => resolve(null));
       input.click();
     });
   }
 
   async function applyData(data) {
     const applied = [];
+    const warnings = [];
+    const desktop = window.wwDesktop || null;
+    const prevLanguage = I18n.getLang();
+    const prevTheme = typeof Theme !== 'undefined' ? Theme.get() : null;
+    const wantsKeymap = !!(desktop && desktop.setKeymap && data.keymap && Object.keys(data.keymap).length);
+    const wantsPlay = !!(desktop && desktop.setPlayOptions && data.play && Object.keys(data.play).length);
+    const wantsOverlay = !!(desktop && desktop.saveOverlaySettings &&
+      data.overlay && Object.keys(data.overlay).length);
+    let prevKeymap = null;
+    let prevPlay = null;
+    let prevOverlay = null;
 
-    if (data.app && data.app.language) {
-      I18n.setLang(data.app.language);
-      applied.push('语言');
+    const snapshot = async fn => {
+      try { return fn ? await fn() : null; } catch (err) { return null; }
+    };
+    const teamSnapshot = typeof AppTeams !== 'undefined' && AppTeams.captureStoreSnapshot
+      ? AppTeams.captureStoreSnapshot()
+      : null;
+    let teamTouched = false;
+    if (wantsKeymap) prevKeymap = await snapshot(desktop.getKeymap && (() => desktop.getKeymap()));
+    if (wantsPlay) prevPlay = await snapshot(desktop.getPlayOptions && (() => desktop.getPlayOptions()));
+    if (wantsOverlay) {
+      prevOverlay = await snapshot(desktop.getOverlaySettings && (() => desktop.getOverlaySettings()));
     }
 
-    if (data.theme && Object.keys(data.theme).length && typeof Theme !== 'undefined') {
-      Theme.save(data.theme);
-      if (typeof AppSettings !== 'undefined' && AppSettings.renderThemeForm) {
-        AppSettings.renderThemeForm();
+    const rollback = async () => {
+      if (teamTouched && teamSnapshot && typeof AppTeams !== 'undefined' &&
+        AppTeams.restoreStoreSnapshot) {
+        try { AppTeams.restoreStoreSnapshot(teamSnapshot); } catch (err) { /* 忽略回滚错误 */ }
       }
-      applied.push('主题');
-    }
+      if (applied.includes('语言')) {
+        try { I18n.setLang(prevLanguage); } catch (err) { /* 忽略回滚错误 */ }
+      }
+      if (applied.includes('主题') && prevTheme && typeof Theme !== 'undefined') {
+        try {
+          Theme.save(prevTheme);
+          if (typeof AppSettings !== 'undefined' && AppSettings.renderThemeForm) {
+            AppSettings.renderThemeForm();
+          }
+        } catch (err) { /* 忽略回滚错误 */ }
+      }
+      if (applied.includes('键位') && prevKeymap && desktop) {
+        try { await desktop.setKeymap(prevKeymap); } catch (err) { /* 忽略回滚错误 */ }
+      }
+      if (applied.includes('播放行为') && prevPlay && desktop) {
+        try { await desktop.setPlayOptions(prevPlay); } catch (err) { /* 忽略回滚错误 */ }
+      }
+      if (applied.includes('悬浮窗') && prevOverlay && desktop) {
+        try { await desktop.saveOverlaySettings(prevOverlay); } catch (err) { /* 忽略回滚错误 */ }
+      }
+    };
+    const checkSaved = (res, label) => {
+      if (res === false || (res && res.ok === false)) {
+        throw new Error((res && res.error) || (label + '保存失败'));
+      }
+    };
 
-    if (window.wwDesktop) {
-      if (data.keymap && Object.keys(data.keymap).length && window.wwDesktop.setKeymap) {
-        await window.wwDesktop.setKeymap(data.keymap);
+    try {
+      if (data.app && data.app.language) {
+        I18n.setLang(data.app.language);
+        applied.push('语言');
+      }
+
+      if (data.theme && Object.keys(data.theme).length && typeof Theme !== 'undefined') {
+        Theme.save(data.theme);
+        if (typeof AppSettings !== 'undefined' && AppSettings.renderThemeForm) {
+          AppSettings.renderThemeForm();
+        }
+        applied.push('主题');
+      }
+
+      if (wantsKeymap) {
+        checkSaved(await desktop.setKeymap(data.keymap), '键位');
         applied.push('键位');
       }
-      if (data.play && Object.keys(data.play).length && window.wwDesktop.setPlayOptions) {
-        await window.wwDesktop.setPlayOptions(data.play);
+      if (wantsPlay) {
+        checkSaved(await desktop.setPlayOptions(data.play), '播放行为');
         applied.push('播放行为');
       }
-      if (data.overlay && Object.keys(data.overlay).length && window.wwDesktop.saveOverlaySettings) {
-        await window.wwDesktop.saveOverlaySettings(data.overlay);
+      if (wantsOverlay) {
+        checkSaved(await desktop.saveOverlaySettings(data.overlay), '悬浮窗');
         applied.push('悬浮窗');
       }
-    }
 
-    if (Array.isArray(data.teams) && data.teams.length && typeof AppTeams !== 'undefined' &&
-      AppTeams.importData) {
-      const result = AppTeams.importData(data.teams, 'merge');
-      applied.push(`队伍 +${result.added} / 覆盖 ${result.replaced}`);
-    }
+      if (Array.isArray(data.teams) && data.teams.length && typeof AppTeams !== 'undefined' &&
+        AppTeams.importData) {
+        teamTouched = true;
+        const result = AppTeams.importData(data.teams, 'merge');
+        if (!result || !Number.isFinite(result.added)) throw new Error('队伍导入失败');
+        if (Array.isArray(result.warnings) && result.warnings.length) {
+          warnings.push(...result.warnings.map(String));
+        }
+        applied.push(`队伍 +${result.added} / 覆盖 ${result.replaced}`);
+      }
 
-    return applied;
+      return { applied, warnings };
+    } catch (err) {
+      await rollback();
+      throw err;
+    }
   }
 
   async function importBackup() {
+    try {
     let text = '';
     let fileName = '';
 
@@ -183,13 +249,25 @@ const AppBackup = (function () {
       return false;
     }
 
-    const applied = await applyData(parsed.data);
+    const result = await applyData(parsed.data);
+    const applied = (result && result.applied) || [];
+    const warnings = (result && result.warnings) || [];
     const message = `已恢复备份${fileName ? '（' + fileName + '）' : ''}：` +
-      (applied.length ? applied.join(' · ') : '没有可应用的设置');
+      (applied.length ? applied.join(' · ') : '没有可应用的设置') +
+      (warnings.length ? ' / 提示：' + warnings.join(' / ') : '');
     setStatus(message);
     ctx.toast('设置备份已恢复');
     if (typeof AppShell !== 'undefined') AppShell.alertDialog(message);
     return true;
+    } catch (err) {
+      const message = '恢复失败：' + ((err && err.message) || '未知错误');
+      setStatus(message);
+      ctx.toast(message);
+      if (typeof AppShell !== 'undefined') {
+        AppShell.alertDialog('导入失败：' + ((err && err.message) || '未知错误'));
+      }
+      return false;
+    }
   }
 
   function bindEvents() {

@@ -12,3 +12,7 @@ Thumbs.db
 
 # 性能预算产物
 tests/perf/report.json
+
+# 覆盖率产物 / 本地排查日志
+coverage/
+test-output-*.txt

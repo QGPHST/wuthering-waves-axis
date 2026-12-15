@@ -111,8 +111,8 @@ const ELEMENT_ORDER = ['aero', 'electro', 'fusion', 'glacio', 'havoc', 'spectro'
 
 /* ---------- 素材路径 ----------
  * 头像: assets/avatars/{id}.png (60/60 已收录)
- * 技能图标: assets/skills/{id}/{key}.png (61 个角色有目录, 8 个仅 normal; 缺图回退动作 SVG)
- * 重击没有独立素材, 复用普攻图标 + 界面角标区分
+ * 技能图标: assets/skills/{id}/{key}.png (61 个角色有目录, 6 个仅 normal; 缺图回退动作 SVG)
+ * 重击默认复用普攻图标 + 界面角标区分；有独立重击素材的角色在 CHARACTER_ACTION_ICONS 登记
  */
 const SKILL_ICON_ACTION = {
   normal:    'normal',
@@ -121,6 +121,15 @@ const SKILL_ICON_ACTION = {
   echo:      'echo',
   assist:    'assist',
   ultimate:  'ultimate'
+};
+
+/* 角色专属动作图标覆盖（标准动作键 → 实际素材文件名）
+ * 目前仅奥古斯塔有独立重击素材 heavy.png；未登记的角色仍走 SKILL_ICON_ACTION
+ */
+const CHARACTER_ACTION_ICONS = {
+  augusta: {
+    heavy: 'heavy'
+  }
 };
 
 function getAvatarPath(id) {
@@ -134,7 +143,8 @@ function getSkillAssetPath(id, key) {
 
 function getSkillIconPath(id, action) {
   // 标准动作走映射；circuit / outro / passive1 / passive2 等扩展图标直接用同名文件
-  const key = SKILL_ICON_ACTION[action] || action;
+  const override = CHARACTER_ACTION_ICONS[id] && CHARACTER_ACTION_ICONS[id][action];
+  const key = override || SKILL_ICON_ACTION[action] || action;
   return key ? getSkillAssetPath(id, key) : null;
 }
 
@@ -150,6 +160,13 @@ const CHARACTER_EXTRA_ICONS = {
     ['enhanced-resonance', '强化共鸣技能'],
     ['ultimate2',          '共鸣解放二段'],
     ['heavy-finale',       '重斩·终夜']
+  ],
+  augusta: [
+    ['enhanced-heavy', '强化重击'],
+    ['resonance2',     '共鸣技能二段'],
+    ['resonance3',     '共鸣技能三段'],
+    ['ultimate2',      '共鸣解放二段'],
+    ['ultimate3',      '共鸣解放三段']
   ]
 };
 

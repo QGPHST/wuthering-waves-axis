@@ -40,7 +40,7 @@ const AppRecorder = (function () {
       if (char) {
         const color = (typeof ELEMENT_COLOR !== 'undefined' && ELEMENT_COLOR[char.element]) || '';
         item.style.borderColor = color ? color + '66' : '';
-        item.innerHTML = `<b>${i + 1}</b><img src="${getAvatarPath(char.id)}" alt="" data-img-fallback="remove"><span>${char.name}</span>`;
+        item.innerHTML = `<b>${i + 1}</b><img src="${esc(getAvatarPath(char.id))}" alt="" data-img-fallback="remove"><span>${esc(char.name)}</span>`;
       } else {
         item.innerHTML = `<b>${i + 1}</b><span>空号位</span>`;
       }

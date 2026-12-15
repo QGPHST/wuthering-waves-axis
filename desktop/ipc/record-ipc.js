@@ -12,6 +12,9 @@
 
 const Recorder = require('../recorder');
 
+// 模块级入口: 供悬浮窗 IPC 在切轴 / 隐藏时主动中止录制并恢复悬浮窗原状态
+let activeAbort = null;
+
 module.exports = function registerRecordIpc(ctx) {
   const {
     ipcMain, Settings, Windows, InputMonitor, runtime, sendToOverlay
@@ -19,6 +22,7 @@ module.exports = function registerRecordIpc(ctx) {
 
   let overlayWasVisible = false;
   let editingBefore = false;
+  let compactBefore = false;
 
   function sendState(snapshot) {
     sendToOverlay('record:state', snapshot);
@@ -45,9 +49,13 @@ module.exports = function registerRecordIpc(ctx) {
 
   // 结束 / 取消后恢复悬浮窗原状态：原来没开就收起，原来开着就还原编辑态
   function restoreOverlay() {
-    if (overlayWasVisible) Windows.setEditing(editingBefore);
+    if (overlayWasVisible) {
+      if (compactBefore && typeof Windows.setCompact === 'function') Windows.setCompact(true);
+      Windows.setEditing(editingBefore);
+    }
     else Windows.hideOverlay();
     overlayWasVisible = false;
+    compactBefore = false;
   }
 
   function cleanup() {
@@ -55,7 +63,17 @@ module.exports = function registerRecordIpc(ctx) {
     restoreOverlay();
   }
 
+  function abortSession() {
+    if (!Recorder.status().recording) return false;
+    Recorder.cancel();
+    cleanup();
+    sendState(Recorder.status());
+    return true;
+  }
+  activeAbort = abortSession;
+
   ipcMain.handle('record:start', (_event, payload) => {
+    if (Recorder.status().recording) return { ok: false, error: '已经在记录中' };
     if (!InputMonitor.available()) {
       return { ok: false, error: '原生键鼠监听不可用（未安装 uiohook-napi），无法记录操作' };
     }
@@ -69,6 +87,7 @@ module.exports = function registerRecordIpc(ctx) {
     const status = Windows.getStatus();
     overlayWasVisible = !!(status && status.visible);
     editingBefore = !!(status && status.editing);
+    compactBefore = !!(status && status.compact);
 
     // 悬浮窗用于显示录制状态；录制时锁定，避免误拖动
     Windows.showOverlay(Windows.getCurrentAxis());
@@ -115,17 +134,21 @@ module.exports = function registerRecordIpc(ctx) {
   });
 
   ipcMain.handle('record:stop', () => {
-    const result = Recorder.stop('manual');
-    if (!result.ok) cleanup();
-    return result;
+    return Recorder.stop('manual');
   });
 
   ipcMain.handle('record:cancel', () => {
-    Recorder.cancel();
-    cleanup();
-    sendState(Recorder.status());
-    return { ok: true };
+    const result = Recorder.cancel();
+    if (result.ok) {
+      cleanup();
+      sendState(Recorder.status());
+    }
+    return result;
   });
 
   ipcMain.handle('record:status', () => Recorder.status());
+};
+
+module.exports.abortSession = function abortSession() {
+  return typeof activeAbort === 'function' ? activeAbort() : false;
 };

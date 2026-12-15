@@ -18,9 +18,7 @@ let overlayWin = null;
 let currentAxis = null;   // 补全后的轴（悬浮窗渲染 / 状态机使用）
 let rawAxis = null;       // 原始轴（改键位时重新补全）
 let editing = false;
-// 锁定态下鼠标悬停接管时的临时交互状态；退出编辑后要恢复它而不是一律穿透
 let interactiveActive = false;
-let editingRestore = null;
 let port = 0;
 let moveTimer = null;
 // 悬浮窗显示 / 隐藏回调: 主进程据此只在可见时注册播放快捷键
@@ -74,6 +72,15 @@ function sanitizeAxis(axis) {
         : null,
       ignoreMismatch: typeof rawSettings.ignoreMismatch === 'boolean'
         ? rawSettings.ignoreMismatch
+        : null,
+      advanceOnMismatch: typeof rawSettings.advanceOnMismatch === 'boolean'
+        ? rawSettings.advanceOnMismatch
+        : null,
+      scale: Number.isFinite(rawSettings.scale)
+        ? Math.min(Math.max(rawSettings.scale, 0.5), 1.5)
+        : null,
+      pointerRatio: Number.isFinite(rawSettings.pointerRatio)
+        ? Math.min(Math.max(rawSettings.pointerRatio, 0.2), 0.4)
         : null
     }
   };
@@ -150,6 +157,15 @@ function setVisibilityHook(fn) {
   visibilityHook = typeof fn === 'function' ? fn : null;
 }
 
+// 渲染层不应跳转到外部页面 / 被 window.open 打开新窗口
+function lockNavigation(win) {
+  const allowedPrefix = `http://127.0.0.1:${port}/`;
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (event, url) => {
+    if (typeof url !== 'string' || !url.startsWith(allowedPrefix)) event.preventDefault();
+  });
+}
+
 function createMainWindow() {
   const themeBg = (Settings.get().theme || {}).bg;
   mainWin = new BrowserWindow({
@@ -169,6 +185,7 @@ function createMainWindow() {
       sandbox: true
     }
   });
+  lockNavigation(mainWin);
 
   // 自绘标题栏：把最大化状态同步给渲染层切换按钮图标
   const pushWindowState = () => {
@@ -263,13 +280,13 @@ function ensureOverlay() {
       sandbox: true
     }
   });
+  lockNavigation(overlayWin);
 
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
   // 拉动任意边缘时保持 980:200, 内容不会被压扁; 程序化 setSize 不受此限制
   overlayWin.setAspectRatio(OVERLAY_ASPECT);
   overlayWin.setIgnoreMouseEvents(false, { forward: true });
   interactiveActive = false;
-  editingRestore = null;
 
   // 播放快捷键只在悬浮窗可见时注册, 隐藏 / 关闭后立刻注销, 避免占用其他程序的按键
   overlayWin.on('show', () => { if (visibilityHook) visibilityHook(true); });
@@ -381,23 +398,16 @@ function editOverlay() {
 
 function setEditing(value) {
   const next = !!value;
-  // 进入编辑前记下锁定态是否处于「悬停接管」，退出编辑时按原样恢复
-  if (next && !editing) editingRestore = { interactive: interactiveActive };
   editing = next;
+  interactiveActive = false;
 
   if (!overlayWin || overlayWin.isDestroyed()) {
     notifyMain();
     return editing;
   }
 
-  if (editing) {
-    overlayWin.setIgnoreMouseEvents(false, { forward: true });
-  } else {
-    const restore = !!(editingRestore && editingRestore.interactive);
-    interactiveActive = restore;
-    overlayWin.setIgnoreMouseEvents(!restore, { forward: true });
-    editingRestore = null;
-  }
+  // 编辑态整窗可交互；退出编辑一律回到穿透锁定态（锁头由渲染层悬停后重新接管）
+  overlayWin.setIgnoreMouseEvents(!editing, { forward: true });
   overlayWin.setFocusable(editing);
 
   if (editing) {
@@ -427,7 +437,6 @@ function closeOverlay() {
   if (compact) setCompact(false);
   editing = false;
   interactiveActive = false;
-  editingRestore = null;
   if (overlayWin && !overlayWin.isDestroyed()) {
     overlayWin.setIgnoreMouseEvents(true, { forward: true });
     overlayWin.webContents.send('overlay:editing', false);

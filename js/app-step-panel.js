@@ -238,7 +238,7 @@ const AppStepPanel = (function () {
           </div>
         </div>
         <div class="step-detail-grid">
-          <div class="step-detail-cell" style="grid-column:1/-1"><small>内容</small><b style="font-weight:400;line-height:1.6">${step.text || '—'}</b></div>
+          <div class="step-detail-cell" style="grid-column:1/-1"><small>内容</small><b style="font-weight:400;line-height:1.6">${escapeAttr(step.text || '—')}</b></div>
           <div class="step-detail-cell"><small>推进方式</small>
             <select id="note-advance" class="inline-select">
               <option value="manual"${step.advance === 'auto' ? '' : ' selected'}>手动（按绑定键）</option>
@@ -273,15 +273,15 @@ const AppStepPanel = (function () {
       const switchKey = AxisFile.formatInputLabel(step.input || step.inputs) || (slot > 0 ? String(slot) : '—');
       els.panelStep.innerHTML = `
         <div class="step-detail-head">
-          ${char ? `<img src="${getAvatarPath(char.id)}" alt="${char.name}">` : ''}
+          ${char ? `<img src="${escapeAttr(getAvatarPath(char.id))}" alt="${escapeAttr(char.name)}">` : ''}
           <div>
-            <div class="step-detail-name">${char ? char.name : step.to}<span class="step-detail-tag switch">角色切换</span></div>
+            <div class="step-detail-name">${escapeAttr(char ? char.name : step.to)}<span class="step-detail-tag switch">角色切换</span></div>
             <div class="step-detail-sub">${stepTitle}</div>
           </div>
         </div>
         <div class="step-detail-grid">
           <div class="step-detail-cell"><small>切人键</small>
-            <b class="step-key-value">${switchKey}</b>${slot > 0 ? `<span class="step-cell-note">队伍第 ${slot} 位</span>` : ''}
+            <b class="step-key-value">${escapeAttr(switchKey)}</b>${slot > 0 ? `<span class="step-cell-note">队伍第 ${slot} 位</span>` : ''}
           </div>
           <div class="step-detail-cell"><small>耗时</small><b>${(step.duration || 0).toFixed(1)}s</b></div>
           <div class="step-detail-cell" style="grid-column:1/-1"><small>说明</small><b style="font-weight:400">切入该角色，触发变奏 / 协奏</b></div>
@@ -303,17 +303,17 @@ const AppStepPanel = (function () {
 
     els.panelStep.innerHTML = `
       <div class="step-detail-head">
-        ${char ? `<img src="${getAvatarPath(char.id)}" alt="${char.name}" style="border-color:${color}">` : ''}
+        ${char ? `<img src="${escapeAttr(getAvatarPath(char.id))}" alt="${escapeAttr(char.name)}" style="border-color:${color}">` : ''}
         <div>
-          <div class="step-detail-name">${char ? char.name : step.charId}<span class="step-detail-tag">${actionName}</span></div>
+          <div class="step-detail-name">${escapeAttr(char ? char.name : step.charId)}<span class="step-detail-tag">${escapeAttr(actionName)}</span></div>
           <div class="step-detail-sub">${stepTitle}</div>
         </div>
       </div>
       <div class="step-detail-grid">
         <div class="step-detail-cell"><small>耗时</small><b>${(step.duration || 0).toFixed(1)}s</b></div>
         ${holdCell}
-        <div class="step-detail-cell"><small>元素</small><b style="color:${ink}">${char ? (ELEMENT_LABEL[char.element] || '—') : '—'}</b></div>
-        <div class="step-detail-cell"><small>定位</small><b>${char ? (char.role_label || '—') : '—'}</b></div>
+        <div class="step-detail-cell"><small>元素</small><b style="color:${ink}">${escapeAttr(char ? (ELEMENT_LABEL[char.element] || '—') : '—')}</b></div>
+        <div class="step-detail-cell"><small>定位</small><b>${escapeAttr(char ? (char.role_label || '—') : '—')}</b></div>
         ${stepEditorCells(rawStep, step)}
       </div>
       ${step.action === 'heavy'
@@ -353,7 +353,10 @@ const AppStepPanel = (function () {
     try {
       sim = Simulator.simulate(steps, ctx.getTeam());
     } catch (err) {
-      els.panelWarnings.innerHTML = '<div class="empty-hint">模拟失败：' + err.message + '</div>';
+      const msg = typeof I18n !== 'undefined'
+        ? I18n.t('模拟失败：{msg}', { msg: err.message })
+        : '模拟失败：' + err.message;
+      els.panelWarnings.innerHTML = '<div class="empty-hint">' + escapeAttr(msg) + '</div>';
       return;
     }
 
@@ -366,7 +369,7 @@ const AppStepPanel = (function () {
     const html = warnings.map(w => `
       <div class="warning-item ${w.type === 'variation' ? '' : 'info'}">
         <span class="ui-ico" data-ui="${w.type === 'variation' ? 'warning' : 'info'}"></span>
-        <div>${w.msg || ''}</div>
+        <div>${escapeAttr(w.msg || '')}</div>
       </div>`).join('');
     els.panelWarnings.innerHTML = `<div class="inspector-section-title">共 ${warnings.length} 条</div>` + html;
   }

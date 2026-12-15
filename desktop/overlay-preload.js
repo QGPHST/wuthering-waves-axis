@@ -84,5 +84,10 @@ contextBridge.exposeInMainWorld('overlayAPI', {
   // 1.1.1: 中英切换（主窗口改语言后即时同步）
   onLanguage: (cb) => {
     ipcRenderer.on('overlay:language', (_e, lang) => cb(lang));
+  },
+
+  // 图标风格: 主窗口切换后即时重建悬浮窗技能图标
+  onIconStyle: (cb) => {
+    ipcRenderer.on('overlay:icon-style', (_e, style) => cb(style));
   }
 });

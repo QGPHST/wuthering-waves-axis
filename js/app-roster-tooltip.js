@@ -32,21 +32,21 @@ const AppRosterTooltip = (function () {
     if (!tip || !char) return;
     const color = ELEMENT_COLOR[char.element];
     const tags = (char.systemTags && char.systemTags.length) ? char.systemTags : (char.marks || []);
-    const tagChips = tags.map(tag => `<span class="tt-chip marks">${tag}</span>`).join('');
+    const tagChips = tags.map(tag => `<span class="tt-chip marks">${esc(tag)}</span>`).join('');
 
     tip.style.setProperty('--tt-color', color);
     tip.innerHTML = `
       <div class="tt-header">
         <div class="tt-avatar" style="background:${color};border-color:${color}88">
-          <img src="${getAvatarPath(char.id)}" loading="lazy" decoding="async" data-img-fallback="hide">
-          <span>${char.name[0]}</span>
+          <img src="${esc(getAvatarPath(char.id))}" loading="lazy" decoding="async" data-img-fallback="hide">
+          <span>${esc(char.name[0])}</span>
         </div>
         <div class="tt-head">
-          <div class="tt-title">${char.name}<span class="tt-rarity r${char.rarity}" title="${char.rarity} 星"><i class="rarity-star" aria-hidden="true"></i>${char.rarity}</span></div>
+          <div class="tt-title">${esc(char.name)}<span class="tt-rarity r${esc(char.rarity)}" title="${esc(char.rarity)} 星"><i class="rarity-star" aria-hidden="true"></i>${esc(char.rarity)}</span></div>
           <div class="tt-sub">
             <span style="color:${elementInkColor(char.element)}">${ELEMENT_LABEL[char.element]}</span>
-            <span class="tt-sep">·</span>${WEAPON_LABEL[char.weapon] || char.weapon}
-            <span class="tt-sep">·</span><span class="tt-role">${char.role_label}</span>
+            <span class="tt-sep">·</span>${esc(WEAPON_LABEL[char.weapon] || char.weapon)}
+            <span class="tt-sep">·</span><span class="tt-role">${esc(char.role_label)}</span>
           </div>
         </div>
       </div>
@@ -58,7 +58,7 @@ const AppRosterTooltip = (function () {
       ${(char.notes && char.notes.length) ? `
         <div class="tt-section">
           <div class="tt-section-title">备注</div>
-          <div class="tt-notes">${char.notes.map((n, i) => `<div class="${i === 0 ? 'is-lead' : ''}">${n}</div>`).join('')}</div>
+          <div class="tt-notes">${char.notes.map((n, i) => `<div class="${i === 0 ? 'is-lead' : ''}">${esc(n)}</div>`).join('')}</div>
         </div>` : ''}
     `;
 

@@ -162,12 +162,21 @@ function buildCharacter(c) {
   return base;
 }
 
-const CHARACTERS = [...FIVE_STAR, ...FOUR_STAR].map(buildCharacter);
+const BASE_CHARACTERS = [...FIVE_STAR, ...FOUR_STAR].map(buildCharacter);
+const CHARACTERS = BASE_CHARACTERS.slice();
 
 /* ---------- 快速查找 ---------- */
 const CHARACTER_MAP = {};
 CHARACTERS.forEach(c => CHARACTER_MAP[c.id] = c);
 function getChar(id) { return CHARACTER_MAP[id] || null; }
+
+// 角色包重载前恢复内置角色表，避免被替换 / 追加的旧包角色残留
+function resetCharacterRegistry() {
+  CHARACTERS.length = 0;
+  BASE_CHARACTERS.forEach(c => CHARACTERS.push(c));
+  Object.keys(CHARACTER_MAP).forEach(id => delete CHARACTER_MAP[id]);
+  CHARACTERS.forEach(c => { CHARACTER_MAP[c.id] = c; });
+}
 
 // 运行时注册角色包: 同 ID 覆盖，新 ID 追加（角色包模块调用）
 function registerCharacter(raw, options) {

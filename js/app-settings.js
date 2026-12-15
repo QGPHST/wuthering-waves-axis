@@ -405,9 +405,16 @@ const AppSettings = (function () {
     // 图标风格: 本地偏好（不改轴文件）, 同步刷新技能面板与轴编辑面板
     if (els.setIconStyle) {
       els.setIconStyle.value = getIconStyle();
+      // 启动时把主窗口本地偏好同步给主进程，悬浮窗打开即可使用同一风格
+      if (window.wwDesktop && typeof window.wwDesktop.setIconStyle === 'function') {
+        window.wwDesktop.setIconStyle(getIconStyle()).catch(() => {});
+      }
       els.setIconStyle.addEventListener('change', () => {
         const next = setIconStyle(els.setIconStyle.value);
         els.setIconStyle.value = next;
+        if (window.wwDesktop && typeof window.wwDesktop.setIconStyle === 'function') {
+          window.wwDesktop.setIconStyle(next).catch(() => {});
+        }
         if (typeof AppSkillsPanel !== 'undefined' && AppSkillsPanel.render) {
           AppSkillsPanel.render();
         }

@@ -43,6 +43,7 @@ const OverlayCore = (function () {
     keyLock: document.getElementById('oc-key-lock'),
     btnMinimize: document.getElementById('btn-minimize'),
     btnLockToggle: document.getElementById('btn-lock-toggle'),
+    btnLockReveal: document.getElementById('btn-lock-reveal'),
     btnOverlayClose: document.getElementById('btn-overlay-close')
   };
 
@@ -110,7 +111,10 @@ const OverlayCore = (function () {
     layoutsByWidth: {}
   };
 
-  const hasAPI = !!window.overlayAPI;
+  // ?preview=1 强制预览模式: 主进程初始化失败时重载到该模式, 避免半残的 API 状态
+  const forcedPreview = typeof location !== 'undefined' &&
+    new URLSearchParams(location.search).get('preview') === '1';
+  const hasAPI = !!window.overlayAPI && !forcedPreview;
 
   /* ---------- 工具 ---------- */
 
@@ -259,7 +263,6 @@ const OverlayCore = (function () {
     const width = els.root.clientWidth || UI_BASE_WIDTH;
     const scale = Math.max(0.2, width / UI_BASE_WIDTH);
     els.root.style.setProperty('--ui-scale', String(scale));
-    state.scale = clamp(scale, 0.5, 1.5);
   }
 
   return {

@@ -281,17 +281,17 @@ const TimelineRender = (function () {
       } catch (err) {
         keyLabel = '';
       }
-      const switchText = `切换 → ${getChar(step.to)?.name || step.to}`;
+      const switchText = `切换 → ${esc(getChar(step.to)?.name || step.to)}`;
       el.title = switchText;
       el.innerHTML = `
         <div class="step-avatar" style="background:var(--accent);font-size:10px">切</div>
         <div class="step-label" data-type="角色切换">${switchText}</div>
-        ${keyLabel ? `<span class="step-keycap" title="切人键（默认跟随队伍槽位）">${keyLabel}</span>` : ''}
+        ${keyLabel ? `<span class="step-keycap" title="切人键（默认跟随队伍槽位）">${esc(keyLabel)}</span>` : ''}
       `;
     } else if (step.type === 'note') {
       el.classList.add('note');
       el.title = step.text || '';
-      el.innerHTML = `<div class="step-label">${step.text || '---'}</div>`;
+      el.innerHTML = `<div class="step-label">${esc(step.text || '---')}</div>`;
     } else {
       const char = getChar(step.charId);
       const element = char ? char.element : 'neutral';
@@ -302,10 +302,10 @@ const TimelineRender = (function () {
       el.title = label;
 
       el.innerHTML = `
-        <div class="step-avatar" data-initial="${initial}" style="background:${color}">
-          <img src="${getAvatarPath(step.charId)}" alt="" loading="lazy" decoding="async" data-img-fallback="remove">
+        <div class="step-avatar" data-initial="${esc(initial)}" style="background:${color}">
+          <img src="${esc(getAvatarPath(step.charId))}" alt="" loading="lazy" decoding="async" data-img-fallback="remove">
         </div>
-        <div class="step-label" data-type="${ELEMENT_LABEL[element] || ''}">${label}</div>
+        <div class="step-label" data-type="${esc(ELEMENT_LABEL[element] || '')}">${esc(label)}</div>
       `;
     }
 

@@ -18,7 +18,8 @@ const DEFAULTS = {
   schema: 4,
   // 界面偏好: 语言（zh / en）
   app: {
-    language: 'zh'
+    language: 'zh',
+    iconStyle: 'game'
   },
   // 主题底色: 渲染层同步过来, 用于主窗口启动时的 backgroundColor, 避免深色主题闪白
   theme: {
@@ -117,6 +118,7 @@ function read() {
         loaded.theme = Object.assign({}, DEFAULTS.theme, raw.theme || {});
         loaded.app = Object.assign({}, DEFAULTS.app, raw.app || {});
         if (loaded.app.language !== 'en') loaded.app.language = 'zh';
+        if (loaded.app.iconStyle !== 'action') loaded.app.iconStyle = 'game';
         loaded.overlay = Object.assign({}, DEFAULTS.overlay, raw.overlay || {});
         loaded.overlay.appearance = OverlayAppearance.sanitize(
           loaded.overlay.appearance,
@@ -197,6 +199,7 @@ function patch(partial) {
   if (partial && partial.app && typeof partial.app === 'object') {
     current.app = Object.assign({}, current.app, partial.app);
     if (current.app.language !== 'en') current.app.language = 'zh';
+    if (current.app.iconStyle !== 'action') current.app.iconStyle = 'game';
   }
   if (partial && partial.theme && typeof partial.theme === 'object') {
     current.theme = Object.assign({}, current.theme, partial.theme);

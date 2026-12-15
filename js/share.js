@@ -1,8 +1,10 @@
 /* ============================================================
  * 鸣潮可视化排轴器 · 分享链接编解码
  *
- * v2 分享负载: 启动轴 / 循环轴分开编码
- *   { v:2, t:[队伍], u:[启动轴], s:[循环轴], x/y:[附加字段], g:{轴级设置} }
+ * v3 分享负载: 启动轴 / 循环轴分开编码
+ *   { v:3, t:[队伍], u:[启动轴], s:[循环轴], x/y:[附加字段], g:{轴级设置},
+ *     V:[变量], C:[条件], L:循环轮数, l:循环开关 }
+ * v2 旧链接: 不含 v4 字段与完整设置
  * v1 旧链接: { v:1, t, s } → 全部视为循环轴（启动轴为空）
  * 压缩思路: 字段名简写 + 编号映射 + base64
  * ============================================================ */
@@ -10,7 +12,7 @@
 const Share = (function () {
 
   const PROTOCOL = 'wuthering-axis:';
-  const VERSION = 2;
+  const VERSION = 3;
 
   // 动作 → 字母编号（q = 声骸, Q = 共鸣解放; 保持旧链接可解析）
   const ACTION_CODES = {
@@ -30,7 +32,9 @@ const Share = (function () {
         return comp;
       }
       if (s.type === 'note') {
-        return ['N', s.text];
+        const comp = ['N', s.text];
+        if (keyInput) comp.push(keyInput);
+        return comp;
       }
       const charIdx = charIndex[s.charId];
       const actionCode = ACTION_CODES[s.action] || s.action;
@@ -47,6 +51,10 @@ const Share = (function () {
       if (s && typeof s.hint === 'string' && s.hint) item.h = s.hint.slice(0, 60);
       if (s && s.type === 'skill' && Number.isFinite(s.holdMs) && s.holdMs > 0) item.m = s.holdMs;
       if (s && s.type === 'note' && s.advance === 'auto') item.a = 1;
+      if (s && Number.isFinite(s.duration) && s.duration >= 0 && s.duration <= 60) item.d = s.duration;
+      if (s && typeof s.anchor === 'string' && s.anchor) item.p = s.anchor;
+      if (s && s.condition !== undefined) item.q = s.condition;
+      if (s && s.setVar !== undefined) item.v = s.setVar;
       return Object.keys(item).length ? item : 0;
     });
   }
@@ -55,7 +63,8 @@ const Share = (function () {
     const steps = (Array.isArray(compSteps) ? compSteps : []).map(comp => {
       const type = comp[0];
       // 切人压缩为 ['S', idx, input?]，技能压缩为 ['K', idx, action, input?]
-      const keyInput = type === 'K' ? comp[3] : (type === 'S' ? comp[2] : undefined);
+      const keyInput = type === 'K' ? comp[3]
+        : ((type === 'S' || type === 'N') ? comp[2] : undefined);
       const withInput = step => {
         if (Array.isArray(keyInput)) step.inputs = keyInput.slice(0, 3);
         else if (typeof keyInput === 'string') step.input = keyInput;
@@ -66,7 +75,7 @@ const Share = (function () {
         return withInput({ type: 'switch', to: charIds[comp[1]] });
       }
       if (type === 'N') {
-        return { type: 'note', text: comp[1] };
+        return withInput({ type: 'note', text: comp[1] });
       }
       if (type === 'K') {
         return withInput({
@@ -86,6 +95,10 @@ const Share = (function () {
       if (typeof extra.h === 'string') step.hint = extra.h.slice(0, 60);
       if (Number.isFinite(extra.m)) step.holdMs = extra.m;
       if (extra.a === 1) step.advance = 'auto';
+      if (Number.isFinite(extra.d) && extra.d >= 0 && extra.d <= 60) step.duration = extra.d;
+      if (typeof extra.p === 'string' && extra.p) step.anchor = extra.p;
+      if (extra.q !== undefined) step.condition = extra.q;
+      if (extra.v !== undefined) step.setVar = extra.v;
     });
     return steps;
   }
@@ -121,7 +134,15 @@ const Share = (function () {
     if (Number.isFinite(settings.timeoutSec)) playSettings.to = settings.timeoutSec;
     if (typeof settings.ignoreMismatch === 'boolean') playSettings.ig = settings.ignoreMismatch;
     if (typeof settings.advanceOnMismatch === 'boolean') playSettings.av = settings.advanceOnMismatch;
+    if (Number.isFinite(settings.scale)) playSettings.sc = settings.scale;
+    if (Number.isFinite(settings.pointerRatio)) playSettings.pr = settings.pointerRatio;
     if (Object.keys(playSettings).length) payload.g = playSettings;
+
+    // v4 元数据（v3 起）
+    if (axisData.variables && typeof axisData.variables === 'object') payload.V = axisData.variables;
+    if (Array.isArray(axisData.conditions) && axisData.conditions.length) payload.C = axisData.conditions;
+    if (Number.isFinite(axisData.loopCount)) payload.L = axisData.loopCount;
+    payload.l = axisData.loop !== false;
 
     // JSON → base64 (用 encodeURIComponent 处理中文)
     const json = JSON.stringify(payload);
@@ -138,7 +159,7 @@ const Share = (function () {
         json = atob(b64);
       }
       const payload = JSON.parse(json);
-      if (!payload || (payload.v !== 1 && payload.v !== VERSION)) return null;
+      if (!payload || ![1, 2, VERSION].includes(payload.v)) return null;
 
       const team = Array.isArray(payload.t) ? payload.t : [];
       // v1 只有 s（循环轴）, v2 增加 u（启动轴）
@@ -150,9 +171,18 @@ const Share = (function () {
         if (Number.isFinite(payload.g.to)) settings.timeoutSec = payload.g.to;
         if (typeof payload.g.ig === 'boolean') settings.ignoreMismatch = payload.g.ig;
         if (typeof payload.g.av === 'boolean') settings.advanceOnMismatch = payload.g.av;
+        if (Number.isFinite(payload.g.sc)) settings.scale = payload.g.sc;
+        if (Number.isFinite(payload.g.pr)) settings.pointerRatio = payload.g.pr;
       }
 
-      return { team, startupSteps, loopSteps, settings };
+      const result = { team, startupSteps, loopSteps, settings };
+      if (payload.v >= 3) {
+        if (payload.V && typeof payload.V === 'object') result.variables = payload.V;
+        if (Array.isArray(payload.C)) result.conditions = payload.C;
+        if (Number.isFinite(payload.L)) result.loopCount = payload.L;
+        result.loop = payload.l !== false;
+      }
+      return result;
     } catch (e) {
       console.warn('[Share] 解码失败:', e);
       return null;

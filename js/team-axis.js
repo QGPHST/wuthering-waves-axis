@@ -77,7 +77,14 @@ const TeamAxis = (function () {
     if (!axis || typeof axis !== 'object') return true;
     const startup = Array.isArray(axis.startupSteps) ? axis.startupSteps : [];
     const loop = Array.isArray(axis.loopSteps) ? axis.loopSteps : [];
-    return startup.length === 0 && loop.length === 0;
+    if (startup.length || loop.length) return false;
+    const hasSettings = !!(axis.settings && typeof axis.settings === 'object' &&
+      Object.keys(axis.settings).length);
+    const hasVariables = !!(axis.variables && typeof axis.variables === 'object' &&
+      Object.keys(axis.variables).length);
+    const hasConditions = Array.isArray(axis.conditions) && axis.conditions.length > 0;
+    const hasLoopCount = Number.isFinite(axis.loopCount) && axis.loopCount > 0;
+    return !(hasSettings || hasVariables || hasConditions || hasLoopCount);
   }
 
   // localStorage 存档层: { [teamId]: axis }，空轴自动删除键，损坏数据回落空表

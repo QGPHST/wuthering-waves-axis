@@ -52,6 +52,10 @@ const AppOverlay = (function () {
       loopSteps: axis.loopSteps,
       loop: axis.loop,
       settings: axis.settings,
+      // v4: 变量 / 具名条件 / 循环轮数
+      variables: axis.variables,
+      conditions: axis.conditions,
+      loopCount: axis.loopCount,
       // 目标轴长供悬浮窗状态条做「已用 / 目标」对比（1.1.4）
       targetLength: typeof ctx.getTargetLength === 'function' ? ctx.getTargetLength() : 0
     };
@@ -259,6 +263,18 @@ const AppOverlay = (function () {
         overlayEditing = !!(status && status.editing);
         syncOverlayButton();
         syncOverlayLockButton();
+      });
+    }
+
+    // 悬浮窗内切换轴文件后，主窗口同步展示同一根轴
+    if (window.wwDesktop && typeof window.wwDesktop.onAxisSwitched === 'function') {
+      window.wwDesktop.onAxisSwitched(payload => {
+        const axis = payload && payload.axis ? payload.axis : payload;
+        if (!axis || typeof ctx.applyAxis !== 'function') return;
+        ctx.applyAxis(axis);
+        if (ctx.toast && payload && payload.fileName) {
+          ctx.toast('主窗口已切换到 ' + payload.fileName);
+        }
       });
     }
   }

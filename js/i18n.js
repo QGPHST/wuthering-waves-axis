@@ -122,8 +122,14 @@ const I18n = (function () {
           store = {};
           ATTR_ORIGIN.set(el, store);
         }
-        if (store[attr] === undefined) store[attr] = el.getAttribute(attr);
-        el.setAttribute(attr, translate(store[attr]));
+        const current = el.getAttribute(attr);
+        const prev = store[attr];
+        // 应用代码动态改了 title / placeholder 时, 当前值不再等于上次译文,
+        // 视为新的原文, 避免被缓存里的旧原文覆盖回去
+        const source = prev && current === prev.output ? prev.source : current;
+        const output = translate(source);
+        store[attr] = { source, output };
+        if (current !== output) el.setAttribute(attr, output);
       });
     });
   }
@@ -159,8 +165,12 @@ const I18n = (function () {
       const nodes = [];
       while (walker.nextNode()) nodes.push(walker.currentNode);
       nodes.forEach(node => {
-        if (!TEXT_ORIGIN.has(node)) TEXT_ORIGIN.set(node, node.nodeValue);
-        node.nodeValue = translate(TEXT_ORIGIN.get(node));
+        const current = node.nodeValue;
+        const prev = TEXT_ORIGIN.get(node);
+        const source = prev && current === prev.output ? prev.source : current;
+        const output = translate(source);
+        TEXT_ORIGIN.set(node, { source, output });
+        if (current !== output) node.nodeValue = output;
       });
 
       applyAttrs(target, doc);

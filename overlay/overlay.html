@@ -3,11 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
   <title>鸣潮排轴 · 悬浮窗</title>
   <link rel="stylesheet" href="overlay.css">
+  <link rel="stylesheet" href="skin.css">
 </head>
 <body>
-  <div class="overlay-root" id="overlay-root" data-state="idle">
+  <div class="overlay-root" id="overlay-root" data-state="idle" data-skin="kugou">
 
     <!-- 一体化面板: 顶栏 / 编辑栏 / 轨道 / 状态条 共用同一块底板 -->
     <div class="overlay-panel" id="overlay-panel">
@@ -90,7 +92,10 @@
           <div class="spacer" id="spacer-right"></div>
         </div>
 
-        <div class="pointer" id="pointer"></div>
+        <div class="pointer" id="pointer">
+          <span class="pointer-arrow pointer-arrow-top"></span>
+          <span class="pointer-arrow pointer-arrow-bottom"></span>
+        </div>
         <div class="pointer-label" id="pointer-label"></div>
         <div class="countdown-ring" id="countdown-ring"><span id="countdown-num">3</span></div>
 
@@ -102,6 +107,12 @@
 
       <!-- 底部状态条: 倒计时 / 等待按键 / 按错 / 阶段切换 -->
       <div class="play-status" id="play-status" data-tone="info"></div>
+
+      <!-- 锁定态: 鼠标停留 1 秒后出现的独立解锁锁头 -->
+      <button class="lock-reveal" id="btn-lock-reveal" type="button"
+              title="解锁悬浮窗" aria-label="解锁悬浮窗（可拖动 / 调节）">
+        <span class="oc-ico" data-oc="lock"></span>
+      </button>
 
     </div>
   </div>
@@ -119,9 +130,10 @@
   <script src="../js/i18n-rules.js"></script>
   <script src="../js/i18n.js"></script>
   <script src="../js/overlay-appearance.js"></script>
-  <script src="../js/character-packs.js"></script>
-  <script src="../js/image-fallback.js"></script>
-  <script src="core.js"></script>
+<script src="../js/character-packs.js"></script>
+<script src="../js/image-fallback.js"></script>
+<script src="../js/escape.js"></script>
+<script src="core.js"></script>
   <script src="render.js"></script>
   <script src="pointer.js"></script>
   <script src="play.js"></script>

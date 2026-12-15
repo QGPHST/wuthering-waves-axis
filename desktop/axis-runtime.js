@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
  * 鸣潮可视化排轴器 · 播放状态机（P2）
  *
  * 只做三件事:
@@ -27,9 +27,9 @@ const {
   MAX_STEPS, MIN_DURATION, MAX_DURATION, WARN_COOLDOWN_MS,
   ACTION_DURATION, STEP_DURATION, INPUT_RE, INPUT_LABEL,
   DEFAULT_KEYMAP, MODIFIER_CODES,
-  isInput, normalizeKeymap, clampNumber, teamSlot, teamSlotOfStep,
-  labelOf, formatInputLabel, defaultInput, mappedInput, pickInput,
-  normalizeStep, normalizeSteps, expectedInputs, splitSpec, matchesInput
+  isInput, normalizeKeymap, clampNumber, teamSlotOfStep,
+  labelOf, formatInputLabel, defaultInput, mappedInput,
+  normalizeStep, normalizeSteps, expectedInputs, matchesInput
 } = require('./runtime/keymap.js');
 const AxisV4 = require('../js/axis-v4.js');
 
@@ -220,7 +220,8 @@ class AxisRuntime extends EventEmitter {
     this._applyPlaySettings();
 
     if (options.keymap) this.setKeymap(options.keymap);
-    else if (this.state === STATES.RUNNING) this._scheduleStep();
+    // 只有超时设置会影响当前步骤的计时；改重击长按/宽松模式不应重置进度
+    else if (Number.isFinite(options.timeoutSec) && this.state === STATES.RUNNING) this._scheduleStep();
 
     return {
       heavyHoldMs: this.heavyHoldMs,

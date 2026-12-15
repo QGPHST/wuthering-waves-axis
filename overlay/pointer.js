@@ -31,8 +31,8 @@ const OverlayPointer = (function () {
     const icon = key ? key.querySelector('.keycap-ico') : null;
     if (icon) {
       el.innerHTML =
-        `<img class="keycap-ico" src="${icon.getAttribute('src')}" alt="">` +
-        `<span class="keycap-text">${key.textContent.trim()}</span>`;
+        `<img class="keycap-ico" src="${esc(icon.getAttribute('src') || '')}" alt="">` +
+        `<span class="keycap-text">${esc(key.textContent.trim())}</span>`;
     } else {
       el.textContent = key ? key.textContent.trim() : '';
     }
@@ -57,8 +57,8 @@ const OverlayPointer = (function () {
     if (icon) {
       // 与卡片键帽一致: 图标 + 隐藏文字（保留 textContent 以供读屏与断言）
       els.pointerLabel.innerHTML =
-        `<img class="keycap-ico" src="${icon.getAttribute('src')}" alt="">` +
-        `<span class="keycap-text">${key.textContent.trim()}</span>`;
+        `<img class="keycap-ico" src="${esc(icon.getAttribute('src') || '')}" alt="">` +
+        `<span class="keycap-text">${esc(key.textContent.trim())}</span>`;
     } else {
       els.pointerLabel.textContent = key ? key.textContent : '—';
     }
@@ -97,6 +97,30 @@ const OverlayPointer = (function () {
     const target = clamp(index, 0, steps.length - 1);
     state.index = target;
     const step = steps[target];
+
+    // 指针上下短条 / 方向箭头 / 键帽标签整体跟随当前卡片,
+    // 避免锁定后顶栏收起、视口变高时装饰件仍停在窗口顶端而与卡片脱节。
+    const cardTop = step.offsetTop;
+    const cardBottom = cardTop + step.offsetHeight;
+    const viewportHeight = els.viewport.clientHeight || 0;
+    const labelHeight = els.pointerLabel.offsetHeight || 24;
+    const labelTop = Math.max(0, Math.round(cardTop - labelHeight - 6));
+    const topRow = Math.max(0, Math.round(cardTop - 10));
+    const bottomRow = Math.max(0, Math.min(
+      Math.max(0, viewportHeight - 3),
+      Math.round(cardBottom + 8)
+    ));
+    const arrowTop = Math.max(0, Math.round(cardTop - 6));
+    const arrowBottom = Math.max(0, Math.min(
+      Math.max(0, viewportHeight - 6),
+      Math.round(cardBottom + 2)
+    ));
+    els.viewport.style.setProperty('--pointer-label-top', `${labelTop}px`);
+    els.viewport.style.setProperty('--pointer-top-row', `${topRow}px`);
+    els.viewport.style.setProperty('--pointer-arrow-top', `${arrowTop}px`);
+    els.viewport.style.setProperty('--pointer-bottom-row', `${bottomRow}px`);
+    els.viewport.style.setProperty('--pointer-arrow-bottom', `${arrowBottom}px`);
+    els.viewport.style.setProperty('--countdown-top', `${labelTop + 6}px`);
 
     const pointerX = els.viewport.clientWidth * state.pointerRatio;
     // 整体缩放由 .overlay-panel 的 transform 统一处理, 这里只做布局坐标位移

@@ -25,6 +25,8 @@ const V4_METHODS = {
     const target = AxisV4.findAnchor(this.startupSteps, this.loopSteps, name);
     if (!target) return false;
 
+    const from = this.index;
+    const fromPhase = this.phase;
     this._clearTimers();
     this._held.clear();
     this._heldAt.clear();
@@ -35,7 +37,8 @@ const V4_METHODS = {
     this.index = target.index;
 
     this.emit('progress', {
-      from: this.index,
+      from,
+      fromPhase,
       index: this.index,
       phase: this.phase,
       anchor: name,
@@ -44,7 +47,8 @@ const V4_METHODS = {
     });
 
     if (this.state === STATES.RUNNING) this._scheduleStep();
-    else if (this.state === STATES.IDLE || this.state === STATES.FINISHED) this._setState(STATES.PAUSED);
+    else if (this.state !== STATES.PAUSED) this._setState(STATES.PAUSED);
+    this._emitState();
     return true;
   },
 

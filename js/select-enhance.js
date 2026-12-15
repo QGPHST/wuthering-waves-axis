@@ -17,6 +17,8 @@ const ThemedSelect = (function () {
   let seq = 0;
   let active = null;     // 当前打开的实例
   let observer = null;
+  const instances = new Set();
+  let languageBound = false;
 
   // 选项文案始终以中文原文为键：先缓存原文，再按当前语言翻译，
   // 避免「英文状态下重建菜单 → 切回中文无法还原」
@@ -28,6 +30,29 @@ const ThemedSelect = (function () {
     return zh;
   }
 
+  // 动态区域（如步骤面板）会反复替换 <select>：旧菜单挂在 body 下，
+  // 若不在 select 被移除时清理，菜单及其事件闭包会一直滞留。
+  function pruneDetached() {
+    instances.forEach(state => {
+      if (state.select.isConnected) return;
+      state.destroy();
+      instances.delete(state);
+    });
+  }
+
+  // 语言切换只注册一个文档级监听，避免每个下拉各挂一份闭包。
+  function bindLanguage() {
+    if (languageBound || typeof document === 'undefined') return;
+    languageBound = true;
+    document.addEventListener('ww:language-changed', () => {
+      pruneDetached();
+      instances.forEach(state => {
+        state.rebuild();
+        if (!state.menu.hidden) state.positionMenu();
+      });
+    });
+  }
+
   function enhanceAll(root) {
     const scope = root && root.querySelectorAll ? root : document;
     const list = Array.from(scope.querySelectorAll('select')).filter(el => !el.dataset.tsel);
@@ -37,6 +62,7 @@ const ThemedSelect = (function () {
 
   function enhance(select) {
     if (!select || select.dataset.tsel) return null;
+    bindLanguage();
     select.dataset.tsel = '1';
 
     const id = 'tsel-' + (++seq);
@@ -279,30 +305,36 @@ const ThemedSelect = (function () {
       attributeFilter: ['disabled', 'title']
     });
 
-    // 语言切换后重建菜单与按钮文字（原文缓存在 dataset.tselZh）
-    document.addEventListener('ww:language-changed', () => {
-      rebuild();
-      if (!menu.hidden) positionMenu();
-    });
-
     state.rebuild = rebuild;
+    state.positionMenu = positionMenu;
     state.close = close;
+    state.destroy = () => {
+      close();
+      mo.disconnect();
+      menu.remove();
+      if (active === state) active = null;
+    };
+    instances.add(state);
     rebuild();
     return state;
   }
 
   function init() {
     if (typeof document === 'undefined') return 0;
+    bindLanguage();
     const count = enhanceAll(document);
     if (!observer && document.body) {
       observer = new MutationObserver(records => {
+        let removed = false;
         records.forEach(record => {
+          if (record.removedNodes && record.removedNodes.length) removed = true;
           record.addedNodes.forEach(node => {
             if (node.nodeType !== 1) return;
             if (node.matches && node.matches('select')) enhance(node);
             if (node.querySelectorAll) enhanceAll(node);
           });
         });
+        if (removed) pruneDetached();
       });
       observer.observe(document.body, { childList: true, subtree: true });
     }

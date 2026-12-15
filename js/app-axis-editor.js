@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
  * 鸣潮可视化排轴器 · 全屏轴编辑面板
  *
  * 入口: 队伍栏右侧「🎛 编辑轴」按钮
@@ -155,9 +155,9 @@ const AppAxisEditor = (function () {
       card.innerHTML = `
         <div class="ae-char-head">
           <span class="ae-char-slot">${index + 1}</span>
-          <img src="${getAvatarPath(charId)}" alt="" loading="lazy" decoding="async" data-img-fallback="remove">
-          <span class="ae-char-name" style="color:${ink}">${char.name}</span>
-          <span class="ae-char-role">${ROLE_LABEL[char.role] || ''}</span>
+          <img src="${esc(getAvatarPath(charId))}" alt="" loading="lazy" decoding="async" data-img-fallback="remove">
+          <span class="ae-char-name" style="color:${ink}">${esc(char.name)}</span>
+          <span class="ae-char-role">${esc(ROLE_LABEL[char.role] || '')}</span>
         </div>
       `;
 
@@ -232,7 +232,7 @@ const AppAxisEditor = (function () {
       <div class="ae-chip-icon${icon.game ? ' game' : ''}${action === 'heavy' ? ' is-heavy' : ''}" style="background:${iconBg}">
         <img src="${icon.src}" alt="" draggable="false"${fallbackAttrs}>
       </div>
-      <span class="ae-chip-label">${label}</span>
+        <span class="ae-chip-label">${esc(label)}</span>
     `;
 
     el.addEventListener('dragstart', (e) => {
@@ -394,6 +394,7 @@ const AppAxisEditor = (function () {
     input.value = value;
     try { localStorage.setItem(TARGET_KEY, String(value)); } catch (err) { /* 隐私模式忽略 */ }
     renderMeta();
+    if (typeof ctx.pushAxisUpdate === 'function') ctx.pushAxisUpdate();
     ctx.toast(`目标轴长已设为 ${value}s`);
   }
 
@@ -411,6 +412,7 @@ const AppAxisEditor = (function () {
     );
     if (!ok) return;
     Timeline.clear();
+    if (ctx.resetAxisScope) ctx.resetAxisScope();
     ctx.els.aeTimeline.scrollLeft = 0;
     ctx.els.aeTimeline.scrollTop = 0;
     ctx.toast('已清空启动轴与循环轴');
@@ -494,4 +496,3 @@ const AppAxisEditor = (function () {
     getTargetLength
   };
 })();
-

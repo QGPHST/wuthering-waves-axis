@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
  * 鸣潮可视化排轴器 · 角色与队伍
  *
  * 角色列表（按属性 / 星级 / 武器折叠分类 / 搜索 / 过滤）
@@ -12,8 +12,6 @@ const AppRoster = (function () {
   'use strict';
 
   let ctx = null;
-
-  let detailCharId = null;
 
   // 角色列表：分类维度 + 折叠状态 + 搜索
   let categoryMode = 'element';      // element = 属性 / rarity = 星级 / weapon = 武器
@@ -267,7 +265,7 @@ const AppRoster = (function () {
                <img class="cg-img-on-dark" src="${bucket.iconOnDark || bucket.icon}" alt="" draggable="false">
              </span>`
           : `<span class="cg-dot" style="background:${bucket.color}"></span>`}
-        <span class="cg-name">${bucket.label}</span>
+        <span class="cg-name">${esc(bucket.label)}</span>
         <span class="cg-count">${bucket.chars.length}</span>`;
       head.addEventListener('click', () => toggleCategory(bucket.key, wrap));
       wrap.appendChild(head);
@@ -353,13 +351,13 @@ const AppRoster = (function () {
     return `
       <div class="char-avatar" style="background:${color}">
         <img data-src="${imgSrc}" loading="lazy" decoding="async" data-img-fallback="hide">
-        <span>${initial}</span>
+        <span>${esc(initial)}</span>
       </div>
       <div class="char-info">
-        <div class="char-name">${char.name}</div>
-        <div class="char-meta">${WEAPON_LABEL[char.weapon] || char.weapon}</div>
+        <div class="char-name">${esc(char.name)}</div>
+        <div class="char-meta">${esc(WEAPON_LABEL[char.weapon] || char.weapon)}</div>
       </div>
-      <span class="char-rarity r${char.rarity}" title="${char.rarity} 星"><i class="rarity-star" aria-hidden="true"></i>${char.rarity}</span>
+      <span class="char-rarity r${esc(char.rarity)}" title="${esc(char.rarity)} 星"><i class="rarity-star" aria-hidden="true"></i>${esc(char.rarity)}</span>
       <button class="char-toggle${selected ? ' on' : ''}" title="${selected ? '移出队伍' : '加入队伍'}">${selected ? '✓' : '＋'}</button>
     `;
   }
@@ -550,4 +548,3 @@ const AppRoster = (function () {
     toggleChar
   };
 })();
-

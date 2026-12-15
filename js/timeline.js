@@ -21,9 +21,6 @@ const Timeline = (function () {
   let active = 'loop';
   let stepsChangeListeners = [];
 
-  // 自动保存节流
-  let saveTimer = null;
-
   // 视图模式: flat 扁平 / time 时间轴
   let viewMode = 'flat';
 
@@ -84,7 +81,6 @@ const Timeline = (function () {
     selection.clear();
     resetHistory();
     emitChange();
-    scheduleAutoSave();
   }
 
   function setSteps(newSteps) {
@@ -98,7 +94,6 @@ const Timeline = (function () {
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
   }
 
   function clear() {
@@ -107,7 +102,6 @@ const Timeline = (function () {
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
   }
 
   // 从启动轴第 index 步起整段拆到循环轴（index = 0 表示启动轴全部转循环）
@@ -123,7 +117,6 @@ const Timeline = (function () {
     active = 'loop';
     recordHistory();
     emitChange();
-    scheduleAutoSave();
     return { ok: true, moved: tail.length };
   }
 
@@ -195,7 +188,6 @@ const Timeline = (function () {
     active = SEGMENTS.includes(snap.active) ? snap.active : 'loop';
     selection.clear();
     emitChange();
-    scheduleAutoSave();
     historyLock = false;
   }
 
@@ -283,7 +275,6 @@ const Timeline = (function () {
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
     return refs.length;
   }
 
@@ -292,23 +283,28 @@ const Timeline = (function () {
     const refs = getSelection();
     if (!refs.length || !SEGMENTS.includes(targetSegment)) return 0;
 
+    let added = 0;
     refs.sort((a, b) => a.segment === b.segment ? a.index - b.index : 0).forEach(ref => {
       const step = segments[ref.segment][ref.index];
-      if (!step) return;
+      if (!step || segments[targetSegment].length >= MAX_STEPS) return;
       segments[targetSegment].push(Object.assign({}, cloneSteps([step])[0], { id: genStepId() }));
+      added += 1;
     });
+    if (!added) return 0;
 
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
-    return refs.length;
+    return added;
   }
 
   // 移动所选到另一段末尾
   function moveSelected(targetSegment) {
     const refs = getSelection();
     if (!refs.length || !SEGMENTS.includes(targetSegment)) return 0;
+
+    const crossCount = refs.filter(ref => ref.segment !== targetSegment).length;
+    if (segments[targetSegment].length + crossCount > MAX_STEPS) return 0;
 
     const picked = [];
     const grouped = {};
@@ -329,20 +325,9 @@ const Timeline = (function () {
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
     return picked.length;
   }
 
-  function scheduleAutoSave() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      Storage.saveDraft({
-        startupSteps: segments.startup,
-        loopSteps: segments.loop,
-        team: App.getTeam()
-      });
-    }, 500);
-  }
 
   /* ---------- CRUD（作用于当前编辑段） ---------- */
 
@@ -352,6 +337,7 @@ const Timeline = (function () {
 
   function insertStep(index, stepData) {
     const list = current();
+    if (list.length >= MAX_STEPS) return null;
     if (index < 0) index = 0;
     if (index > list.length) index = list.length;
 
@@ -360,7 +346,6 @@ const Timeline = (function () {
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
     return step;
   }
 
@@ -381,7 +366,6 @@ const Timeline = (function () {
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
     return removed;
   }
 
@@ -397,7 +381,6 @@ const Timeline = (function () {
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
   }
 
   // 跨段拖动: 从一段移到另一段
@@ -405,6 +388,7 @@ const Timeline = (function () {
     if (!SEGMENTS.includes(fromSegment) || !SEGMENTS.includes(toSegment)) return false;
     const from = segments[fromSegment];
     if (fromIndex < 0 || fromIndex >= from.length) return false;
+    if (fromSegment !== toSegment && segments[toSegment].length >= MAX_STEPS) return false;
 
     const [item] = from.splice(fromIndex, 1);
     const to = segments[toSegment];
@@ -417,7 +401,6 @@ const Timeline = (function () {
     selection.clear();
     recordHistory();
     emitChange();
-    scheduleAutoSave();
     return true;
   }
 
@@ -450,9 +433,13 @@ const Timeline = (function () {
 
     const rounded = Math.round(value * 10) / 10;
     const latest = segment === 'startup' ? getStartupSteps() : getLoopSteps();
-    const target = latest[index];
-    if (!target) return;
-    latest[index] = Object.assign({}, target, { duration: rounded });
+    const at = latest.indexOf(step);
+    if (at < 0) {
+      if (typeof AppShell !== 'undefined' && AppShell.toast) AppShell.toast('步骤已变化，请重新操作');
+      return;
+    }
+    const target = latest[at];
+    latest[at] = Object.assign({}, target, { duration: rounded });
     setSegmentSteps(segment, latest);
     AppShell.toast(`本步耗时已设为 ${rounded.toFixed(1)}s`);
   }

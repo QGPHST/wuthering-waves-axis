@@ -134,6 +134,7 @@ const TeamFile = (function () {
     const warnings = [];
     let added = 0;
     let replaced = 0;
+    const replacedIds = [];
 
     (Array.isArray(incoming) ? incoming : []).forEach(team => {
       const name = normalizeName(team && team.name, list.length);
@@ -142,6 +143,7 @@ const TeamFile = (function () {
       if (found) {
         found.members = members;
         replaced += 1;
+        replacedIds.push(found.id);
         return;
       }
       if (list.length >= limit) {
@@ -156,7 +158,7 @@ const TeamFile = (function () {
       added += 1;
     });
 
-    return { teams: list, added, replaced, warnings };
+    return { teams: list, added, replaced, replacedIds, warnings };
   }
 
   function suggestFileName() {

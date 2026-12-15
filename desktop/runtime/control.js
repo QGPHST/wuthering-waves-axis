@@ -43,6 +43,21 @@ const CONTROL_METHODS = {
     return true;
   },
 
+  // 轴数据重载后恢复原播放状态（load() 会把状态机重置为 idle）
+  restorePlaybackState(state) {
+    this._clearTimers();
+    if (state === STATES.RUNNING) {
+      this._setState(STATES.RUNNING);
+      this._scheduleStep();
+      return true;
+    }
+    if (state === STATES.PAUSED) {
+      this._setState(STATES.PAUSED);
+      return true;
+    }
+    return false;
+  },
+
   stop() {
     this._clearTimers();
     this._held.clear();

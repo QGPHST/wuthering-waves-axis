@@ -55,7 +55,14 @@ function sanitizeUrl(value) {
   if (!raw) return '';
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    if (url.username || url.password) return '';
+    if (url.protocol === 'http:') {
+      // 仅本机回环地址允许 http（开发 / 本地测试）
+      const host = url.hostname.toLowerCase();
+      if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1' && host !== '[::1]') return '';
+    } else if (url.protocol !== 'https:') {
+      return '';
+    }
     return url.toString();
   } catch {
     return '';
@@ -66,7 +73,7 @@ function fetchJson(url, redirects = 3) {
   return new Promise((resolve, reject) => {
     const target = sanitizeUrl(url);
     if (!target) {
-      reject(new Error('更新地址必须是 http/https'));
+      reject(new Error('更新地址必须是 https（本机回环地址可用 http）'));
       return;
     }
 
@@ -83,7 +90,12 @@ function fetchJson(url, redirects = 3) {
         res.resume();
         try {
           const next = new URL(res.headers.location, target).toString();
-          fetchJson(next, redirects - 1).then(resolve, reject);
+          const checked = sanitizeUrl(next);
+          if (!checked) {
+            reject(new Error('更新地址重定向到了不安全的链接'));
+            return;
+          }
+          fetchJson(checked, redirects - 1).then(resolve, reject);
         } catch (err) {
           reject(err);
         }

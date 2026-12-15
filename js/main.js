@@ -93,6 +93,7 @@ const App = (function () {
       getAxisName,
       getAxisOptions: () => axisOptions,
       getTargetLength: () => AppAxisEditor.getTargetLength(),
+      applyAxis: axis => applyAxis(axis),
       toast: AppShell.toast,
       updateStatusBar: AppShell.updateStatusBar
     });
@@ -221,7 +222,12 @@ const App = (function () {
       confirmDialog: AppShell.confirmDialog,
       promptDialog: AppShell.promptDialog,
       openTeamList: () => AppTeams.openTeamList(),
-      saveTeamAxis: () => AppFiles.saveTeamAxis()
+      saveTeamAxis: () => AppFiles.saveTeamAxis(),
+      pushAxisUpdate: AppOverlay.pushAxisUpdate,
+      resetAxisScope: () => {
+        applyAxisMeta(null);
+        applyAxisSettings(null);
+      }
     });
 
     // 操作录制：悬浮窗记录游戏按键 → 生成轴 → 打开轴编辑面板
@@ -304,6 +310,7 @@ const App = (function () {
       if (!ok) return;
       Timeline.clear();
       applyAxisSettings(null);
+      applyAxisMeta(null);
       AppStepPanel.resetSelection();
       AppSkillsPanel.render();
     });
@@ -368,7 +375,7 @@ const App = (function () {
       AppShell.updateStatusBar();
       AppStepPanel.renderWarnings();
       AppStepPanel.renderStepPanel();
-      AppShell.markSaving();
+      scheduleSave();
 
       // 悬浮窗开着时实时同步（启动段 / 循环段一起推）
       if (AppOverlay.getOverlayVisible()) AppOverlay.pushAxisUpdate();
@@ -454,21 +461,32 @@ const App = (function () {
 
   function scheduleSave() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      Storage.saveDraft({
-        startupSteps: Timeline.getStartupSteps(),
-        loopSteps: Timeline.getLoopSteps(),
-        team: team.slice(),
-        settings: axisOptions,
-        variables: axisMeta.variables,
-        conditions: axisMeta.conditions,
-        loopCount: axisMeta.loopCount
-      });
-      // 正在使用某支队伍时，轴改动同步存到该队伍
-      if (typeof AppTeams !== 'undefined' && AppTeams.saveActiveAxis) {
-        AppTeams.saveActiveAxis(getAxisSnapshot());
-      }
-    }, 300);
+    if (typeof AppShell !== 'undefined' && AppShell.markSaving) AppShell.markSaving();
+    saveTimer = setTimeout(saveDraftNow, 300);
+  }
+
+  // 单一保存出口：草稿与当前队伍轴都写入成功后，状态栏才显示已保存
+  function saveDraftNow() {
+    saveTimer = null;
+    const draftSaved = Storage.saveDraft({
+      startupSteps: Timeline.getStartupSteps(),
+      loopSteps: Timeline.getLoopSteps(),
+      team: team.slice(),
+      settings: axisOptions,
+      variables: axisMeta.variables,
+      conditions: axisMeta.conditions,
+      loopCount: axisMeta.loopCount
+    });
+    let teamSaved = true;
+    if (typeof AppTeams !== 'undefined' && AppTeams.saveActiveAxis) {
+      teamSaved = AppTeams.saveActiveAxis(getAxisSnapshot()) !== false;
+    }
+    if (!draftSaved || !teamSaved) {
+      if (typeof AppShell !== 'undefined' && AppShell.markSaveFailed) AppShell.markSaveFailed();
+      return false;
+    }
+    if (typeof AppShell !== 'undefined' && AppShell.markSaved) AppShell.markSaved();
+    return true;
   }
 
   // 当前编辑器轴快照（供队伍存档 / 切换使用）
@@ -554,9 +572,9 @@ const App = (function () {
   function applyAxis(axis) {
     if (!axis) return;
 
-    // 外部轴不覆盖当前队伍的存档：先脱离「使用中队伍」
+    // 外部轴不覆盖当前队伍的存档：先保存当前队伍的编辑内容，再脱离「使用中队伍」
     if (typeof AppTeams !== 'undefined' && AppTeams.detachActive) {
-      AppTeams.detachActive(false);
+      AppTeams.detachActive(true);
     }
     team = (axis.team || []).filter(id => getChar(id));
     Timeline.load(

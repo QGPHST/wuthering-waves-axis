@@ -10,10 +10,7 @@
 const AppStatusBar = (function () {
   'use strict';
 
-  const SAVE_FLASH_MS = 650;
-
   let ctx = null;
-  let saveStatusTimer = null;
 
   function init(bridge) {
     ctx = bridge;
@@ -57,14 +54,15 @@ const AppStatusBar = (function () {
       total = Simulator.simulate(Timeline.getAllSteps(), team).totalTime || 0;
     } catch (err) { /* 忽略 */ }
 
+    const safe = value => (typeof esc === 'function' ? esc(value) : String(value == null ? '' : value));
     els.homeSummary.innerHTML = `
       <div class="home-stat">
         <span class="hs-label">轴名</span>
-        <span class="hs-value">${(els.axisNameInput && els.axisNameInput.value) || '未命名轴'}</span>
+        <span class="hs-value">${safe((els.axisNameInput && els.axisNameInput.value) || '未命名轴')}</span>
       </div>
       <div class="home-stat">
         <span class="hs-label">队伍</span>
-        <span class="hs-value">${names.length ? names.join(' · ') : '（未选择）'}</span>
+        <span class="hs-value">${safe(names.length ? names.join(' · ') : '（未选择）')}</span>
       </div>
       <div class="home-stat">
         <span class="hs-label">步骤</span>
@@ -76,22 +74,36 @@ const AppStatusBar = (function () {
       </div>`;
   }
 
-  // 轴内容一变先显示「保存中」，防抖结束后回到已保存时间
+  // 写入由主应用统一调度；这里只负责展示真实结果
   function markSaving() {
     const els = ctx.els;
     if (!els.statusSave) return;
+    els.statusSave.classList.remove('is-error');
+    els.statusSave.classList.add('is-saving');
+    els.statusSave.title = '';
     els.statusSave.innerHTML = '<span class="ui-ico" data-ui="save"></span>保存中…';
-    clearTimeout(saveStatusTimer);
-    saveStatusTimer = setTimeout(markSaved, SAVE_FLASH_MS);
   }
 
   function markSaved() {
     const els = ctx.els;
     if (!els.statusSave) return;
+    els.statusSave.classList.remove('is-error', 'is-saving');
+    els.statusSave.title = '';
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
     els.statusSave.innerHTML = `<span class="ui-ico" data-ui="save"></span>已保存 ${hh}:${mm}`;
+  }
+
+  function markSaveFailed(detail) {
+    const els = ctx.els;
+    if (!els.statusSave) return;
+    els.statusSave.classList.remove('is-saving');
+    els.statusSave.classList.add('is-error');
+    els.statusSave.title = detail
+      ? String(detail)
+      : '保存失败：本地存储空间可能不足，请清理浏览器数据后重试';
+    els.statusSave.innerHTML = '<span class="ui-ico" data-ui="save"></span>保存失败';
   }
 
   // 后端连接状态（主窗口顶栏 + 状态栏）
@@ -110,5 +122,13 @@ const AppStatusBar = (function () {
     }
   }
 
-  return { init, updateStatusBar, updateHomeSummary, markSaving, markSaved, updateBackendStatus };
+  return {
+    init,
+    updateStatusBar,
+    updateHomeSummary,
+    markSaving,
+    markSaved,
+    markSaveFailed,
+    updateBackendStatus
+  };
 })();

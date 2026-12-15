@@ -98,6 +98,12 @@ const AppAxisIO = (function () {
       saved = Storage.saveAxis(payload);
       where = '本地';
     }
+    if (!saved) {
+      ctx.toast(typeof I18n !== 'undefined'
+        ? I18n.t('保存失败：浏览器本地存储空间不足，请删除部分轴后重试')
+        : '保存失败：浏览器本地存储空间不足，请删除部分轴后重试');
+      return;
+    }
 
     ctx.markSaved();
     ctx.toast(`已保存「${saved.name}」到${where}`);
@@ -127,7 +133,12 @@ const AppAxisIO = (function () {
     const url = Share.buildShareUrl({
       team: sharePayload.team,
       startupSteps: sharePayload.startupSteps,
-      loopSteps: sharePayload.loopSteps
+      loopSteps: sharePayload.loopSteps,
+      settings: sharePayload.settings,
+      variables: sharePayload.variables,
+      conditions: sharePayload.conditions,
+      loopCount: sharePayload.loopCount,
+      loop: sharePayload.loop
     });
     ctx.els.shareOutput.value = url;
     ctx.els.shareStatus.textContent = '哈希链接已生成（离线可用，包含双段轴）';
@@ -205,7 +216,7 @@ const AppAxisIO = (function () {
           ? axis.loopSteps.length
           : (Array.isArray(axis.steps) ? axis.steps.length : 0);
         item.innerHTML = `
-          <div class="axis-name">${axis.name}</div>
+          <div class="axis-name">${esc(axis.name)}</div>
           <div class="axis-meta">启动 ${startupCount} 步 ×1 · 循环 ${loopCount} 步 ↻ · ${axis.team?.length || 0} 人</div>
         `;
 
@@ -250,10 +261,14 @@ const AppAxisIO = (function () {
               await Api.deleteAxis(axis.id);
             } catch (e) {
               console.warn('[Api] 删除失败:', e);
-              Storage.deleteAxis(axis.id);
+              if (!Storage.deleteAxis(axis.id)) {
+                ctx.toast(typeof I18n !== 'undefined' ? I18n.t('删除失败：本地存储不可写') : '删除失败：本地存储不可写');
+              }
             }
           } else {
-            Storage.deleteAxis(axis.id);
+            if (!Storage.deleteAxis(axis.id)) {
+              ctx.toast(typeof I18n !== 'undefined' ? I18n.t('删除失败：本地存储不可写') : '删除失败：本地存储不可写');
+            }
           }
           openAxisLib(); // 刷新列表
         });
@@ -307,7 +322,8 @@ const AppAxisIO = (function () {
     }
 
     // 分支 3: 哈希链接 / base64
-    const b64 = raw.replace(Share.PROTOCOL, '').replace(/^wuthering-axis:/, '');
+    const marked = raw.match(/wuthering-axis:([A-Za-z0-9+/=]+)/);
+    const b64 = marked ? marked[1] : raw.replace(/\s+/g, '');
     applyImportedData(Share.decodeAxis(b64));
   }
 
@@ -317,8 +333,22 @@ const AppAxisIO = (function () {
       return false;
     }
 
+    const segments = [data.startupSteps, data.loopSteps, data.steps];
+    if (segments.some(list => Array.isArray(list) && list.length > AxisFile.MAX_STEPS)) {
+      AppShell.alertDialog('轴数据超过每段 ' + AxisFile.MAX_STEPS + ' 步上限');
+      return false;
+    }
+
     // 旧分享数据 → 补默认键位与耗时（steps 视为循环轴）
     const axis = AxisFile.migrateShare(data);
+    const check = AxisFile.validate(axis);
+    if (!check.ok) {
+      const onlyUnknownChars = check.errors.every(e => /未知角色|角色不存在|切人目标/.test(e));
+      if (!onlyUnknownChars) {
+        AppShell.alertDialog('轴数据校验失败: ' + check.errors.slice(0, 3).join('；'));
+        return false;
+      }
+    }
 
     // 校验角色是否存在
     const missing = axis.team.filter(id => !getChar(id));
@@ -330,6 +360,19 @@ const AppAxisIO = (function () {
         okText: '仍要导入'
       });
       if (!ok) return false;
+      // 缺角色时移除引用它们的步骤，避免导入一份无法播放的轴
+      const prune = list => (Array.isArray(list) ? list : []).filter(step => {
+        if (!step || typeof step !== 'object') return false;
+        if (step.type === 'switch') return !!getChar(step.to);
+        if (step.type === 'skill') return !!getChar(step.charId);
+        return true;
+      });
+      axis.startupSteps = prune(axis.startupSteps);
+      axis.loopSteps = prune(axis.loopSteps);
+      if (!axis.startupSteps.length && !axis.loopSteps.length) {
+        AppShell.alertDialog('移除未知角色后的步骤后没有可导入的内容');
+        return false;
+      }
     }
 
     if (validTeam.length === 0) {

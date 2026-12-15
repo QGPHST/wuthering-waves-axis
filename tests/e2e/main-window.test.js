@@ -70,6 +70,9 @@ async function waitFor(win, script, timeout = 15000) {
 
 const recordCalls = [];
 const windowCalls = [];
+const overlayAxisCalls = [];
+const iconStyleCalls = [];
+let iconStyleState = 'game';
 let axisDir = AXIS_DIR;
 const HOTKEY_DEFAULTS = { play: 'F7', lock: 'F6', peek: 'F5' };
 const hotkeyState = { play: 'F7', lock: 'F6', peek: 'F5' };
@@ -94,7 +97,10 @@ function registerIpc(Settings) {
   ipcMain.handle('window:close', () => { windowCalls.push('close'); return true; });
   ipcMain.handle('theme:set-bg', () => true);
   ipcMain.handle('overlay:status', () => ({ visible: false, editing: false, compact: false, hasAxis: false }));
-  ipcMain.handle('overlay:update-axis', () => true);
+  ipcMain.handle('overlay:update-axis', (_e, axis) => {
+    overlayAxisCalls.push(axis);
+    return true;
+  });
   ipcMain.handle('overlay:get-settings', () => Settings.get().overlay);
   ipcMain.handle('keymap:get', () => Settings.get().keymap);
   ipcMain.handle('play:get', () => Settings.get().play);
@@ -146,6 +152,12 @@ function registerIpc(Settings) {
   // 1.0.1: 语言 / 备份 / 角色包 / 自动更新
   ipcMain.handle('app:get-language', () => ({ language: 'zh' }));
   ipcMain.handle('app:set-language', (_e, language) => ({ ok: true, language }));
+  ipcMain.handle('app:get-icon-style', () => ({ ok: true, iconStyle: iconStyleState }));
+  ipcMain.handle('app:set-icon-style', (_e, style) => {
+    iconStyleState = style === 'action' ? 'action' : 'game';
+    iconStyleCalls.push(iconStyleState);
+    return { ok: true, iconStyle: iconStyleState };
+  });
   ipcMain.handle('prefs:get', () => ({ language: 'zh' }));
   ipcMain.handle('update:auto-get', () => ({ available: false, enabled: false }));
   ipcMain.handle('update:auto-set', () => ({ available: false, enabled: false }));
@@ -590,6 +602,18 @@ async function main() {
     return { before, after: document.querySelectorAll('#ae-zoom .tl-step').length };
   })()`);
   check('点击技能图标追加到当前编辑段', stepCount.after === stepCount.before + 1, JSON.stringify(stepCount));
+
+  const targetSync = await win.webContents.executeJavaScript(`(async () => {
+    const input = document.getElementById('ae-target-length');
+    input.value = '45';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 80));
+    return input.value;
+  })()`);
+  const lastPushedAxis = overlayAxisCalls[overlayAxisCalls.length - 1];
+  check('修改目标轴长立即同步到悬浮窗',
+    targetSync === '45' && !!lastPushedAxis && lastPushedAxis.targetLength === 45,
+    JSON.stringify({ targetSync, targetLength: lastPushedAxis && lastPushedAxis.targetLength }));
 
   await win.webContents.executeJavaScript(`(() => {
     const close = document.getElementById('ae-win-close');
@@ -1059,6 +1083,18 @@ async function main() {
   check('设置页含角色数据包', settingsSnap.packs === true);
   check('设置页含自动更新开关', settingsSnap.autoUpdate === true);
 
+  const iconStyleSync = await win.webContents.executeJavaScript(`(async () => {
+    const select = document.getElementById('set-icon-style');
+    select.value = 'action';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 100));
+    return select.value;
+  })()`);
+  check('切换图标风格同步到主进程',
+    iconStyleSync === 'action' && iconStyleCalls.includes('game') &&
+    iconStyleCalls[iconStyleCalls.length - 1] === 'action',
+    JSON.stringify({ iconStyleSync, iconStyleCalls }));
+
   // 悬浮窗快捷键: 播放 / 暂停与锁定 / 解锁的捕获、冲突、清空与恢复默认
   const hotkeySnap = await win.webContents.executeJavaScript(`(async () => {
     const play = document.getElementById('set-play-hotkey');
@@ -1296,6 +1332,129 @@ async function main() {
   check('选择后回写原生 select 并关闭',
     selectSnap.value === 'zh' && selectSnap.menuClosed,
     JSON.stringify({ value: selectSnap.value, closed: selectSnap.menuClosed }));
+
+  /* 6. 自动保存结果反馈与备份导入事务 */
+  console.log('\n保存反馈 / 导入事务');
+  const saveAtomic = await win.webContents.executeJavaScript(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    AppShell.showPage('editor');
+    // 先让前一个用例可能留下的防抖保存落地，避免污染写入计数
+    await wait(420);
+    const status = document.getElementById('status-save');
+    const ids = ['jiyan', 'yinlin', 'changli'];
+    const beforeStartup = Timeline.getStartupSteps();
+    const beforeLoop = Timeline.getLoopSteps();
+    const beforeActive = Timeline.getActive();
+
+    const origSaveDraft = Storage.saveDraft;
+    let draftCalls = 0;
+    let lastDraft = null;
+    let forceFail = true;
+    Storage.saveDraft = function(draft) {
+      draftCalls += 1;
+      lastDraft = draft;
+      if (forceFail) return false;
+      return origSaveDraft.call(Storage, draft);
+    };
+    Timeline.appendStep({ type: 'skill', charId: 'yinlin', action: 'normal' });
+    Timeline.appendStep({ type: 'skill', charId: 'yinlin', action: 'normal' });
+    await wait(60);
+    const savingText = status.textContent;
+    await wait(420);
+    const failText = status.textContent;
+    const failClass = status.classList.contains('is-error');
+    const firstPhaseCalls = draftCalls;
+    forceFail = false;
+    Timeline.appendStep({ type: 'skill', charId: 'yinlin', action: 'normal' });
+    await wait(440);
+    const okText = status.textContent;
+    const okClass = status.classList.contains('is-error');
+    const draftHasMeta = !!(lastDraft && lastDraft.settings && 'loopCount' in lastDraft &&
+      'variables' in lastDraft && 'conditions' in lastDraft);
+    Storage.saveDraft = origSaveDraft;
+    Timeline.load({ startupSteps: beforeStartup, loopSteps: beforeLoop }, { active: beforeActive });
+    await wait(420);
+
+    // 队伍导入失败时回滚队伍列表和每队轴
+    AppTeams.importData([{ name: '事务测试A', members: ids }], 'merge');
+    const teamA = AppTeams.exportData().teams.find(t => t.name === '事务测试A');
+    AppTeams.switchTeam(teamA.id);
+    await wait(380);
+    const teamsBefore = JSON.stringify(AppTeams.exportData());
+    const activeBefore = AppTeams.getActiveTeamId();
+    const storageProto = Object.getPrototypeOf(localStorage);
+    const origSetItem = storageProto.setItem;
+    let axisWrites = 0;
+    storageProto.setItem = function(key, value) {
+      if (key === 'wuthering_axis_team_axes_v1') {
+        axisWrites += 1;
+        if (axisWrites >= 2) throw new Error('quota test');
+      }
+      return origSetItem.call(this, key, value);
+    };
+    let importThrew = false;
+    try {
+      AppTeams.importData([{ name: '事务测试B', members: ids }], 'merge');
+    } catch (err) {
+      importThrew = true;
+    }
+    storageProto.setItem = origSetItem;
+    const teamsAfter = JSON.stringify(AppTeams.exportData());
+    const activeAfter = AppTeams.getActiveTeamId();
+    const teamBAbsent = !AppTeams.exportData().teams.some(t => t.name === '事务测试B');
+
+    // 设置备份在中途失败时同时回滚语言与队伍
+    const prevLang = I18n.getLang();
+    const nextLang = prevLang === 'zh' ? 'en' : 'zh';
+    const teamsBeforeBackup = JSON.stringify(AppTeams.exportData());
+    axisWrites = 0;
+    storageProto.setItem = function(key, value) {
+      if (key === 'wuthering_axis_team_axes_v1') {
+        axisWrites += 1;
+        if (axisWrites >= 2) throw new Error('quota test');
+      }
+      return origSetItem.call(this, key, value);
+    };
+    let backupRejected = false;
+    try {
+      await AppBackup.applyData({
+        app: { language: nextLang },
+        teams: [{ name: '备份回滚队', members: ids }]
+      });
+    } catch (err) {
+      backupRejected = true;
+    }
+    storageProto.setItem = origSetItem;
+    const langAfter = I18n.getLang();
+    const teamsAfterBackup = JSON.stringify(AppTeams.exportData());
+    const rollbackTeamAbsent = !AppTeams.exportData().teams.some(t => t.name === '备份回滚队');
+    AppTeams.importData([], 'replace');
+    return {
+      savingText, failText, failClass, okText, okClass, draftCalls, firstPhaseCalls, draftHasMeta,
+      importThrew, teamsPreserved: teamsBefore === teamsAfter,
+      activePreserved: activeBefore === activeAfter, teamBAbsent,
+      backupRejected, langRestored: langAfter === prevLang,
+      backupTeamsPreserved: teamsBeforeBackup === teamsAfterBackup, rollbackTeamAbsent
+    };
+  })()`);
+  check('编辑后先显示保存中', /保存中/.test(saveAtomic.savingText), saveAtomic.savingText);
+  check('连续编辑合并为一次完整草稿写入',
+    saveAtomic.firstPhaseCalls === 1 && saveAtomic.draftHasMeta === true,
+    JSON.stringify({ firstPhaseCalls: saveAtomic.firstPhaseCalls, calls: saveAtomic.draftCalls, meta: saveAtomic.draftHasMeta }));
+  check('草稿写入失败时状态栏明确报错',
+    /保存失败/.test(saveAtomic.failText) && saveAtomic.failClass === true,
+    JSON.stringify({ text: saveAtomic.failText, cls: saveAtomic.failClass }));
+  check('写入恢复后状态栏回到已保存',
+    /已保存/.test(saveAtomic.okText) && saveAtomic.okClass === false,
+    JSON.stringify({ text: saveAtomic.okText, cls: saveAtomic.okClass }));
+  check('队伍导入写入失败会回滚并抛错',
+    saveAtomic.importThrew === true && saveAtomic.teamsPreserved === true &&
+    saveAtomic.activePreserved === true && saveAtomic.teamBAbsent === true,
+    JSON.stringify(saveAtomic));
+  check('备份导入失败会回滚语言与队伍',
+    saveAtomic.backupRejected === true && saveAtomic.langRestored === true &&
+    saveAtomic.backupTeamsPreserved === true && saveAtomic.rollbackTeamAbsent === true,
+    JSON.stringify(saveAtomic));
 
   const about = await win.webContents.executeJavaScript(`(async () => {
     AppShell.showPage('about');

@@ -19,10 +19,18 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const AxisV4 = require('../js/axis-v4');
+const PKG_VERSION = require('../package.json').version;
 
 const ROOT = path.join(__dirname, '..');            // 项目根 (静态资源)
-const DATA_DIR = process.env.WW_AXIS_DATA_DIR || path.join(__dirname, 'data');
-const STORE_FILE = path.join(DATA_DIR, 'store.json');
+// 数据目录按调用时环境变量解析: 打包版 Electron 在 app ready 后才设置 WW_AXIS_DATA_DIR
+function dataDir() {
+  return process.env.WW_AXIS_DATA_DIR || path.join(__dirname, 'data');
+}
+function storeFile() {
+  return path.join(dataDir(), 'store.json');
+}
 
 const DEFAULT_PORT = Number(process.env.PORT) || 3789;
 const MAX_BODY = 1024 * 1024;                        // 1MB
@@ -50,8 +58,9 @@ let persistTimer = null;
 
 function loadStore() {
   try {
-    if (fs.existsSync(STORE_FILE)) {
-      const raw = fs.readFileSync(STORE_FILE, 'utf8');
+    const file = storeFile();
+    if (fs.existsSync(file)) {
+      const raw = fs.readFileSync(file, 'utf8');
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.axes) && parsed.shares) {
         store = parsed;
@@ -65,15 +74,32 @@ function loadStore() {
 function persistStore() {
   clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      const tmp = STORE_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
-      fs.renameSync(tmp, STORE_FILE);   // 原子替换
-    } catch (e) {
-      console.warn('[server] 写入数据失败:', e.message);
-    }
+    persistTimer = null;
+    writeStoreNow();
   }, 150);
+}
+
+function writeStoreNow() {
+  try {
+    const dir = dataDir();
+    const file = storeFile();
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
+    fs.renameSync(tmp, file);   // 原子替换
+    return true;
+  } catch (e) {
+    console.warn('[server] 写入数据失败:', e.message);
+    return false;
+  }
+}
+
+// 退出前立即落盘，避免 150ms 防抖内的最后一次修改丢失
+function flushStore() {
+  if (!persistTimer) return false;
+  clearTimeout(persistTimer);
+  persistTimer = null;
+  return writeStoreNow();
 }
 
 /* ---------- 工具 ---------- */
@@ -114,15 +140,17 @@ function allowedHost(req) {
   return LOOPBACK_HOSTS.has(match[1]);
 }
 
-// 允许无 Origin（同源 GET / 本机工具）、file:// 的 null，以及本机回环来源
-function allowedOrigin(origin) {
+// 允许无 Origin（同源 GET / 本机工具）以及同端口回环来源
+function allowedOrigin(origin, req) {
   if (!origin) return true;
-  if (origin === 'null') return true;
+  if (origin === 'null') return false;
 
   try {
     const url = new URL(origin);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
-    return LOOPBACK_HOSTS.has(url.hostname.toLowerCase());
+    if (!LOOPBACK_HOSTS.has(url.hostname.toLowerCase())) return false;
+    const localPort = req.socket && req.socket.localPort;
+    return !!localPort && Number(url.port || (url.protocol === 'https:' ? 443 : 80)) === localPort;
   } catch (err) {
     return false;
   }
@@ -131,7 +159,7 @@ function allowedOrigin(origin) {
 function applyCors(req, res) {
   const origin = req.headers.origin;
   if (!origin) return true;
-  if (!allowedOrigin(origin)) return false;
+  if (!allowedOrigin(origin, req)) return false;
 
   res.setHeader('Access-Control-Allow-Origin', origin);
   res.setHeader('Vary', 'Origin');
@@ -154,17 +182,22 @@ function sendJson(res, code, data) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let settled = false;
     const chunks = [];
     req.on('data', chunk => {
+      if (settled) return;
       size += chunk.length;
       if (size > MAX_BODY) {
+        settled = true;
         reject(new Error('body too large'));
-        req.destroy();
+        req.resume();
         return;
       }
       chunks.push(chunk);
     });
     req.on('end', () => {
+      if (settled) return;
+      settled = true;
       try {
         const raw = Buffer.concat(chunks).toString('utf8');
         resolve(raw ? JSON.parse(raw) : {});
@@ -172,12 +205,12 @@ function readBody(req) {
         reject(new Error('invalid json'));
       }
     });
-    req.on('error', reject);
+    req.on('error', err => { if (!settled) { settled = true; reject(err); } });
   });
 }
 
 function uid(prefix) {
-  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  return prefix + Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
 }
 
 function newShareCode() {
@@ -185,7 +218,8 @@ function newShareCode() {
   let code;
   do {
     code = '';
-    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    const bytes = crypto.randomBytes(6);
+    for (let i = 0; i < 6; i++) code += chars[bytes[i] % chars.length];
   } while (store.shares[code]);
   return code;
 }
@@ -194,7 +228,7 @@ function newShareCode() {
 // v3: startupSteps（启动轴）/ loopSteps（循环轴）; 旧 steps 视为循环轴
 function normalizeAxisPayload(body) {
   const name = String(body.name || '未命名').slice(0, 60);
-  const team = Array.isArray(body.team) ? body.team.filter(x => typeof x === 'string').slice(0, 8) : [];
+  const team = Array.isArray(body.team) ? body.team.filter(x => typeof x === 'string').slice(0, 3) : [];
 
   const clean = list => {
     if (!Array.isArray(list)) return [];
@@ -223,17 +257,53 @@ function normalizeAxisPayload(body) {
     settings.pointerRatio = Math.min(Math.max(rawSettings.pointerRatio, 0.2), 0.4);
   }
   if (Number.isFinite(rawSettings.scale)) {
-    settings.scale = Math.min(Math.max(rawSettings.scale, 0.8), 1.5);
+    settings.scale = Math.min(Math.max(rawSettings.scale, 0.5), 1.5);
   }
 
-  return { name, team, startupSteps, loopSteps, settings };
+  return {
+    name,
+    team,
+    startupSteps,
+    loopSteps,
+    loop: body.loop !== false,
+    variables: AxisV4.normalizeVariables(body.variables),
+    conditions: AxisV4.normalizeConditions(body.conditions),
+    loopCount: AxisV4.normalizeLoopCount(body.loopCount),
+    targetLength: Number.isFinite(body.targetLength)
+      ? Math.min(Math.max(Number(body.targetLength), 0), 120)
+      : 0,
+    settings
+  };
 }
 
 /* ---------- 静态文件 ---------- */
 
+// 静态托管只暴露前端运行所需目录；根目录文档 / server / tests / .git 等一律不可访问
+const STATIC_FILES = new Set(['/index.html', '/favicon.ico']);
+const STATIC_PREFIXES = ['/js/', '/css/', '/assets/', '/data/', '/overlay/'];
+
+function isStaticPath(urlPath) {
+  if (STATIC_FILES.has(urlPath)) return true;
+  if (!STATIC_PREFIXES.some(prefix => urlPath.startsWith(prefix))) return false;
+  return !urlPath.split('/').some(segment => segment.startsWith('.'));
+}
+
 function serveStatic(req, res, urlPath) {
-  let rel = decodeURIComponent(urlPath.split('?')[0]);
+  let rel;
+  try {
+    rel = decodeURIComponent(urlPath.split('?')[0]);
+  } catch (err) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
   if (rel === '/' || rel === '') rel = '/index.html';
+  // 拒绝反斜杠: Windows 上 path.join 会把 %5c 解码出的 \ 当分隔符，绕过 '/' 分段白名单
+  if (rel.includes('\0') || rel.includes('\\') || !isStaticPath(rel)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Forbidden');
+    return;
+  }
 
   const filePath = path.normalize(path.join(ROOT, rel));
 
@@ -256,7 +326,12 @@ function serveStatic(req, res, urlPath) {
       'Content-Length': stat.size,
       'Cache-Control': 'no-cache'
     });
-    fs.createReadStream(filePath).pipe(res);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', () => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    });
+    stream.pipe(res);
   });
 }
 
@@ -267,7 +342,7 @@ async function handleApi(req, res, pathname) {
   if (pathname === '/api/health' && req.method === 'GET') {
     return sendJson(res, 200, {
       ok: true,
-      version: '1.0.0',
+      version: PKG_VERSION,
       time: Date.now(),
       axes: store.axes.length
     });
@@ -285,6 +360,9 @@ async function handleApi(req, res, pathname) {
       body = await readBody(req);
     } catch (e) {
       return sendJson(res, 400, { error: e.message });
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return sendJson(res, 400, { error: '请求体必须是 JSON 对象' });
     }
     const axis = normalizeAxisPayload(body);
     axis.id = uid('axis_');
@@ -313,12 +391,20 @@ async function handleApi(req, res, pathname) {
     } catch (e) {
       return sendJson(res, 400, { error: e.message });
     }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return sendJson(res, 400, { error: '请求体必须是 JSON 对象' });
+    }
     const data = normalizeAxisPayload(body);
     const code = newShareCode();
     store.shares[code] = {
       team: data.team,
       startupSteps: data.startupSteps,
       loopSteps: data.loopSteps,
+      loop: data.loop,
+      variables: data.variables,
+      conditions: data.conditions,
+      loopCount: data.loopCount,
+      targetLength: data.targetLength,
       settings: data.settings,
       name: data.name,
       created: Date.now()
@@ -342,7 +428,9 @@ function handle(req, res) {
   applySecurityHeaders(res);
 
   // 本机回环 Host + 白名单 Origin 才放行; 其余请求直接 403
-  if (!allowedHost(req) || !applyCors(req, res)) {
+  let hostOk = false;
+  try { hostOk = allowedHost(req); } catch (e) { hostOk = false; }
+  if (!hostOk || !applyCors(req, res)) {
     res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Forbidden');
     return;
@@ -360,12 +448,23 @@ function handle(req, res) {
   if (pathname.startsWith('/api/')) {
     handleApi(req, res, pathname).catch(err => {
       console.error('[server] API 错误:', err);
-      sendJson(res, 500, { error: 'internal error' });
+      if (!res.headersSent) sendJson(res, 500, { error: 'internal error' });
+      else res.end();
     });
     return;
   }
 
-  serveStatic(req, res, pathname);
+  try {
+    serveStatic(req, res, pathname);
+  } catch (err) {
+    console.error('[server] 静态资源错误:', err);
+    if (!res.headersSent) {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad Request');
+    } else {
+      res.end();
+    }
+  }
 }
 
 /* ---------- 启动 ---------- */
@@ -379,7 +478,11 @@ function createAppServer(opts = {}) {
     server.listen(opts.port != null ? opts.port : DEFAULT_PORT, '127.0.0.1', () => {
       const port = server.address().port;
       console.log(`[server] 鸣潮排轴器后端已启动: http://127.0.0.1:${port}`);
-      resolve({ server, port });
+      const close = () => {
+        flushStore();
+        return new Promise(done => server.close(done));
+      };
+      resolve({ server, port, flush: flushStore, close });
     });
   });
 }

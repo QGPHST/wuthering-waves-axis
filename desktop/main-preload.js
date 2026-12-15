@@ -20,6 +20,9 @@ contextBridge.exposeInMainWorld('wwDesktop', {
   onOverlayStatus: (cb) => {
     ipcRenderer.on('overlay:status', (_e, status) => cb(status));
   },
+  onAxisSwitched: (cb) => {
+    ipcRenderer.on('overlay:axis-switched', (_e, payload) => cb(payload));
+  },
   // P2 输入跟随: 只读监听开关（默认开启 = 识别键鼠；钩子仅在播放/录制时启动）
   getInputFollow: () => ipcRenderer.invoke('input-follow:get'),
   setInputFollow: (enabled) => ipcRenderer.invoke('input-follow:set', !!enabled),
@@ -82,6 +85,8 @@ contextBridge.exposeInMainWorld('wwDesktop', {
   // 语言 / 偏好
   getLanguage: () => ipcRenderer.invoke('app:get-language'),
   setLanguage: (language) => ipcRenderer.invoke('app:set-language', language),
+  getIconStyle: () => ipcRenderer.invoke('app:get-icon-style'),
+  setIconStyle: (iconStyle) => ipcRenderer.invoke('app:set-icon-style', iconStyle),
   getPrefs: () => ipcRenderer.invoke('prefs:get'),
   // 角色数据包（外置 JSON，运行时加载）
   packs: {

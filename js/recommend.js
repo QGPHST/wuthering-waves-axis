@@ -108,16 +108,17 @@ const Recommend = (function () {
 
   /* ---------- 配队推荐 ---------- */
 
-  function compute(selectedIds) {
-    const selected = (selectedIds || []).map(id => getChar(id)).filter(Boolean);
+  function buildTeamContext(selected) {
     const selectedSet = new Set(selected.map(c => c.id));
     const selectedElements = new Set(selected.map(c => c.element));
     const profiles = selected.map(c => ({ char: c, profile: profileOf(c) }));
 
     const outputs = selected.filter(c => c.role === 'output').length;
     const buffers = selected.filter(c => c.role === 'buffer').length;
-    const hasOutput = outputs > 0;
-    const hasBuffer = buffers > 0;
+    const selectedAnomalies = new Set();
+    selected.forEach(c => (c.marks || []).forEach(mark => {
+      if (ANOMALY_NAMES.includes(mark)) selectedAnomalies.add(mark);
+    }));
 
     // 社区配队库：已选 1–2 人时优先找成队成员；空队伍时按最佳队伍给初始排序
     const curatedMap = new Map();
@@ -130,139 +131,175 @@ const Recommend = (function () {
 
     // 机制联动判定与机制面板同源（data/mechanics.js），避免两边口径不一致
     const mech = teamMechanics(selected);
-    const hasZhenxie = mech.zhenxie.length > 0;
-    const hasJixie = mech.jixie.length > 0;
-    const hasConcert = mech.concert.holders.length > 0;
-    const hasHack = mech.hack.length > 0;
-    const selectedAnomalies = new Set();
-    selected.forEach(c => (c.marks || []).forEach(mark => {
-      if (ANOMALY_NAMES.includes(mark)) selectedAnomalies.add(mark);
-    }));
+    return {
+      selected,
+      selectedSet,
+      selectedElements,
+      profiles,
+      outputs,
+      buffers,
+      hasOutput: outputs > 0,
+      hasBuffer: buffers > 0,
+      selectedAnomalies,
+      curatedMap,
+      tierWeight: typeof TeamLibrary !== 'undefined' && TeamLibrary ? TeamLibrary.TIER_WEIGHT : null,
+      hasZhenxie: mech.zhenxie.length > 0,
+      hasJixie: mech.jixie.length > 0,
+      hasConcert: mech.concert.holders.length > 0,
+      hasHack: mech.hack.length > 0
+    };
+  }
 
+  /* ---------- 评分步骤（按权重顺序拆开，便于维护） ---------- */
+
+  // 0. 社区配队库：优先推荐能组成成熟队伍的角色
+  function addCuratedScore(scorer, cand, ctx) {
+    const curated = ctx.curatedMap.get(cand.id);
+    if (!curated || !curated.best) return;
+    const best = curated.best;
+    const weight = (ctx.tierWeight[best.tier] || 4) *
+      (ctx.selected.length ? 1 : 0.55);
+    scorer.score += weight;
+    const teamName = (typeof I18n !== 'undefined' && I18n.getLang() === 'en' && best.nameEn)
+      ? best.nameEn
+      : best.name;
+    scorer.reasons.push(best.tier + ' ' + teamName);
+    if (best.star >= 5 && ctx.selected.length) scorer.reasons.push('最佳配队');
+    if (curated.teams.length > 1) {
+      scorer.score += Math.min(curated.teams.length - 1, 3) * 0.5;
+    }
+  }
+
+  // 1. 推荐对象能否吃到已选角色的延奏
+  function addIncomingOutroScore(scorer, cand, ctx) {
+    let eatCount = 0;
+    ctx.profiles.forEach(({ char, profile: teamProfile }) => {
+      const buffs = teamProfile.outro;
+      if (buffs.elements.has(cand.element)) {
+        scorer.score += 2.5;
+        eatCount++;
+        scorer.reasons.push(`吃${char.name}${ELEMENT_LABEL[cand.element] || ''}增伤`);
+        return;
+      }
+      const hitType = [...buffs.types].find(type => profileOf(cand).types.has(type));
+      if (hitType) {
+        scorer.score += 2.5;
+        eatCount++;
+        // 延奏可能是增伤, 也可能是“重击命中触发协同”, 用“契合”避免写错
+        scorer.reasons.push(`契合${char.name}延奏（${TYPE_LABEL[hitType] || '伤害'}）`);
+      } else if (buffs.generic) {
+        scorer.score += 1;
+        eatCount++;
+        scorer.reasons.push(`吃${char.name}全伤加深`);
+      }
+    });
+    if (eatCount > 2) scorer.score -= (eatCount - 2) * 0.5;
+  }
+
+  // 2. 推荐对象的延奏能给已选角色什么
+  function addOutgoingOutroScore(scorer, cand, ctx) {
+    const out = profileOf(cand).outro;
+    const buffElement = [...out.elements].find(element => ctx.selectedElements.has(element));
+    if (buffElement) {
+      scorer.score += 2;
+      scorer.reasons.push(`延奏给${ELEMENT_LABEL[buffElement] || ''}增伤`);
+    } else {
+      const buffType = [...out.types].find(type =>
+        ctx.profiles.some(({ profile: teamProfile }) => teamProfile.types.has(type)));
+      if (buffType) {
+        scorer.score += 2;
+        scorer.reasons.push(`延奏契合${TYPE_LABEL[buffType] || '伤害'}`);
+      } else if (out.generic) {
+        scorer.score += 1.5;
+        scorer.reasons.push('延奏全伤加深');
+      }
+    }
+    if (out.utility) {
+      scorer.score += 1.5;
+      scorer.reasons.push('治疗/回能');
+    }
+  }
+
+  // 3. 定位互补
+  function addRoleScore(scorer, cand, ctx) {
+    if (!ctx.hasOutput && cand.role === 'output') { scorer.score += 3; scorer.reasons.push('补输出'); }
+    if (!ctx.hasBuffer && cand.role === 'buffer') { scorer.score += 2.5; scorer.reasons.push('补辅助'); }
+    if (ctx.outputs >= 2 && cand.role === 'output') scorer.score -= 2;
+    if (ctx.buffers >= 2 && cand.role === 'buffer') scorer.score -= 1.5;
+  }
+
+  // 4. 异常效应覆盖
+  function addAnomalyScore(scorer, cand, ctx) {
+    if (!ctx.selected.length) return;
+    if (!ctx.selectedElements.has(cand.element)) {
+      scorer.score += 1.5;
+      const anomaly = cand.noAnomaly ? null : getAnomalyEffect(cand.element);
+      if (anomaly) scorer.reasons.push('新增' + anomaly.name);
+    } else {
+      const elementBuffed = ctx.profiles.some(({ profile: teamProfile }) =>
+        teamProfile.outro.elements.has(cand.element));
+      if (elementBuffed) {
+        scorer.score += 1;
+        scorer.reasons.push('同属性吃延奏增伤');
+      } else {
+        scorer.score -= 1;
+      }
+    }
+  }
+
+  // 5. 机制联动
+  function addMechanicScore(scorer, cand, ctx) {
+    const marks = cand.marks || [];
+    if (ctx.hasJixie && marks.includes('集谐响应')) { scorer.score += 2; scorer.reasons.push('集谐联动'); }
+    if (ctx.hasZhenxie && marks.includes('震谐响应')) { scorer.score += 2; scorer.reasons.push('震谐联动'); }
+    if ((ctx.hasZhenxie && marks.includes('集谐响应')) ||
+        (ctx.hasJixie && marks.includes('震谐响应'))) {
+      scorer.score -= 2;
+    }
+    if (ctx.hasConcert && (marks.includes('同奏') ||
+        (cand.notes || []).some(note => note.includes('响应同奏')))) {
+      scorer.score += 2;
+      scorer.reasons.push('同奏体系');
+    }
+    if (ctx.hasHack && marks.includes('骇破')) { scorer.score += 2; scorer.reasons.push('骇破联动'); }
+    marks.forEach(mark => {
+      if (ANOMALY_NAMES.includes(mark) && ctx.selectedAnomalies.has(mark)) {
+        scorer.score += 0.8;
+        scorer.reasons.push(mark + '体系');
+      }
+    });
+  }
+
+  // 6. 小权重: 机制数据完整 / 快速协奏 / 五星
+  function addMinorScore(scorer, cand) {
+    if (cand.kit) scorer.score += 0.3;
+    if ((cand.notes || []).some(note => note.includes('快速协奏'))) scorer.score += 0.3;
+    if (cand.rarity === 5) scorer.score += 0.3;
+  }
+
+  function scoreCandidate(cand, ctx) {
+    const scorer = { score: 0, reasons: [] };
+    addCuratedScore(scorer, cand, ctx);
+    addIncomingOutroScore(scorer, cand, ctx);
+    addOutgoingOutroScore(scorer, cand, ctx);
+    addRoleScore(scorer, cand, ctx);
+    addAnomalyScore(scorer, cand, ctx);
+    addMechanicScore(scorer, cand, ctx);
+    addMinorScore(scorer, cand);
+    if (!scorer.reasons.length) {
+      scorer.reasons.push(ctx.selected.length ? '可用补位' : '通用开局');
+    }
+    return scorer;
+  }
+
+  function compute(selectedIds) {
+    const selected = (selectedIds || []).map(id => getChar(id)).filter(Boolean);
+    const ctx = buildTeamContext(selected);
     const results = [];
 
     CHARACTERS.forEach(cand => {
-      if (selectedSet.has(cand.id)) return;
-
-      const profile = profileOf(cand);
-      const marks = cand.marks || [];
-      let score = 0;
-      const reasons = [];
-
-      // 0. 社区配队库：优先推荐能组成成熟队伍的角色
-      const curated = curatedMap.get(cand.id);
-      if (curated && curated.best) {
-        const best = curated.best;
-        const weight = (TeamLibrary.TIER_WEIGHT[best.tier] || 4) *
-          (selected.length ? 1 : 0.55);
-        score += weight;
-        const teamName = (typeof I18n !== 'undefined' && I18n.getLang() === 'en' && best.nameEn)
-          ? best.nameEn
-          : best.name;
-        reasons.push(best.tier + ' ' + teamName);
-        if (best.star >= 5 && selected.length) reasons.push('最佳配队');
-        if (curated.teams.length > 1) {
-          score += Math.min(curated.teams.length - 1, 3) * 0.5;
-        }
-      }
-
-      // 1. 推荐对象能否吃到已选角色的延奏
-      let eatCount = 0;
-      profiles.forEach(({ char, profile: teamProfile }) => {
-        const buffs = teamProfile.outro;
-        if (buffs.elements.has(cand.element)) {
-          score += 2.5;
-          eatCount++;
-          reasons.push(`吃${char.name}${ELEMENT_LABEL[cand.element] || ''}增伤`);
-          return;
-        }
-        const hitType = [...buffs.types].find(type => profile.types.has(type));
-        if (hitType) {
-          score += 2.5;
-          eatCount++;
-          // 延奏可能是增伤, 也可能是“重击命中触发协同”, 用“契合”避免写错
-          reasons.push(`契合${char.name}延奏（${TYPE_LABEL[hitType] || '伤害'}）`);
-        } else if (buffs.generic) {
-          score += 1;
-          eatCount++;
-          reasons.push(`吃${char.name}全伤加深`);
-        }
-      });
-      if (eatCount > 2) score -= (eatCount - 2) * 0.5;
-
-      // 2. 推荐对象的延奏能给已选角色什么
-      const out = profile.outro;
-      const buffElement = [...out.elements].find(element => selectedElements.has(element));
-      if (buffElement) {
-        score += 2;
-        reasons.push(`延奏给${ELEMENT_LABEL[buffElement] || ''}增伤`);
-      } else {
-        const buffType = [...out.types].find(type =>
-          profiles.some(({ profile: teamProfile }) => teamProfile.types.has(type)));
-        if (buffType) {
-          score += 2;
-          reasons.push(`延奏契合${TYPE_LABEL[buffType] || '伤害'}`);
-        } else if (out.generic) {
-          score += 1.5;
-          reasons.push('延奏全伤加深');
-        }
-      }
-      if (out.utility) {
-        score += 1.5;
-        reasons.push('治疗/回能');
-      }
-
-      // 3. 定位互补
-      if (!hasOutput && cand.role === 'output') { score += 3; reasons.push('补输出'); }
-      if (!hasBuffer && cand.role === 'buffer') { score += 2.5; reasons.push('补辅助'); }
-      if (outputs >= 2 && cand.role === 'output') score -= 2;
-      if (buffers >= 2 && cand.role === 'buffer') score -= 1.5;
-
-      // 4. 异常效应覆盖
-      if (selected.length) {
-        if (!selectedElements.has(cand.element)) {
-          score += 1.5;
-          const anomaly = cand.noAnomaly ? null : getAnomalyEffect(cand.element);
-          if (anomaly) reasons.push('新增' + anomaly.name);
-        } else {
-          const elementBuffed = profiles.some(({ profile: teamProfile }) =>
-            teamProfile.outro.elements.has(cand.element));
-          if (elementBuffed) {
-            score += 1;
-            reasons.push('同属性吃延奏增伤');
-          } else {
-            score -= 1;
-          }
-        }
-      }
-
-      // 5. 机制联动
-      if (hasJixie && marks.includes('集谐响应')) { score += 2; reasons.push('集谐联动'); }
-      if (hasZhenxie && marks.includes('震谐响应')) { score += 2; reasons.push('震谐联动'); }
-      if ((hasZhenxie && marks.includes('集谐响应')) ||
-          (hasJixie && marks.includes('震谐响应'))) {
-        score -= 2;
-      }
-      if (hasConcert && (marks.includes('同奏') ||
-          (cand.notes || []).some(note => note.includes('响应同奏')))) {
-        score += 2;
-        reasons.push('同奏体系');
-      }
-      if (hasHack && marks.includes('骇破')) { score += 2; reasons.push('骇破联动'); }
-      marks.forEach(mark => {
-        if (ANOMALY_NAMES.includes(mark) && selectedAnomalies.has(mark)) {
-          score += 0.8;
-          reasons.push(mark + '体系');
-        }
-      });
-
-      // 6. 小权重: 机制数据完整 / 快速协奏 / 五星
-      if (cand.kit) score += 0.3;
-      if ((cand.notes || []).some(note => note.includes('快速协奏'))) score += 0.3;
-      if (cand.rarity === 5) score += 0.3;
-
-      if (!reasons.length) reasons.push(selected.length ? '可用补位' : '通用开局');
-
+      if (ctx.selectedSet.has(cand.id)) return;
+      const { score, reasons } = scoreCandidate(cand, ctx);
       if (score > 0) {
         results.push({
           char: cand,

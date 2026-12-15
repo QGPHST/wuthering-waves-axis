@@ -42,7 +42,7 @@ const OverlayRender = (function () {
   // 图标 + 隐藏文字: 指针标签与 e2e 仍能通过 textContent 取到键名
   function keycapHTML(key, icon) {
     if (!icon) return esc(key);
-    return `<img class="keycap-ico" src="${assetUrl(icon)}" alt=""><span class="keycap-text">${esc(key)}</span>`;
+    return `<img class="keycap-ico" src="${esc(assetUrl(icon))}" alt=""><span class="keycap-text">${esc(key)}</span>`;
   }
 
   function buildThumb(char, iconSrc) {
@@ -159,7 +159,8 @@ const OverlayRender = (function () {
     );
   }
 
-  function renderAxis(axis) {
+  function renderAxis(axis, options) {
+    const forceRebuild = !!(options && options.forceRebuild);
     OverlayPlay.pausePlayback();
 
     const hadAxis = !!state.axis;
@@ -212,7 +213,7 @@ const OverlayRender = (function () {
     els.pointer.style.display = 'block';
 
     // 数据没变（例如只调整透明度时主窗口的重复推送）: 不重建卡片
-    if (!changed && els.track.querySelector('.step')) {
+    if (!changed && !forceRebuild && els.track.querySelector('.step')) {
       OverlayPointer.updateSpacers();
       OverlayPointer.updatePointerLabel();
       const target = currentTargetIndex();
@@ -234,7 +235,7 @@ const OverlayRender = (function () {
     const pick = (step, index, phase) => {
       const signature = stepSignature(step, phase, team);
       const old = pool.get(phase + ':' + index);
-      if (old && old.dataset.sig === signature) return old;
+      if (!forceRebuild && old && old.dataset.sig === signature) return old;
       const el = buildStep(step, index, phase);
       el.dataset.sig = signature;
       return el;

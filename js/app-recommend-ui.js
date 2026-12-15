@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
  * 鸣潮可视化排轴器 · 配队推荐弹窗
  *
  * 从 app-roster.js 拆出:
@@ -55,17 +55,17 @@ const AppRecommendUI = (function () {
       item.innerHTML = `
         <div class="rec-avatar" style="background:${color}">
           <img src="assets/avatars/${r.char.id}.png" loading="lazy" decoding="async" data-img-fallback="hide">
-          <span>${r.char.name[0]}</span>
+          <span>${esc(r.char.name[0])}</span>
         </div>
         <div class="rec-info">
-          <div class="rec-name">${r.char.name}
-            <span style="font-size:10px;color:var(--ink-mute)">★${r.char.rarity}</span>
+          <div class="rec-name">${esc(r.char.name)}
+            <span style="font-size:10px;color:var(--ink-mute)">★${esc(r.char.rarity)}</span>
           </div>
           <div class="rec-meta" style="color:${elementInkColor(r.char.element)}">
-            ${ELEMENT_LABEL[r.char.element]} · ${WEAPON_LABEL[r.char.weapon] || r.char.weapon} · ${r.char.role_label || ''}
+            ${esc(ELEMENT_LABEL[r.char.element])} · ${esc(WEAPON_LABEL[r.char.weapon] || r.char.weapon)} · ${esc(r.char.role_label || '')}
           </div>
           <div class="rec-reasons">
-            ${r.reasons.map(x => `<span class="rec-reason">${x}</span>`).join('')}
+            ${r.reasons.map(x => `<span class="rec-reason">${esc(x)}</span>`).join('')}
           </div>
         </div>
         <div class="rec-score">+${r.score.toFixed(1)}</div>
@@ -119,4 +119,3 @@ const AppRecommendUI = (function () {
     open
   };
 })();
-

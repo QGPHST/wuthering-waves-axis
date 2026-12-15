@@ -65,8 +65,8 @@ const FIVE_STAR = [
     notes:['主力输出'] },
   { id:'changli',    name:'长离',     rarity:5, element:'fusion', weapon:'sword',    role:'output',
     notes:['主力输出','共鸣技能伤害','热熔伤害加深'] },
-  { id:'brant',      name:'布兰特',   rarity:5, element:'fusion', weapon:'pistol',    role:'buffer',
-    notes:['生存治疗','护盾','共鸣解放伤害'] },
+  { id:'brant',      name:'布兰特',   rarity:5, element:'fusion', weapon:'sword',     role:'output',
+    notes:['主力输出','生存治疗','护盾','共鸣解放伤害'] },
   { id:'aemeath',    name:'爱弥斯',   rarity:5, element:'fusion', weapon:'sword',    role:'output',
     marks:['震谐响应','聚爆'],
     notes:['主力输出','共鸣解放伤害','震谐响应','聚爆异常'] },
@@ -106,7 +106,7 @@ const FIVE_STAR = [
     notes:['生存治疗','协同攻击','湮灭伤害加深'] },
   { id:'phrolova',   name:'弗洛洛',   rarity:5, element:'havoc', weapon:'instrument', role:'output',
     notes:['主力输出','共鸣技能伤害'] },
-  { id:'chisa',      name:'千咲',     rarity:5, element:'havoc', weapon:'longblade', role:'buffer',
+  { id:'chisa',      name:'千咲',     rarity:5, element:'havoc', weapon:'longblade', role:'output',
     marks:['虚湮'],
     notes:['生存治疗','共鸣解放伤害','虚湮效应'] },
   { id:'yangyang-xuanling', name:'秧秧·玄翎', rarity:5, element:'havoc', weapon:'sword', role:'output',
@@ -170,7 +170,7 @@ const FOUR_STAR = [
     notes:['生存治疗','协同攻击','伤害加成'] },
   { id:'sanhua', name:'散华', rarity:4, element:'glacio', weapon:'sword', role:'output',
     notes:['快速协奏','普攻伤害加深'] },
-  { id:'youhu',  name:'釉瑚', rarity:4, element:'glacio', weapon:'gauntlet', role:'buffer',
+  { id:'youhu',  name:'釉瑚', rarity:4, element:'glacio', weapon:'gauntlet', role:'output',
     notes:['生存治疗','协同攻击','共振度削减'] },
 
   /* ----- 热熔 Fusion ----- */
@@ -180,7 +180,7 @@ const FOUR_STAR = [
     notes:['副C','协同攻击','重击伤害加深'] },
 
   /* ----- 导电 Electro ----- */
-  { id:'yuanwu',   name:'渊武', rarity:4, element:'electro', weapon:'gauntlet', role:'buffer',
+  { id:'yuanwu',   name:'渊武', rarity:4, element:'electro', weapon:'gauntlet', role:'output',
     notes:['防御型辅助','协同攻击','抗打断'] },
   { id:'dengdeng', name:'灯灯', rarity:4, element:'electro', weapon:'longblade', role:'output',
     notes:['主力输出'] },
@@ -191,7 +191,7 @@ const FOUR_STAR = [
   /* ----- 湮灭 Havoc ----- */
   { id:'danjin', name:'丹瑾', rarity:4, element:'havoc', weapon:'sword', role:'output',
     notes:['快速协奏','湮灭伤害加深'] },
-  { id:'taoqi',  name:'桃祈', rarity:4, element:'havoc', weapon:'longblade', role:'buffer',
+  { id:'taoqi',  name:'桃祈', rarity:4, element:'havoc', weapon:'longblade', role:'output',
     notes:['生存辅助','护盾'] }
 ];
 
@@ -225,7 +225,7 @@ const CHARACTER_META = {
   calcharo:           { version:'1.0', tier:'T3',   roles:['main'] },
   yinlin:             { version:'1.0', tier:'T3',   roles:['sub'], systems:['协同攻击'] },
   xiangliyao:         { version:'1.2', tier:'T3',   roles:['main'] },
-  yuanwu:             { version:'1.0', tier:'T3',   roleLabel:'副C / 辅助', systems:['协同攻击', '破韧'] },
+  yuanwu:             { version:'1.0', tier:'T3',   roles:['sub', 'support'], systems:['协同攻击', '破韧'] },
   dengdeng:           { version:'1.4', tier:'T3',   roles:['sub'], systems:['双形态'] },
   buling:             { version:'2.8', tier:'T1',   roles:['healer', 'support'], systems:['电磁效应', '治疗'] },
   augusta:            { version:'2.6', tier:'T1',   roles:['main'], systems:['重击'] },
@@ -238,7 +238,7 @@ const CHARACTER_META = {
   jingran:            { version:'3.6', tier:'T0',   roles:['main'], systems:['重击', '生命转模'] },
   encore:             { version:'1.0', tier:'T3',   roles:['main'] },
   changli:            { version:'1.1', tier:'T2',   roles:['main'], systems:['心眼'] },
-  brant:              { version:'2.1', tier:'T2',   roles:['support', 'healer'], systems:['治疗', '护盾'] },
+  brant:              { version:'2.1', tier:'T2',   roles:['main', 'support', 'healer'], systems:['治疗', '护盾'] },
   aemeath:            { version:'3.1', tier:'T0',   roles:['main'], systems:['聚爆效应', '震谐'], forms:['爱弥斯', '机兵'] },
   denia:              { version:'3.3', tier:'T0',   roles:['sub', 'main'], systems:['聚爆效应', '集谐'], forms:['布景之形', '幻灭之形'] },
   galbrena:           { version:'2.7', tier:'T1',   roles:['main'], systems:['声骸技能', '重击'] },
@@ -256,17 +256,17 @@ const CHARACTER_META = {
   feixue:             { version:'3.3', tier:'T0',   roles:['main'], systems:['霜渐效应', '虚湮效应'], forms:['常世身', '预求身'] },
   baizhi:             { version:'1.0', tier:'T2',   roles:['healer', 'support'], systems:['治疗', '协同攻击'] },
   sanhua:             { version:'1.0', tier:'T1',   roles:['sub'], systems:['普攻增幅'] },
-  youhu:              { version:'1.3', tier:'T3',   roleLabel:'副C / 治疗', systems:['协同攻击', '增益', '治疗'] },
+  youhu:              { version:'1.3', tier:'T3',   roles:['sub', 'support', 'healer'], systems:['协同攻击', '增益', '治疗'] },
 
   /* ---------- 湮灭 ---------- */
   camellya:           { version:'1.4', tier:'T2',   roles:['main'], systems:['普攻'] },
   roccia:             { version:'2.0', tier:'T3',   roles:['sub'], systems:['牵引'] },
   cantarella:         { version:'2.2', tier:'T2',   roles:['sub'], systems:['声骸技能', '治疗'] },
   phrolova:           { version:'2.5', tier:'T0.5', roles:['main'], systems:['声骸技能', '召唤'] },
-  chisa:              { version:'2.8', tier:'T0',   roleLabel:'副C / 治疗', systems:['虚湮效应', '异常效应上限', '治疗'] },
+  chisa:              { version:'2.8', tier:'T0',   roles:['sub', 'main', 'support', 'healer'], systems:['虚湮效应', '异常效应上限', '治疗'] },
   'yangyang-xuanling':{ version:'3.5', tier:'T0',   roles:['main'], systems:['虚湮效应'] },
   danjin:             { version:'1.0', tier:'T3',   roles:['main'], systems:['普攻'] },
-  taoqi:              { version:'1.0', tier:'T3',   roleLabel:'副C / 护盾', systems:['护盾', '防御转模'] },
+  taoqi:              { version:'1.0', tier:'T3',   roles:['sub', 'support'], systems:['护盾', '防御转模'] },
   'rover-havoc':      { version:'1.0', tier:'T3',   roles:['main'] },
 
   /* ---------- 衍射 ---------- */

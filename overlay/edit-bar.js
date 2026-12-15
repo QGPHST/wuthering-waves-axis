@@ -14,6 +14,8 @@ const OverlayEditBar = (function () {
   const { els, state, hasAPI, clamp, esc } = OverlayCore;
 
   let saveTimer = null;
+  let lockRevealTimer = null;
+  const LOCK_REVEAL_DELAY = 1000;
 
   /* ---------- 设置 ---------- */
 
@@ -137,7 +139,6 @@ const OverlayEditBar = (function () {
         contentAlpha: state.contentAlpha,
         pointerAlpha: state.pointerAlpha,
         pointerRatio: state.pointerRatio,
-        scale: state.scale,
         layout: state.layout,
         layoutsByWidth: state.layoutsByWidth,
         sound: state.sound,
@@ -182,30 +183,54 @@ const OverlayEditBar = (function () {
 
   /* ---------- 编辑 / 锁定 ---------- */
 
+  // 锁定态: 鼠标在悬浮窗上停留 1 秒后单独显示锁头, 点击即可解锁
+  function hideLockReveal() {
+    clearTimeout(lockRevealTimer);
+    lockRevealTimer = null;
+    if (els.root) els.root.classList.remove('lock-reveal-on');
+  }
+
+  function scheduleLockReveal() {
+    if (!els.root || state.editing || lockRevealTimer ||
+        els.root.classList.contains('recording') ||
+        els.root.classList.contains('lock-reveal-on')) return;
+    lockRevealTimer = setTimeout(() => {
+      lockRevealTimer = null;
+      if (state.editing || els.root.classList.contains('recording')) return;
+      els.root.classList.add('lock-reveal-on');
+      setOverlayInteractive(true);
+    }, LOCK_REVEAL_DELAY);
+  }
+
   function updateLockButton() {
-    if (!els.btnLockToggle) return;
-    const ico = els.btnLockToggle.querySelector('.oc-ico');
-    if (ico) ico.dataset.oc = state.editing ? 'unlock' : 'lock';
     const key = state.hotkeys ? state.hotkeys.lock : '';
     if (els.keyLock) els.keyLock.textContent = key || '';
     const label = state.editing ? '锁定悬浮窗（鼠标穿透）' : '解锁悬浮窗（可拖动 / 调节）';
-    els.btnLockToggle.title = (typeof I18n !== 'undefined' ? I18n.t(label) : label) +
-      (key ? ` · ${key}` : '');
-    els.btnLockToggle.classList.toggle('on', state.editing);
+    const text = typeof I18n !== 'undefined' ? I18n.t(label) : label;
+    if (els.btnLockToggle) {
+      const ico = els.btnLockToggle.querySelector('.oc-ico');
+      if (ico) ico.dataset.oc = state.editing ? 'unlock' : 'lock';
+      els.btnLockToggle.title = text + (key ? ` · ${key}` : '');
+      els.btnLockToggle.classList.toggle('on', state.editing);
+    }
+    if (els.btnLockReveal) {
+      els.btnLockReveal.title = text + (key ? ` · ${key}` : '');
+      els.btnLockReveal.setAttribute('aria-label', text);
+    }
   }
 
   function setEditing(value) {
     state.editing = !!value;
+    hideLockReveal();
     // 进入编辑时自动恢复显示, 避免在隐藏态下调参数
     if (state.editing && state.peeking) setPeek(false);
     els.root.classList.toggle('editing', state.editing);
     updateLockButton();
     // 进入编辑态时拉取最新轴文件列表
     if (state.editing) refreshAxisList();
-
-    // 锁定时如果指针还停在控制按钮上, 保持可点击, 移出后再恢复穿透
-    if (!state.editing && els.controls && els.controls.matches(':hover')) {
-      setOverlayInteractive(true);
+    // 如果鼠标本来就停在悬浮窗上, 锁定后同样按 1 秒停留显示锁头
+    if (!state.editing && els.root.matches && els.root.matches(':hover')) {
+      scheduleLockReveal();
     }
 
     // 编辑栏出现/消失会改变视口高度, 由 ResizeObserver 重新对齐
@@ -357,13 +382,16 @@ const OverlayEditBar = (function () {
       if (hasAPI) OverlayPlay.control('set-loop', state.loop);
     });
 
-    // 常驻控制: 悬停时临时接管鼠标, 移出后恢复穿透（编辑态整窗可交互, 不切换）
-    els.controls.addEventListener('mouseenter', () => {
-      if (!state.editing) setOverlayInteractive(true);
-    });
-    els.controls.addEventListener('mouseleave', () => {
+    // 锁定态: 悬停 1 秒后才显示锁头并临时接管点击, 移出窗口恢复穿透
+    els.root.addEventListener('mouseenter', scheduleLockReveal);
+    els.root.addEventListener('mousemove', scheduleLockReveal);
+    els.root.addEventListener('mouseleave', () => {
+      hideLockReveal();
       if (!state.editing) setOverlayInteractive(false);
     });
+    if (els.btnLockReveal) {
+      els.btnLockReveal.addEventListener('click', toggleEditing);
+    }
 
     if (els.btnPeek) els.btnPeek.addEventListener('click', () => setPeek(!state.peeking));
 
@@ -395,8 +423,11 @@ const OverlayEditBar = (function () {
         return;
       }
       // 编辑模式下空格开始/暂停
+      const target = e.target || {};
+      const tag = (target.tagName || '').toUpperCase();
+      const isControl = ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].includes(tag) || target.isContentEditable;
       if (e.code === 'Space' && state.editing &&
-          !['INPUT', 'TEXTAREA'].includes((e.target.tagName || ''))) {
+          !isControl && !e.repeat) {
         e.preventDefault();
         OverlayPlay.togglePlayback();
       }
@@ -416,6 +447,7 @@ const OverlayEditBar = (function () {
     setEditing,
     toggleEditing,
     setOverlayInteractive,
+    cancelLockReveal: hideLockReveal,
     setPeek,
     applyCompact,
     updateLockButton,

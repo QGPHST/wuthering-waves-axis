@@ -51,7 +51,7 @@ const AppTeamBar = (function () {
         const char = getChar(id);
         slot.className = 'team-slot filled';
         slot.title = `${char.name} · ${i + 1} 号位（切人键 ${i + 1}）· 点击移出队伍`;
-        slot.innerHTML = `<b class="slot-key">${i + 1}</b><img src="${getAvatarPath(id)}" alt="${char.name}"><span>${char.name}</span>`;
+        slot.innerHTML = `<b class="slot-key">${i + 1}</b><img src="${esc(getAvatarPath(id))}" alt="${esc(char.name)}"><span>${esc(char.name)}</span>`;
         slot.querySelectorAll('img').forEach(img => { img.draggable = false; });
       } else {
         slot.className = 'team-slot empty';

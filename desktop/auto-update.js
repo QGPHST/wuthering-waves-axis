@@ -10,11 +10,13 @@
 
 const { app } = require('electron');
 const Settings = require('./settings');
+const Updater = require('./updater');
 
 let autoUpdater = null;
 let available = false;
 let send = () => {};
 let wired = false;
+let lastState = '';
 
 const SMARTSCREEN_TIP =
   '未签名安装包可能被 Windows SmartScreen 拦截：点「更多信息 → 仍要运行」。' +
@@ -39,8 +41,9 @@ function feedUrl() {
   const raw = process.env.WWAXIS_UPDATE_URL ||
     ((Settings.get().update || {}).manifestUrl || '');
   try {
-    const url = new URL(String(raw));
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+    const safe = Updater.sanitizeUrl(raw);
+    if (!safe) return '';
+    const url = new URL(safe);
     url.pathname = url.pathname.replace(/[^/]*$/, '');
     url.search = '';
     url.hash = '';
@@ -75,6 +78,7 @@ function status() {
 
 function emit(payload) {
   try {
+    if (payload && payload.state) lastState = payload.state;
     send(Object.assign({}, status(), payload || {}));
   } catch (err) {
     console.warn('[auto-update] 推送状态失败:', err.message);
@@ -149,7 +153,7 @@ function configure(patch) {
         state: 'unavailable',
         error: '开发模式（npm start）不检查自动更新，请使用打包后的安装版'
       });
-    } else if (p.autoEnabled && available) {
+    } else if (p.autoEnabled && availableForUpdates() && feedUrl()) {
       autoUpdater.checkForUpdates().catch(err => emit({ state: 'error', error: err.message }));
     } else {
       emit({ state: p.autoEnabled ? 'unavailable' : 'off' });
@@ -188,6 +192,9 @@ async function download() {
     return { ok: false, error: '自动更新已关闭，请先在设置里开启' };
   }
   applyFeed();
+  if (!feedUrl()) {
+    return { ok: false, error: '未配置更新源：请在设置里填写更新清单地址（同一目录需托管 latest.yml）' };
+  }
   try {
     await autoUpdater.downloadUpdate();
     return { ok: true };
@@ -197,7 +204,7 @@ async function download() {
 }
 
 function quitAndInstall() {
-  if (!available) return false;
+  if (!available || !app.isPackaged || enabled() !== true || lastState !== 'downloaded') return false;
   autoUpdater.quitAndInstall();
   return true;
 }

@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
  * 鸣潮可视化排轴器 · 队伍编成与切换
  *
  * 多队伍管理:
@@ -73,7 +73,13 @@ const AppTeams = (function () {
       teams: store && Array.isArray(store.teams) ? store.teams : prev.teams,
       activeId: store && store.activeId !== undefined ? store.activeId : prev.activeId
     };
-    localStorage.setItem(STORE_KEY, JSON.stringify(next));
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(next));
+      return true;
+    } catch (e) {
+      console.warn('[Teams] 保存失败:', e);
+      return false;
+    }
   }
 
   /* ---------- 每队一份轴 ---------- */
@@ -98,19 +104,68 @@ const AppTeams = (function () {
 
   // 保存「当前编辑器里的轴」到正在使用的队伍
   function saveActiveAxis(snapshot) {
-    if (!activeTeam) return false;
+    if (!activeTeam) return null;
     const store = loadStore();
     if (!store.teams.some(t => t.id === activeTeam.id)) return false;
-    setStoredAxis(activeTeam.id, snapshot);
-    return true;
+    return setStoredAxis(activeTeam.id, snapshot);
   }
 
   function persistActiveAxis() {
-    if (!activeTeam) return;
+    if (!activeTeam) return true;
     const snapshot = ctx && typeof ctx.getAxisSnapshot === 'function'
       ? ctx.getAxisSnapshot()
       : null;
-    saveActiveAxis(snapshot);
+    return saveActiveAxis(snapshot) !== false;
+  }
+
+  // 事务快照: 队伍与每队轴两个 localStorage 键 + 当前使用中状态
+  function captureStoreSnapshot() {
+    let teamsRaw = null;
+    let axesRaw = null;
+    try { teamsRaw = localStorage.getItem(STORE_KEY); } catch (err) { /* 快照失败按空处理 */ }
+    try { axesRaw = localStorage.getItem(AXES_KEY); } catch (err) { /* 快照失败按空处理 */ }
+    return {
+      teamsRaw,
+      axesRaw,
+      activeTeam: activeTeam ? {
+        id: activeTeam.id,
+        name: activeTeam.name,
+        members: Array.isArray(activeTeam.members) ? activeTeam.members.slice() : []
+      } : null,
+      customName
+    };
+  }
+
+  function restoreStoreSnapshot(snapshot) {
+    if (!snapshot) return false;
+    let ok = true;
+    try {
+      if (snapshot.teamsRaw === null) localStorage.removeItem(STORE_KEY);
+      else localStorage.setItem(STORE_KEY, snapshot.teamsRaw);
+    } catch (err) {
+      ok = false;
+      console.warn('[Teams] 队伍回滚失败:', err);
+    }
+    try {
+      if (snapshot.axesRaw === null) localStorage.removeItem(AXES_KEY);
+      else localStorage.setItem(AXES_KEY, snapshot.axesRaw);
+    } catch (err) {
+      ok = false;
+      console.warn('[Teams] 队伍轴回滚失败:', err);
+    }
+    activeTeam = snapshot.activeTeam ? {
+      id: snapshot.activeTeam.id,
+      name: snapshot.activeTeam.name,
+      members: (snapshot.activeTeam.members || []).slice()
+    } : null;
+    customName = snapshot.customName || '';
+    if (ctx) {
+      renderTeamList();
+      if (typeof AppTeamManager !== 'undefined' && AppTeamManager.isOpen()) AppTeamManager.render();
+      syncTeamBarName();
+      notifyName();
+    }
+    return ok;
   }
 
   function applyStoredAxis(teamId) {
@@ -142,6 +197,9 @@ const AppTeams = (function () {
   // mode: merge（默认，同名覆盖 / 新名追加）或 replace（整体替换）
   function importData(incoming, mode) {
     const store = loadStore();
+    const before = captureStoreSnapshot();
+    // 导入会替换 / 合并队伍并清空当前激活队伍, 先把正在编辑的轴落盘
+    if (!persistActiveAxis()) throw new Error('当前队伍轴保存失败，未执行导入');
     if (mode === 'replace') {
       const teams = (Array.isArray(incoming) ? incoming : [])
         .slice(0, MAX_TEAMS)
@@ -150,8 +208,10 @@ const AppTeams = (function () {
           name: String((team && team.name) || ('队伍 ' + (index + 1))).slice(0, 30),
           members: normalizeMembers(team && team.members)
         }));
-      saveStore({ teams, activeId: null });
-      axisStore.clear();
+      if (!saveStore({ teams, activeId: null }) || !axisStore.clear()) {
+        restoreStoreSnapshot(before);
+        throw new Error('队伍导入保存失败');
+      }
       activeTeam = null;
       renderTeamList();
       if (AppTeamManager.isOpen()) AppTeamManager.render();
@@ -161,7 +221,17 @@ const AppTeams = (function () {
     }
 
     const merged = TeamFile.merge(store.teams, incoming, MAX_TEAMS);
-    saveStore({ teams: merged.teams, activeId: null });
+    if (!saveStore({ teams: merged.teams, activeId: null })) {
+      restoreStoreSnapshot(before);
+      throw new Error('队伍导入保存失败');
+    }
+    // 被覆盖成员的队伍原轴已不对应新成员，清掉对应轴存档
+    const axes = axisStore.loadAll();
+    (merged.replacedIds || []).forEach(id => { delete axes[id]; });
+    if (!axisStore.saveAll(axes)) {
+      restoreStoreSnapshot(before);
+      throw new Error('队伍轴导入保存失败');
+    }
     activeTeam = null;
     renderTeamList();
     if (AppTeamManager.isOpen()) AppTeamManager.render();
@@ -304,6 +374,7 @@ const AppTeams = (function () {
         current.name = name;
         saveStore({ teams: store.teams, activeId: activeTeam.id });
         activeTeam.name = name;
+        setStoredAxis(activeTeam.id, ctx.getAxisSnapshot ? ctx.getAxisSnapshot() : null);
         ctx.els.teamBarName.value = name;
         notifyName();
         ctx.toast(`已更新队伍「${name}」`);
@@ -363,7 +434,9 @@ const AppTeams = (function () {
       activeTeam.name = team.name;
       activeTeam.members = team.members.slice();
       const members = team.members.filter(Boolean);
-      if (members.length) ctx.applyTeam(members);
+      ctx.applyTeam(members);
+      // 清空成员时同时清空主编辑区当前轴，避免展示已移除角色的旧排轴
+      if (!members.length && ctx.applyStoredAxis) ctx.applyStoredAxis(null);
       syncTeamBarName();
       notifyName();
     }
@@ -541,8 +614,9 @@ const AppTeams = (function () {
     getActiveName,
     getActiveTeamId,
     saveActiveAxis,
+    captureStoreSnapshot,
+    restoreStoreSnapshot,
     getStoredAxis,
     saveCurrentTeam
   };
 })();
-

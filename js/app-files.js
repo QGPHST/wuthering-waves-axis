@@ -33,7 +33,7 @@ const AppFiles = (function () {
   }
 
   function renderEmpty(message) {
-    ctx.els.filesList.innerHTML = `<div class="empty">${message}</div>`;
+    ctx.els.filesList.innerHTML = `<div class="empty">${esc(message)}</div>`;
   }
 
   /* ---------- 列表 ---------- */
@@ -72,7 +72,7 @@ const AppFiles = (function () {
         const size = f.size > 1024 ? (f.size / 1024).toFixed(1) + ' KB' : f.size + ' B';
         const mtime = new Date(f.mtime).toLocaleString('zh-CN', { hour12: false });
         item.innerHTML = `
-          <div class="axis-name">${f.fileName}</div>
+          <div class="axis-name">${esc(f.fileName)}</div>
           <div class="axis-meta">${size} · ${mtime}</div>
         `;
 
