@@ -195,6 +195,7 @@ async function main() {
     const nextTopMarker = nextStep ? getComputedStyle(nextStep, '::after') : null;
     return {
       stepCount: steps.length,
+      skin: root.dataset.skin,
       name: document.getElementById('axis-name').textContent,
       bgVar: root.style.getPropertyValue('--overlay-bg-alpha'),
       contentVar: root.style.getPropertyValue('--overlay-content-alpha'),
@@ -240,6 +241,7 @@ async function main() {
   eq('内容透明度变量 = 0.9', snap.contentVar, '0.9');
   eq('指针透明度变量 = 1', snap.pointerVar, '1');
   eq('背景最低档完全透明（面板无底色）', snap.panelBg, 'rgba(13, 15, 26, 0)');
+  eq('默认皮肤为通用音乐弹窗风格', snap.skin, 'music');
   eq('顶栏不单独铺底色（跟随整面板背景滑杆）', snap.topBg, 'rgba(0, 0, 0, 0)');
   eq('状态条不单独铺底色（跟随整面板背景滑杆）', snap.statusBg, 'rgba(0, 0, 0, 0)');
   check('顶栏使用局部 scrim（亮场景可读）',

@@ -8,7 +8,7 @@
  *   底部状态条（倒计时 / 等待 / 按错 / 切换提示）
  *
  * 本文件只负责布局、状态类与组件骨架；颜色 / 圆角 / 材质等皮肤变量
- * 由 overlay/skin.css 提供（默认 data-skin="kugou"）。
+ * 由 overlay/skin.css 提供（默认 data-skin="music"）。
  *
  * 分层透明:
  *   --overlay-bg-alpha       整个一体化面板底色 (默认 0 = 完全透明)
