@@ -83,7 +83,9 @@
     ],
     "extraResources": [
       "LICENSE",
-      "NOTICE"
+      "NOTICE",
+      "DISCLAIMER.md",
+      "THIRD_PARTY_NOTICES.md"
     ],
     "win": {
       "signAndEditExecutable": false,

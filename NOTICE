@@ -1,29 +1,57 @@
-# NOTICE · 授权与第三方素材说明
+# NOTICE · 授权与素材说明
+
+> 非官方声明、商标、使用风险、责任限制与下架流程见
+> [DISCLAIMER.md](DISCLAIMER.md)。
 
 ## 1. 代码许可
 
 本项目源代码以 **MIT License** 发布，完整条文见根目录 `LICENSE`。
 版权归 WWAxis contributors 及各贡献者所有。
 
+项目自绘的 SVG 图标（`assets/icons/actions/`、`assets/icons/overlay/`、
+`assets/icons/ui/`）与 CSS 界面样式同样按 MIT 授权。
+
 ## 2. 游戏素材（不在 MIT 授权范围内）
 
-`assets/avatars/` 与 `assets/skills/` 中的角色头像、技能图标等素材，
-版权归 **库洛游戏（Kuro Games）** 所有，来源于游戏内素材与社区公开资料。
+`assets/` 下的 PNG 图片，包括角色头像（`avatars/`）、技能图标（`skills/`）、
+属性图标（`icons/elements/`）、武器图标（`icons/weapons/`）与键帽图标
+（`icons/keys/`），版权归 **库洛游戏（Kuro Games）** 所有，来源于游戏内素材
+与社区公开资料。
 
-这些素材**不包含在 MIT License 的授权范围内**，仅用于个人学习、排轴交流等非商业用途。
+这些素材**不包含在 MIT License 的授权范围内**，仅用于个人学习、排轴交流等
+非商业用途，不得单独提取、再分发或用于商业产品。
 若权利人提出异议，请删除对应素材。
 
 ## 3. 角色与机制数据
 
-`data/` 中的角色名称、技能名称、机制描述等，基于游戏内公开信息与社区资料整理，
-仅用于兼容、说明与排轴交流；相关名称与设定的权利归库洛游戏所有。
+`data/` 中的角色名称、技能名称、机制与数值描述，基于游戏内公开信息与社区
+资料独立整理，仅用于兼容、说明与排轴交流；相关名称与设定的权利归库洛游戏
+所有。
+
+数据整理不包含游戏代码、资源包或任何第三方排轴工具的源代码。
+`data/teams.js` 的社区配队库、`data/i18n-en.js` 的英文摘要等按公开社区资料
+整理；引用社区文案时权利归原作者，本项目仅作兼容性摘要与改写，不复制其
+数据库结构。
 
 ## 4. 第三方依赖
 
-Electron、electron-builder、uiohook-napi 等第三方依赖遵循各自的许可证，
-详见 `node_modules` 中各依赖附带的许可文件。
+运行时依赖 Electron、electron-updater、uiohook-napi 等，均遵循各自的许可证；
+Electron 内含 Chromium / Node.js 及其第三方组件。
 
-## 5. 分发提示
+完整清单与许可证说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+安装依赖后可在 `node_modules/<包名>/LICENSE` 查看原文；打包产物中
+Electron / Chromium 的许可证文件随应用一同分发。
 
-如果你重新分发本项目的安装包或源码，请同时保留本 NOTICE，
-并确保不把游戏素材宣称为 MIT 授权内容。
+## 5. 字体
+
+项目**不附带字体文件**。界面使用系统已安装字体（如 MiSans、Segoe UI、
+微软雅黑），字体版权与许可归各自权利人所有。
+
+## 6. 分发与贡献
+
+重新分发源码或安装包时，请保留 `LICENSE`、`NOTICE`、
+`THIRD_PARTY_NOTICES.md` 与 `DISCLAIMER.md`，并确保不将游戏素材宣称为
+MIT 授权内容。
+
+提交游戏素材即表示贡献者确认有权提供该素材，并同意按本 NOTICE 的范围使用；
+如无权提供，请勿提交。

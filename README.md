@@ -214,6 +214,8 @@ wuthering-waves-axis/
 ├── index.html           主入口
 ├── LICENSE              代码 MIT 许可证
 ├── NOTICE               素材版权与授权范围说明
+├── DISCLAIMER.md        非官方、商标、使用风险与责任限制
+├── THIRD_PARTY_NOTICES.md 第三方依赖与字体许可证说明
 ├── changelogs/          分版本更新记录 (0.1.0 / 0.1.1 / 1.0.0 / 1.0.1 / 1.0.2，索引见 README)
 ├── package.json         Electron / electron-builder 配置
 ├── data/                 # 数据层 (按职责拆分)
@@ -599,11 +601,21 @@ npm run dist:source  # 源码发布包 → dist/WWAxis-1.0.2-source.zip（不含
 ## License
 
 代码以 **MIT** 发布，可自由使用、修改、分发，完整条文见 [LICENSE](LICENSE)。
+项目自绘的 SVG 图标（动作 / 悬浮窗 / 界面）与 CSS 样式同样按 MIT 授权。
 
-`assets/avatars/`、`assets/skills/` 中的游戏素材版权归 **库洛游戏（Kuro Games）** 所有，
-**不在 MIT 授权范围内**，仅用于个人学习、排轴交流等非商业用途。
-完整说明见 [NOTICE](NOTICE)。
+`assets/` 下的 PNG 游戏素材（角色头像、技能图标、属性 / 武器 / 键帽图标）
+版权归 **库洛游戏（Kuro Games）** 所有，**不在 MIT 授权范围内**，仅用于个人
+学习、排轴交流等非商业用途，不得单独提取或再分发。完整说明见 [NOTICE](NOTICE)。
+
+「鸣潮」「Wuthering Waves」等名称与标识是其权利人的商标；本项目是**非官方
+粉丝工具**，与库洛游戏无隶属、合作或背书关系。
+
+使用风险、账号条款、无担保与责任限制见 [DISCLAIMER.md](DISCLAIMER.md)。
+
+第三方依赖与 Electron / Chromium 的许可证见
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；项目不附带字体文件，界面使用
+系统已安装字体。
 
 项目代码、数据模型与机制表均为独立实现，未使用任何第三方排轴工具或游戏的源代码。
 
-**素材版权**：角色头像与技能图标版权归库洛游戏（Kuro Games）所有，来源于游戏内素材与社区公开资料，仅用于个人学习与非商业的排轴交流。若权利人提出异议，请删除对应素材。
+**素材版权**：角色头像、技能图标、属性 / 武器 / 键帽图标版权归库洛游戏（Kuro Games）所有，来源于游戏内素材与社区公开资料，仅用于个人学习与非商业的排轴交流。若权利人提出异议，请删除对应素材。

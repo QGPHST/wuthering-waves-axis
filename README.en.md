@@ -98,7 +98,9 @@ npm run dist:source  # clean source zip → dist/WWAxis-1.0.2-source.zip
 wuthering-waves-axis/
 ├── index.html            # main window entry
 ├── LICENSE               # MIT license for code
-├── NOTICE                # asset copyright / license scope
+├── NOTICE                # asset copyright and license scope
+├── DISCLAIMER.md         # unofficial status, trademarks, usage risk and liability
+├── THIRD_PARTY_NOTICES.md # third-party dependencies and font licenses
 ├── changelogs/           # per-version changelogs (0.1.0 / 0.1.1 / 1.0.0 / 1.0.1 / 1.0.2, see README)
 ├── package.json          # Electron / electron-builder config
 ├── css/style.css         # theme + 6-element palette
@@ -315,11 +317,25 @@ The e2e suite uses a temporary `userData` directory and does not touch real sett
 ## License
 
 Code is released under the **MIT License** — see [LICENSE](LICENSE).
+The project's original SVG icons (actions / overlay / UI) and CSS styling are
+also MIT-licensed.
 
-Game assets under `assets/avatars/` and `assets/skills/` are © **Kuro Games**,
-are **not covered by the MIT License**, and are intended for personal,
-non-commercial use only. See [NOTICE](NOTICE) for details.
+PNG game assets under `assets/` (character portraits, skill icons, element /
+weapon / keycap icons) are © **Kuro Games**, are **not covered by the MIT
+License**, and are intended for personal, non-commercial use only. They may not
+be extracted or redistributed separately. See [NOTICE](NOTICE) for details.
+
+“Wuthering Waves”, “Kuro Games” and related names and marks are trademarks of
+their respective owners. This is an **unofficial fan tool**, not affiliated
+with, endorsed by, or sponsored by Kuro Games.
+
+Usage risk, game terms, warranty and liability limits are described in
+[DISCLAIMER.md](DISCLAIMER.md).
+
+Third-party dependency and Electron / Chromium licenses are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No font files are bundled;
+the UI uses system-installed fonts.
 
 The code, data model, and mechanic tables are an independent implementation and contain no source code taken from third-party planners or games.
 
-**Asset copyright**: Character portraits and skill icons belong to Kuro Games. They come from in-game assets and public community sources, used only for personal, non-commercial rotation planning. Remove them if the rights holder requests.
+**Asset copyright**: Character portraits, skill icons, element / weapon / keycap icons belong to Kuro Games. They come from in-game assets and public community sources, used only for personal, non-commercial rotation planning. Remove them if the rights holder requests.
