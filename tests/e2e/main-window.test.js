@@ -564,7 +564,8 @@ async function main() {
     const sidebar = document.querySelector('.sidebar');
     const read = () => Math.round(sidebar.getBoundingClientRect().width);
     const before = read();
-    // aria-valuemax 是 AppSplitter 按当前窗口动态算出的上限（小屏会被钳制）
+    // aria-valuemin / aria-valuemax 是 AppSplitter 按当前窗口动态算出的上下限
+    const min = Number(handle.getAttribute('aria-valuemin')) || before;
     const max = Number(handle.getAttribute('aria-valuemax')) || before;
     const x0 = handle.getBoundingClientRect().left + 3;
     const fire = (target, type, x, buttons) => target.dispatchEvent(new PointerEvent(type, {
@@ -589,6 +590,7 @@ async function main() {
     await new Promise(r => setTimeout(r, 80));
     return {
       before,
+      min,
       max,
       during,
       after: {
@@ -601,10 +603,11 @@ async function main() {
       }
     };
   })()`);
-  const expectedSplitterWidth = Math.min(splitterSnap.max, splitterSnap.before + 42);
-  check('拖动分隔条实时改宽（约 +42px，受窗口上限钳制）',
+  const expectedSplitterWidth = Math.max(splitterSnap.min,
+    Math.min(splitterSnap.max, splitterSnap.before + 42));
+  check('拖动分隔条实时改宽（约 +42px，受窗口上下限钳制）',
     Math.abs(splitterSnap.during.width - expectedSplitterWidth) <= 2,
-    JSON.stringify({ before: splitterSnap.before, max: splitterSnap.max,
+    JSON.stringify({ before: splitterSnap.before, min: splitterSnap.min, max: splitterSnap.max,
       expected: expectedSplitterWidth, during: splitterSnap.during }));
   check('拖动时显示引导线与宽度气泡',
     splitterSnap.during.guide && /px$/.test(splitterSnap.during.badge),
