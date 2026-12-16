@@ -561,8 +561,11 @@ async function main() {
   const splitterSnap = await win.webContents.executeJavaScript(`(async () => {
     const handle = document.getElementById('split-sidebar');
     const body = document.querySelector('.editor-body');
-    const read = () => parseFloat(getComputedStyle(body).getPropertyValue('--sidebar-w')) || 0;
+    const sidebar = document.querySelector('.sidebar');
+    const read = () => Math.round(sidebar.getBoundingClientRect().width);
     const before = read();
+    // aria-valuemax 是 AppSplitter 按当前窗口动态算出的上限（小屏会被钳制）
+    const max = Number(handle.getAttribute('aria-valuemax')) || before;
     const x0 = handle.getBoundingClientRect().left + 3;
     const fire = (target, type, x, buttons) => target.dispatchEvent(new PointerEvent(type, {
       bubbles: true, cancelable: true, button: 0, pointerId: 7, buttons: buttons == null ? 1 : buttons,
@@ -586,6 +589,7 @@ async function main() {
     await new Promise(r => setTimeout(r, 80));
     return {
       before,
+      max,
       during,
       after: {
         dragging: handle.classList.contains('dragging'),
@@ -597,9 +601,11 @@ async function main() {
       }
     };
   })()`);
-  check('拖动分隔条实时改宽（约 +42px）',
-    Math.abs((splitterSnap.during.width - splitterSnap.before) - 42) <= 2,
-    JSON.stringify({ before: splitterSnap.before, during: splitterSnap.during }));
+  const expectedSplitterWidth = Math.min(splitterSnap.max, splitterSnap.before + 42);
+  check('拖动分隔条实时改宽（约 +42px，受窗口上限钳制）',
+    Math.abs(splitterSnap.during.width - expectedSplitterWidth) <= 2,
+    JSON.stringify({ before: splitterSnap.before, max: splitterSnap.max,
+      expected: expectedSplitterWidth, during: splitterSnap.during }));
   check('拖动时显示引导线与宽度气泡',
     splitterSnap.during.guide && /px$/.test(splitterSnap.during.badge),
     JSON.stringify(splitterSnap.during));

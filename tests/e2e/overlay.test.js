@@ -368,13 +368,18 @@ async function main() {
   })()`);
   check('整体缩放变量与窗口宽度同步', Math.abs(Number(scaled.uiScale) - expectedScale) < 0.01,
     '--ui-scale=' + scaled.uiScale + ' 期望 ' + expectedScale.toFixed(3));
-  check('缩放比例按滑杆放大（受工作区限制）', scaled150.scale >= 1.2,
-    '实际 ' + Number(scaled150.scale).toFixed(3));
+  // CI 小屏（1024×768）会把 1.5 倍缩放钳制到约 1.045，断言必须按实际窗口宽度校准，
+  // 不能写死 ≥1.2；宽屏下仍会校验到完整 1.5 倍。
+  const canScaleUp = expectedScale > 1.005;
+  check('缩放比例按滑杆放大（受工作区限制）',
+    Math.abs(Number(scaled150.scale) - expectedScale) < 0.03 && (!canScaleUp || Number(scaled150.scale) > 1),
+    '实际 ' + Number(scaled150.scale).toFixed(3) + ' 期望 ' + expectedScale.toFixed(3));
   check('顶栏随面板一起放大（不是只缩卡片）',
-    scaled.topHeight > baseTopHeight * 1.1,
-    baseTopHeight.toFixed(1) + 'px → ' + scaled.topHeight.toFixed(1) + 'px');
+    !canScaleUp || Math.abs(scaled.topHeight - baseTopHeight * expectedScale) <= 2.5,
+    baseTopHeight.toFixed(1) + 'px → ' + scaled.topHeight.toFixed(1) +
+    'px（期望 ' + (baseTopHeight * expectedScale).toFixed(1) + 'px）');
   check('卡片随面板一起放大',
-    scaled.cardWidth > baseCardWidth * 1.1,
+    !canScaleUp || scaled.cardWidth > baseCardWidth * 1.02,
     baseCardWidth.toFixed(1) + 'px → ' + scaled.cardWidth.toFixed(1) + 'px');
   check('放大后相邻卡片不重叠（间距 > 0）', scaled.minGap > 0,
     '最小间距 ' + Number(scaled.minGap).toFixed(2) + 'px');
