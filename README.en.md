@@ -99,7 +99,6 @@ wuthering-waves-axis/
 ├── index.html            # main window entry
 ├── LICENSE               # MIT license for code
 ├── NOTICE                # asset copyright and license scope
-├── DISCLAIMER.md         # unofficial status, trademarks, usage risk and liability
 ├── THIRD_PARTY_NOTICES.md # third-party dependencies and font licenses
 ├── changelogs/           # per-version changelogs (0.1.0 / 0.1.1 / 1.0.0 / 1.0.1 / 1.0.2, see README)
 ├── package.json          # Electron / electron-builder config
@@ -219,101 +218,6 @@ Input mode loads the system-level **read-only** `uiohook-napi` hook:
 
 ---
 
-## Testing
-
-```bash
-npm test                    # unit + Electron integration (1605 checks)
-npm run test:report         # run the full suite and write a timestamped test-output-<time>.txt
-npm run lint                # ESLint (js / overlay / desktop / server / tests / tools)
-npm run test:coverage       # c8 coverage gates (lines/statements/functions >=80%, branches >=70%)
-npm run verify              # lint + coverage + full tests + performance budget
-npm run test:perf           # performance budget (first paint / 200-step scroll / Browser + Tab memory; local 250MB, CI 280MB; GPU / Utility / all processes listed separately)
-npm run data:pack           # regenerate the built-in character pack from characters.js
-npm run test:unit           # .wwaxis (137)
-npm run test:unit:runtime   # playback state machine (194)
-npm run test:unit:share     # share links (41)
-npm run test:unit:update    # update manifest check (67)
-npm run test:unit:team      # team-bar slot detection (18)
-npm run test:unit:overlay   # multi-display / DPI position (11)
-npm run test:unit:kits      # character kit data integrity (38)
-npm run test:unit:mechanics # mechanic rules: anomaly whitelist / ultimate gating / 震谐 / 集谐 / 同奏 / 骇破 (50)
-npm run test:unit:data      # character data validation + E/R cooldowns (25)
-npm run test:unit:pack-sync # characters.js ↔ built-in pack sync (4)
-npm run test:unit:recommend # recommendation scoring + team library (30)
-npm run test:unit:teams     # curated team library (23)
-npm run test:unit:team-axis # per-team axis snapshots + storage (55)
-npm run test:unit:recorder  # input recording state machine + IPC (95)
-npm run test:unit:axis-files # axis folder resolution / list / read / save / corrupted & oversized files / traversal (43)
-npm run test:unit:api       # backend health check: recovery after failure / in-flight dedupe (12)
-npm run test:unit:i18n-dom  # i18n DOM: text & attributes / skip rules / dynamic re-translation / storage errors (46)
-npm run test:unit:settings  # settings persistence: defaults / migrations / corrupt fallback / write failure (49)
-npm run test:unit:contract  # module contract (18)
-npm run test:unit:deps      # dependency graph (4: resolvable requires / acyclic / reachable / no IPC -> main cycle)
-npm run test:unit:server-security # backend Host / same-origin / static allowlist / CSP (26)
-npm run test:e2e            # Electron overlay integration (165)
-npm run test:e2e:main       # main window integration (111)
-```
-
-Version history: [`CHANGELOG.md`](CHANGELOG.md) · per-version records: [`changelogs/`](changelogs/README.md).
-
-The e2e suite uses a temporary `userData` directory and does not touch real settings.
-`getBackgroundColor()` drops alpha on readback, so real on-screen transparency still needs one human check.
-
----
-
-## Roadmap
-
-> Version-based plan (1.0.0 → 1.1.0) lives in [`更新路线图.md`](更新路线图.md) (Chinese); the executable plan up to 1.2.0 is in [`更新计划.md`](更新计划.md); 1.0.2 is done. The phased plan below is the original outline.
-
-### P1 · UX
-
-- [x] Character avatars (with initial fallback)
-- [x] Export axis as text / image
-- [x] Character detail tooltip
-- [x] Filter by weapon / role / rarity
-
-### P2 · Mechanic visualization
-
-- [x] Time-axis view (CD / duration)
-- [x] Anomaly stack simulation
-- [x] Full-variation switch indicators
-- [x] 震谐/集谐 mutual-exclusion warning
-
-### P3 · Team building
-
-- [x] Teammate recommendation with reasons
-- [x] 6-effect coverage visualization
-
-### P4 · Desktop overlay
-
-- [x] Electron dual window: main window + transparent overlay
-- [x] Layered transparency / scale / per-display position memory / pointer lock
-- [x] Unified overlay UI with dual-segment track and phase chip
-- [ ] Human verification: actual visual transparency and click-through feel in game
-
-### P5 · Real-time desktop use
-
-- [x] `.wwaxis` import/export/drag-drop/validation, v1–v3 migration, v4 conditions
-- [x] One-click "load into overlay"; keycaps read step-level `input`
-- [x] Read-only input follow + auto advance (on by default, timed fallback)
-- [x] Custom keybinds / heavy hold / timeout / loose mode / multi-display / peek hotkey
-- [x] Step-level input, up to 3 extra inputs, and hint editing; per-axis timeout / mismatch mode (warn / loose / ignore-and-advance) overrides
-- [x] Overlay animation off, character-name hidden, loop-restart countdown off
-- [x] Actual exe build: `dist/WWAxis-0.1.0-portable.exe` / `dist/WWAxis-0.1.0-setup.exe`, launched locally with backend port verified
-- [x] First-run onboarding / safe-mode guide
-- [x] Installer flow verified: silent NSIS install (default + custom directory) → installed app starts and listens on 3789 → silent uninstall exits 0 and removes files, shortcuts and registry entries (only the empty install directory remains)
-- [x] Update check: configurable `update.json` URL (or `WWAXIS_UPDATE_URL`), checked once per 24h; shows a prompt and opens the download page only, no auto-download/install
-- [x] Formal code signing intentionally skipped (shared as-is; unsigned builds + SHA256 checksums)
-- [ ] Custom exe icon (optional)
-
-### Future
-
-- [ ] Real LLM-assisted rotation (needs a server-side API key proxy)
-- [ ] Public deployment (backend currently local-only)
-- [ ] Gamepad support (keyboard/mouse only today)
-
----
-
 ## License
 
 Code is released under the **MIT License** — see [LICENSE](LICENSE).
@@ -329,9 +233,6 @@ be extracted or redistributed separately. See [NOTICE](NOTICE) for details.
 their respective owners. This is an **unofficial fan tool**, not affiliated
 with, endorsed by, or sponsored by Kuro Games.
 
-Usage risk, game terms, warranty and liability limits are described in
-[DISCLAIMER.md](DISCLAIMER.md).
-
 Third-party dependency and Electron / Chromium licenses are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No font files are bundled;
 the UI uses system-installed fonts.
@@ -339,3 +240,83 @@ the UI uses system-installed fonts.
 The code, data model, and mechanic tables are an independent implementation and contain no source code taken from third-party planners or games.
 
 **Asset copyright**: Character portraits, skill icons, element / weapon / keycap icons belong to Kuro Games. They come from in-game assets and public community sources, used only for personal, non-commercial rotation planning. Remove them if the rights holder requests.
+
+---
+
+## Disclaimer
+
+> This section is a disclaimer separate from the code license (`LICENSE`) and the
+> asset notice (`NOTICE`). Read it before using, copying, distributing or modifying
+> this project.
+
+### 1. Unofficial fan tool
+
+This project is an **unofficial, non-commercial fan work**, not affiliated with,
+sponsored by, or endorsed by Kuro Games. Project names, UI and documentation do
+not represent the official position.
+
+### 2. Trademarks
+
+“Wuthering Waves”, “Kuro Games” and related names and marks are trademarks or
+registered trademarks of their respective owners. They are used only
+descriptively to identify compatibility; no trademark rights are claimed.
+
+### 3. Game assets and data
+
+PNG game assets under `assets/` (portraits, skill icons, element / weapon /
+keycap icons) and character names, skill names, mechanics and numeric
+descriptions in `data/` belong to Kuro Games or their respective owners.
+
+They are **not covered by the MIT License** and are used only for personal
+study and non-commercial rotation discussion. They may not be extracted,
+redistributed separately, or used in commercial products. Remove them if the
+rights holder objects.
+
+### 4. Usage risk and game terms
+
+This project only displays windows and provides read-only input prompts; it
+does not inject into the game, modify game files, read game memory, simulate
+input or bypass anti-cheat. However, using any third-party tool may violate the
+game's user agreement or terms of service and may risk account restrictions.
+
+You are responsible for confirming that your use complies with local laws and
+game terms; any account, device, data or other loss arising from using this
+project is borne by the user.
+
+### 5. No warranty
+
+This project is provided “as is”, without any express or implied warranty,
+including merchantability, fitness for a particular purpose and
+non-infringement. Game updates, anti-cheat changes or system differences may
+break functionality or rendering.
+
+### 6. Limitation of liability
+
+To the maximum extent permitted by law, the authors and contributors are not
+liable for any direct, indirect, incidental, special or consequential damages
+arising from the use of or inability to use this project.
+
+### 7. Third-party dependencies and fonts
+
+Electron / Chromium / Node.js / electron-updater / uiohook-napi and others
+follow their respective licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+No font files are bundled; the UI uses system fonts under their respective
+licenses.
+
+### 8. Distribution and modification
+
+You may distribute or modify this project provided you comply with `LICENSE`
+(code), `NOTICE` (assets and data) and this disclaimer. When redistributing,
+keep `LICENSE`, `NOTICE`, `THIRD_PARTY_NOTICES.md` and this disclaimer, and do
+not represent game assets as MIT-licensed content.
+
+### 9. Rights claims and takedown
+
+Rights holders who believe this project infringes their rights may contact us
+via GitHub Issues. We will remove the relevant content or stop distribution
+after verification.
+
+### 10. Changes
+
+This disclaimer may change with project updates; the latest version in the
+repository prevails.

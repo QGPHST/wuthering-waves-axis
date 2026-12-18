@@ -1,7 +1,7 @@
 # NOTICE · 授权与素材说明
 
 > 非官方声明、商标、使用风险、责任限制与下架流程见
-> [DISCLAIMER.md](DISCLAIMER.md)。
+> [README.md](README.md#免责声明) 的「免责声明」章节。
 
 ## 1. 代码许可
 
@@ -50,7 +50,7 @@ Electron / Chromium 的许可证文件随应用一同分发。
 ## 6. 分发与贡献
 
 重新分发源码或安装包时，请保留 `LICENSE`、`NOTICE`、
-`THIRD_PARTY_NOTICES.md` 与 `DISCLAIMER.md`，并确保不将游戏素材宣称为
+`THIRD_PARTY_NOTICES.md` 与 README 中的免责声明，并确保不将游戏素材宣称为
 MIT 授权内容。
 
 提交游戏素材即表示贡献者确认有权提供该素材，并同意按本 NOTICE 的范围使用；

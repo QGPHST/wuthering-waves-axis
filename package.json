@@ -84,7 +84,6 @@
     "extraResources": [
       "LICENSE",
       "NOTICE",
-      "DISCLAIMER.md",
       "THIRD_PARTY_NOTICES.md"
     ],
     "win": {

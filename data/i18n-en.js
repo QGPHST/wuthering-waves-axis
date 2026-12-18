@@ -859,7 +859,7 @@ const I18N_EN_UI = {
   "鸣潮可视化排轴器 ·": "Wuthering Waves Axis Planner ·",
   "一款桌面端鸣潮（Wuthering Waves）排轴辅助工具，把「启动轴 ×1 + 循环轴 ↻」的节奏可视化，配合透明悬浮窗在实战中按步骤提示。": "A desktop rotation planner for Wuthering Waves that visualizes the \"Startup ×1 + Loop ↻\" rhythm and follows your steps in combat through a transparent overlay.",
   "角色数据、机制与技能图标均为本地静态资源，程序只做展示与提示，不读取游戏进程。": "Character data, mechanics and skill icons are local static assets. The app only displays prompts and never reads the game process.",
-  "非官方粉丝工具，与库洛游戏无关联；游戏素材版权归原权利人所有。使用风险与责任限制详见 DISCLAIMER，授权范围见 NOTICE 与 THIRD_PARTY_NOTICES.md。": "An unofficial fan tool, not affiliated with Kuro Games. Game assets remain the property of their respective owners; see DISCLAIMER for usage risk and liability, and NOTICE / THIRD_PARTY_NOTICES.md for licensing.",
+  "非官方粉丝工具，与库洛游戏无关联；游戏素材版权归原权利人所有。免责声明见 README，授权范围见 NOTICE 与 THIRD_PARTY_NOTICES.md。": "An unofficial fan tool, not affiliated with Kuro Games. Game assets remain the property of their respective owners; see the Disclaimer section in README, and NOTICE / THIRD_PARTY_NOTICES.md for licensing.",
   "只做窗口展示，不注入游戏、不模拟输入、不注册全局热键。": "Window display only: no game injection, no simulated input, no global hotkeys.",
   "输入跟随为可选只读监听（默认关闭），不拦截、不吞键。": "Input following is an optional read-only listener (off by default) that never intercepts or swallows keys.",
   "悬浮窗支持背景 / 内容 / 指针透明度、等比缩放与锁定穿透。": "The overlay supports background/content/pointer opacity, proportional scaling and click-through locking.",

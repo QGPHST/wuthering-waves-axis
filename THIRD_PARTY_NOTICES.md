@@ -42,4 +42,4 @@
 `node_modules/<包名>/`；也可在 npm registry 对应版本页面查看原文。
 
 本项目自身代码的许可见根目录 `LICENSE`，游戏素材与授权范围见 `NOTICE`，
-商标、使用风险与责任限制见 `DISCLAIMER.md`。
+商标、使用风险与责任限制见 `README.md` 的「免责声明」章节。

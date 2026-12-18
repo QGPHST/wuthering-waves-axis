@@ -214,7 +214,6 @@ wuthering-waves-axis/
 ├── index.html           主入口
 ├── LICENSE              代码 MIT 许可证
 ├── NOTICE               素材版权与授权范围说明
-├── DISCLAIMER.md        非官方、商标、使用风险与责任限制
 ├── THIRD_PARTY_NOTICES.md 第三方依赖与字体许可证说明
 ├── changelogs/          分版本更新记录 (0.1.0 / 0.1.1 / 1.0.0 / 1.0.1 / 1.0.2，索引见 README)
 ├── package.json         Electron / electron-builder 配置
@@ -393,79 +392,6 @@ App.init();
 
 ## 开发说明
 
-### 本地调试
-
-```bash
-# 只需要打开 index.html 就行（推荐用 VSCode Live Server 插件）
-
-# 手动校验 JS 语法
-node --check data/constants.js
-node --check data/mechanics.js
-node --check data/characters.js
-node --check data/character-kits.js
-node --check data/character-index.js
-node --check js/theme.js
-node --check js/main.js
-# ...
-```
-
-### 测试
-
-```bash
-npm test              # 单测 + Electron 集成测试（合计 1605 项）
-npm run test:report   # 运行全量测试并写入 test-output-<时间戳>.txt（发布记录从当前代码生成）
-npm run lint          # ESLint（js / overlay / desktop / server / tests / tools）
-npm run test:coverage # c8 单测覆盖率门槛（lines/statements/functions ≥80%，branches ≥70%）
-npm run verify        # lint + coverage + 全量测试 + 性能预算
-npm run test:perf     # 性能预算（首屏 / 200 步滚动帧率 / 主进程+渲染进程内存；本地 250MB，CI 280MB；报告另列 GPU / Utility / 全部进程）
-npm run data:pack     # 由 data/characters.js 生成内置角色包（改角色数据后运行）
-npm run test:unit     # 轴文件单测（137 项，不需要 GUI）
-npm run test:unit:runtime  # 状态机单测（194 项，含双段播放 / P3 键位 / 长按派生 / 预输入 / 超时 / 忽略并继续 / 循环回卷与手动末步回卷 / 轴级覆盖 / 鼠标队伍栏切人）
-npm run test:unit:share    # 分享链接编解码单测（41 项，含 v3 往返与 v1/v2 兼容）
-npm run test:unit:update   # 版本检查单测（67 项，含本机回环 HTTP 清单 / HTTP 拒绝 / 重定向 / 异常格式）
-npm run test:unit:team     # 鼠标队伍栏槽位识别（18 项）
-npm run test:unit:overlay  # 多屏 / DPI 位置计算（11 项）
-npm run test:unit:kits     # 角色机制数据完整性（38 项）
-npm run test:unit:mechanics # 机制判定口径（50 项：异常白名单 / 开大门槛 / 偏谐 / 同奏 / 骇破）
-npm run test:unit:data     # 角色基础数据校验（25 项：id / 属性 / 武器 / roles / E・R CD / 异常标记）
-npm run test:unit:pack-sync # 角色数据与内置角色包同步（4 项）
-npm run test:unit:recommend # 配队推荐评分与配队库联动（30 项）
-npm run test:unit:teams    # 社区配队库（23 项：118 支队伍 / 梯队 / 组合查询 / 前向兼容）
-npm run test:unit:team-axis # 每队一份轴（55 项：快照 / 空轴 / 归一化 / 存档层）
-npm run test:unit:recorder # 操作录制（95 项：切人链 / 长按重击 / 鼠标按键 / F9 停止 / 时长 / 上限 / record-ipc 编排）
-npm run test:unit:axis-files # 轴文件目录（43 项：目录解析 / 默认与自定义目录读写 / 损坏与超大文件 / 路径穿越 / 重名去重 / 目录不可用）
-npm run test:unit:api      # 后端健康检查（12 项：file:// 离线 / 失败后可恢复 / 并发去重 / 完成后释放）
-npm run test:unit:i18n-dom # i18n DOM（46 项：文本与属性翻译 / 跳过规则 / 动态改值 / 中英还原 / 存储异常 / 异常角色数据）
-npm run test:unit:settings # 设置持久化（49 项：默认值 / 落盘 / 损坏回退 / v1–v3 迁移 / 字段清洗 / 写入失败）
-npm run test:unit:contract # 模块契约（18 项：重复 id / DOM 引用 / 脚本顺序 / CSP / esc() / 模块导出）
-npm run test:unit:deps     # 依赖图（4 项：相对 require 可解析 / 无环 / 入口可达 / IPC 不反向依赖 main）
-npm run test:unit:server-security # 后端安全（26 项：Host / 同源 Origin / 预检 / 静态白名单 / 畸形 URL / 版本接口 / v4 分享）
-npm run test:e2e      # Electron 集成测试（悬浮窗 166 项，会短暂弹出一次悬浮窗）
-npm run test:e2e:main # 主窗口集成测试（111 项：导航 / 动作栏拖拽 / 队伍 / 空槽位推荐 / 长按拖拽头像与预览转义 / 队伍轴联动 / 轴编辑 / 轴编辑 ✕ 只关面板 / 轴文件与自定义目录 / 分隔条 / 操作录制 / 保存队伍轴 / 悬浮窗播放与锁定快捷键 / 设置折叠动画 / 目标轴长与图标风格跨窗口同步 / 保存状态与导入回滚）
-```
-
-- `tests/unit/axis-file.test.js` —— 轴文件校验 / v1–v3→v4 迁移 / 启动轴+循环轴 / 默认键位 / `holdMs` / `hint` / 轴级 `settings`
-- `tests/unit/axis-runtime.test.js` —— 状态机：双段播放（启动轴只走一遍 → 循环轴循环并立即回卷）/ 倒计时 / 按键匹配 / 按住不重复 / 组合键 / 按错反馈 / 忽略并继续 / 循环回卷与可选倒计时 / 手动末步「下一步」回到第 1 步 / 安全模式计时 / P3 键位重映射 / 重击长按与长按派生 / 预输入 / 超时 / 宽松模式 / 轴级覆盖
-- `tests/unit/share.test.js` —— 双段哈希链接往返（v3：自定义按键 / 提示 / 重击阈值 / 注释推进 / 轴级设置 / 变量 / 条件 / 循环轮数 / 步骤时长 / 锚点 / setVar）与 v1 / v2 旧链接兼容
-- `tests/unit/updater.test.js` —— 版本号归一化与比较 / 下载地址过滤 / 本地 HTTP 清单（有更新、无更新、404、非法 JSON、重定向、连接失败）
-- `tests/unit/team-slot.test.js` —— 队伍栏三槽比例 / 命中半径 / 多屏偏移 / 配置钳制
-- `tests/unit/overlay-position.test.js` —— 位置比例归一化 / 分辨率变化恢复 / 工作区钳制 / 旧配置回退
-- `tests/unit/character-kits.test.js` —— 角色机制数据：61 角色全覆盖 / id 一一对应 / 解放与延奏非空 / 属性归属（景燃热熔、菲比衍射）/ E・R CD 与默认回落
-- `tests/unit/dom-contract.test.js` —— 模块契约：HTML 无重复 id / `getElementById` 的 id 均存在 / `<script src>` 文件均存在 / `js`、`data` 全部被引入 / 数据脚本先于业务脚本 / `main.js` 最后 / 每个 IIFE 模块只声明一次 / 跨模块调用的方法必须已导出
-- `tests/unit/team-axis.test.js` —— 每队一份轴：快照深拷贝 / 空轴判定 / 缺字段归一化 / 步骤上限 / 设置白名单 / localStorage 存档层（空轴删键、损坏回退、无存储与写入异常兜底）
-- `tests/unit/recorder.test.js` —— 操作录制：起始角色选择 / 切人链 / 长按重击 / 鼠标按键 / 自定义键位 / 时长钳制 / 自动重复过滤 / 200 步上限 / 取消与结束，以及 record-ipc 编排（悬浮窗开关、监听启停、失败回滚、结果回传、控制区点击不写轴）
-- `tests/unit/axis-files.test.js` —— 轴文件目录：目录解析与回退 / 默认与自定义目录的 list・read・save / 损坏 JSON 与超大文件 / 路径穿越 / 重名去重与 overwrite / 文件名清洗 / 目录不可用
-- `tests/unit/api.test.js` —— 后端健康检查：`file://` 直接离线 / 首次失败后再次调用可恢复 / 并发只发一次请求 / 请求结束后释放去重标记
-- `tests/unit/i18n-dom.test.js` —— i18n DOM：文本与 `title / placeholder / aria-label` 翻译 / `script` 与 `data-i18n-skip` 跳过 / 动态改值后重新翻译 / 切回中文还原 / localStorage 异常 / 异常角色数据合并不报错
-- `tests/unit/desktop-settings.test.js` —— 设置持久化：默认配置 / 深拷贝 / patch 落盘与读回 / 损坏 JSON 回退 / v1–v3 迁移 / 旧键位迁移 / 非法字段清洗 / 写入失败兜底
-- `tests/unit/server-security.test.js` —— 本地后端安全：本机 Host 放行 / 非回环 Host 与端口不匹配拒绝 / 跨站与 `null` Origin 拒绝 / 仅同端口回环 Origin 放行 / ACAO 回显 / 静态资源白名单（store.json、.git 等 403）/ 畸形 URL 返回 400 / 版本接口与 v4 分享字段 / CSP 与安全响应头
-- `tests/e2e/overlay.test.js` —— 一体化悬浮窗置顶 · 打开默认可调态 · 指针对齐 · 整面板背景 · 整体缩放（顶栏与卡片同比放大、窗口拉伸同步、指针误差 <1px）· peek 全透明 · 双段分界与阶段徽标 · P2 倒计时与反馈 · 临时隐藏快捷键与 👁 按钮 · 步骤提示文案 · 多屏位置记忆（含比例与 scaleFactor）· 设置钳制与落盘（含关闭动画 / 隐藏角色名）· 卡片间向右小三角与指针双箭头 · 锁定态指针键帽贴合卡片；使用临时 `userData`，不碰真实配置
-
-> 集成测试用 Electron API 断言参数与渲染层，但 `getBackgroundColor()` 回读会丢 alpha，
-> 「画面上是否真的透明」仍需肉眼确认一次（见设计文档 P0 状态说明）。
->
-> 版本变更见 [`CHANGELOG.md`](CHANGELOG.md)；逐版本完整记录见 [`changelogs/`](changelogs/README.md)。
-
 ### 加新角色
 
 编辑 `data/characters.js`，在对应属性的 FIVE_STAR 或 FOUR_STAR 数组里加一条：
@@ -526,61 +452,6 @@ npm run dist:source  # 源码发布包 → dist/WWAxis-1.0.2-source.zip（不含
 4. 推送：`git push origin feature/your-feature`
 5. 提 PR
 
-### 规范
-
-- 用 `const` / `let`，不用 `var`
-- 模块用 IIFE 暴露单一全局（`App`、`AppShell`、`AppStepPanel`、`AppOverlay`、`AppRoster`、`AppSettings`、`AppAxisIO`、`AppExport`、`InputCapture`、`Timeline`、`AxisFile`、`Share`、`Storage`、`Simulator`、`Recommend`、`Api`、`Theme`）
-- 单文件有效代码 ≤ 500 行：当前最大为 `app-teams.js` 500 行、`js/main.js` 471 行、`app-shell.js` 455 行、`app-settings.js` 454 行、`app-roster.js` 433 行；角色 tooltip 已独立到 `app-roster-tooltip.js`，`structure-budget` 单测守住红线（见 `更新计划.md`）
-- 角色数据必填字段：`id name rarity element weapon`，`role` 与 `roles` 至少提供一个；`[marks] [notes] [systems] [aliases] [forms] [version] [tier]` 可选；E / R 冷却统一写在 `CHARACTER_CD_ROWS`；`rotation/skills/kit` 等其余字段由 `character-index.js` 自动补全或从 `character-kits.js` 挂载
-- 版本变更：在 `changelogs/` 新增对应 `版本号.md`，同步 `CHANGELOG.md`、`package.json` 版本号与 `更新路线图.md` 基线
-
----
-
-## 规划路线图
-
-> 按版本号维护的长期路线见 [`更新路线图.md`](更新路线图.md)，到 **1.2.0** 的可执行计划见 [`更新计划.md`](更新计划.md)；当前已完成到 **1.0.2**，下面保留最初的阶段规划。
-
-### P1 · 体验增强
-
-- [x] 角色头像 / 技能图标（61 个头像 + 61 套技能目录，普攻图标已全量补齐；重击默认复用普攻并加「重」角标，奥古斯塔已补独立重击与多形态图标；缺图自动回退到 `assets/icons/actions/` 的动作 SVG）
-- [x] 轴导出为文本 / 图片（.txt / Canvas 生成 PNG）
-- [x] 角色详情 tooltip（悬停弹层显示全部 marks / notes）
-- [x] 按武器 / 主C / 副C / 辅助 / 治疗过滤角色
-
-### P2 · 机制可视化
-
-- [x] CD 可视化（时间轴模式，横轴秒数）
-- [x] 效应叠加模拟（选轴 → 模拟执行 → 实时显示层数 / 变奏条）
-- [x] 满变奏切提示（switch 步骤标记 ✅/⚠️）
-- [x] 偏谐互斥警告（轴里同时有震谐和集谐 → 提示）
-
-### P3 · 配队辅助
-
-- [x] 配队推荐（选 1-2 个 → 推荐队友，含理由标签）
-- [x] 队伍效应协同可视化（6 效应覆盖网格 + 偏谐体系提示）
-
-### P4 · 可选
-
-- [x] Electron 双窗口：主窗口 + 透明悬浮窗（`desktop/` + `overlay/`，**只展示，不交互游戏**）
-- [x] 分层透明 / 缩放 / 位置记忆 / 指针锁定（见 `设计文档.md` P0；实现完成，2 项人工验收待确认：实际视觉透明、锁定态穿透手感）
-- [x] 规则版「生成推荐轴」（本地启发式，非 LLM；接入 LLM 需自行配置 API Key）
-
-### P5 · 桌面实时配合
-
-- [x] `.wwaxis` 轴文件：导出 / 导入 / 拖拽 / 校验 / v1–v3 迁移 / v4 条件字段 / 降级导出（见 `设计文档.md` P1）
-- [x] 轴库一键「载入悬浮窗」；悬浮窗键帽优先读取轴文件里的 `input`
-- [x] 键鼠只读监听 + 自动推进（P2，uiohook-napi；默认开启识别键鼠，失败自动降级计时播放）
-- [x] 鼠标点击游戏队伍栏切人：物理坐标经 `screenToDipPoint` 换算，按显示器比例识别 1/2/3 号位，位置 / 间距 / 半径可调（P2）
-- [x] 自定义键位 / 重击长按 / 超时推进 / 按错三档 / 循环倒计时开关 / 多屏与 DPI 位置比例恢复 / 临时隐藏快捷键（P3）
-- [x] 步骤级按键 / 多键容错 / 提示编辑；超时 / 按错反馈（含忽略并继续）可按轴覆盖（P3）
-- [x] 悬浮窗关闭动画 / 隐藏角色名；循环回卷倒计时可选（默认立即回到循环轴第 1 步）（P3）
-- [x] exe 实际出包：`dist/WWAxis-0.1.0-portable.exe` / `dist/WWAxis-0.1.0-setup.exe`，本机启动与后端端口验证通过（P4）
-- [x] 首次启动引导 / 安全模式说明（P4）
-- [x] 安装版完整流程验证：NSIS 静默安装（默认目录 / 自定义目录）→ 安装后启动与 3789 监听正常 → 卸载退出码 0，程序文件、快捷方式、卸载注册表项均清除（P4；仅安装目录本身保留为空目录）
-- [x] 版本检查 / 更新提示：设置里填写 `update.json` 清单地址（或环境变量 `WWAXIS_UPDATE_URL`），启动后 24 小时节流检查，仅提示 + 打开下载页，不自动下载 / 不自动安装（P4）
-- [x] 已决定不做正式代码签名（项目仅分享；未签名分发，提供 SHA256 校验）
-- [ ] 自定义 exe 图标（可选）
-
 ---
 
 ## 技术栈
@@ -607,11 +478,6 @@ npm run dist:source  # 源码发布包 → dist/WWAxis-1.0.2-source.zip（不含
 版权归 **库洛游戏（Kuro Games）** 所有，**不在 MIT 授权范围内**，仅用于个人
 学习、排轴交流等非商业用途，不得单独提取或再分发。完整说明见 [NOTICE](NOTICE)。
 
-「鸣潮」「Wuthering Waves」等名称与标识是其权利人的商标；本项目是**非官方
-粉丝工具**，与库洛游戏无隶属、合作或背书关系。
-
-使用风险、账号条款、无担保与责任限制见 [DISCLAIMER.md](DISCLAIMER.md)。
-
 第三方依赖与 Electron / Chromium 的许可证见
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)；项目不附带字体文件，界面使用
 系统已安装字体。
@@ -619,3 +485,71 @@ npm run dist:source  # 源码发布包 → dist/WWAxis-1.0.2-source.zip（不含
 项目代码、数据模型与机制表均为独立实现，未使用任何第三方排轴工具或游戏的源代码。
 
 **素材版权**：角色头像、技能图标、属性 / 武器 / 键帽图标版权归库洛游戏（Kuro Games）所有，来源于游戏内素材与社区公开资料，仅用于个人学习与非商业的排轴交流。若权利人提出异议，请删除对应素材。
+
+---
+
+## 免责声明
+
+> 本节是独立于代码许可证（`LICENSE`）与素材说明（`NOTICE`）的免责声明。
+> 使用、复制、分发或修改本项目前，请阅读本节。
+
+### 1. 非官方粉丝工具
+
+本项目是**非官方、非营利的粉丝作品**，与库洛游戏（Kuro Games）及其关联公司
+无隶属、合作、赞助或背书关系。项目名称、界面与文档不代表官方立场。
+
+### 2. 商标声明
+
+「鸣潮」「Wuthering Waves」「库洛游戏」「Kuro Games」及相关名称、标识是其
+权利人的商标或注册商标。本项目仅在说明兼容对象时以描述性方式使用这些名称，
+不主张任何商标权利。
+
+### 3. 游戏素材与数据
+
+`assets/` 下的 PNG 游戏素材（角色头像、技能图标、属性 / 武器 / 键帽图标）
+以及 `data/` 中的角色名称、技能名称、机制与数值描述，权利归库洛游戏或原
+权利人所有。
+
+这些内容**不在 MIT License 范围内**，仅用于个人学习、排轴交流等非商业用途；
+不得单独提取、再分发或用于商业产品。若权利人提出异议，请删除对应素材 / 数据。
+
+### 4. 使用风险与游戏条款
+
+本项目只做窗口展示与只读输入提示，不注入游戏、不修改游戏文件、不读取游戏
+内存、不模拟输入、不绕过反作弊。但使用任何第三方工具都可能违反游戏的用户
+协议或服务条款，并存在账号被限制的风险。
+
+你应自行确认使用场景符合当地法律与游戏条款；因使用本项目产生的账号、设备、
+数据或其它损失，由使用者自行承担。
+
+### 5. 无担保
+
+本项目按「现状」提供，不附带任何明示或暗示的担保，包括但不限于适销性、
+特定用途适用性与不侵权担保。游戏版本更新、反作弊策略变化、系统环境差异都
+可能导致功能失效或显示异常。
+
+### 6. 责任限制
+
+在法律允许的最大范围内，作者与贡献者不对因使用或无法使用本项目而产生的
+任何直接、间接、偶然、特殊或后果性损失承担责任。
+
+### 7. 第三方依赖与字体
+
+Electron / Chromium / Node.js / electron-updater / uiohook-napi 等遵循各自
+许可证，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。项目不附带
+字体文件，界面使用系统字体，字体许可归各自权利人。
+
+### 8. 分发与修改
+
+你可以在遵守 `LICENSE`（代码）、`NOTICE`（素材与数据）与本声明的前提下分发
+或修改本项目。重新分发时请保留 `LICENSE`、`NOTICE`、`THIRD_PARTY_NOTICES.md`
+与本声明，不得将游戏素材宣称为 MIT 授权内容。
+
+### 9. 权利主张与下架
+
+如权利人认为本项目内容侵犯其权利，可通过 GitHub Issues 联系。
+我们会在核实后删除相关内容或停止分发。
+
+### 10. 声明更新
+
+本声明可能随项目更新调整，以仓库中的最新版本为准。
