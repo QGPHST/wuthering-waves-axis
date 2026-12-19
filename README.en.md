@@ -2,6 +2,10 @@
 
 > Rotation planner for **Wuthering Waves**. Zero-runtime-dependency frontend, optional local backend and Electron desktop overlay. Each rotation can be split into a **startup axis (play once)** and a **loop axis (repeat)**.
 >
+> **1.0.3 (2026-12-19)**: 61/61 echo skill icons (`echo.png`, 128×128) and 507 skill PNGs total (~3.2 MB); universal Dodge / Jump icons and slim keycaps switched to in-game PNGs (`assets/icons/actions/dodge.png` / `jump.png`, `assets/icons/keys/key-space.png` / `key-shift.png`; both Shift and RMB trigger Dodge); live main-window FPS capsule in the top bar (`#topbar-fps`, rAF refreshed every 500 ms); new **Graphics / Performance** settings section with `app.gpuMode` = `auto` / `no-raster` / `compat` (applied before `app.whenReady()`, restart required; CLI `--ww-low-gpu-mem` / `--disable-gpu-rasterization` and `--ww-compat-gpu` / `--disable-gpu`; `--disable-gpu` is kept only as a driver / black-screen / RDP / VM fallback); P0/P1 memory work (30 s idle recycling of a hidden/closed overlay, windowed long-axis rendering beyond 80 steps, lazy images, slim overlay data packs, no-op translation observer in Chinese mode, deduplicated timeline history strings, 1x export for >120 steps); modules split further (`app-settings-gpu.js`, `app-teams-data.js`) so every module stays ≤500 effective lines; **1659 tests pass** (1349 unit + 310 Electron: overlay 176 / main 134); latest clean perf run: 96 ms first paint / 239.6 fps at 200 steps / 240.7 MB budgeted memory (`--disable-gpu-rasterization`: 230.6 fps, GPU private 242.8 → 158.1 MB).
+>
+> **1.0.3 fixes** Team imports preserve existing rotations. Switching teams saves the destination draft immediately. Exports and overlay playback retain v4 settings. A split that would exceed 200 loop steps leaves the original rotation intact. Drafts keep character slots while a pack is unavailable.
+>
 > **1.0.2 maintenance (2026-12-14)**: Electron 45 + electron-builder 26, backend Host/Origin same-origin checks, static-asset allowlist and CSP hardening, 128px avatars, isolated performance-benchmark userData, long-axis windowed rendering + roster avatar lazy loading (local memory median ~224MB, post-GC steady state); local 250MB / CI 280MB budgets (the budget covers Browser + Tab working set; the report also lists GPU / Utility / other processes and the total working set across all processes, which is not the app's overall footprint); share links upgraded to v3 (v4 variables/conditions/loopCount/step durations preserved), dynamic HTML escaped with CSP enabled, desktop IPC sender checks / navigation blocking / HTTPS-only update URLs; **1605 tests pass**; overlay now defaults to a music popup-style skin (`overlay/skin.css` design tokens, `overlay.css` as the structure layer, switchable via `data-skin`); locked overlay hides all persistent controls, at 0 background only the skill track remains, and hovering for 1s reveals the unlock button. Next-step guidance highlights the next card with an accent border and a right-pointing connector triangle, adds inward arrows to the pointer bars, and keeps the pointer bars, keycap label and countdown vertically aligned with the current card in every layout. A 2026-12-15 full logic, structure and memory audit fixed recording concurrency, cross-window sync, backup rollback and listener cleanup issues. Pre-release hardening added truthful save-status feedback and failure handling, transactional save/import rollback, deduplicated autosave, ESLint + c8 coverage gates + a dependency-graph test in CI, and refactors for `runtime-controller`, IPC registration and recommendation scoring (`desktop/main.js` is now 85 effective lines).
 
 ---
@@ -37,9 +41,9 @@ Without the backend, the frontend falls back to localStorage automatically.
 ```bash
 npm install
 npm start            # dev: embedded backend + always-on-top overlay
-npm run dist         # portable exe → dist/WWAxis-1.0.2-portable.exe
-npm run dist:setup   # installer   → dist/WWAxis-1.0.2-setup.exe
-npm run dist:source  # clean source zip → dist/WWAxis-1.0.2-source.zip
+npm run dist         # portable exe → dist/WWAxis-1.0.3-portable.exe
+npm run dist:setup   # installer   → dist/WWAxis-1.0.3-setup.exe
+npm run dist:source  # clean source zip → dist/WWAxis-1.0.3-source.zip
 ```
 
 > The repo does not include `node_modules`; `dist` is generated locally with the commands above.
@@ -73,9 +77,11 @@ npm run dist:source  # clean source zip → dist/WWAxis-1.0.2-source.zip
 - **Overlay playback**: 3-2-1 countdown → startup axis once → seamless loop axis (continues immediately at loop step 1 by default; optional 3s restart countdown); manual Next on the last loop step wraps back to step 1; **customizable overlay hotkeys (default F7 / F6 / F5) start-pause, lock-unlock and temporary hide** — F1–F24 alone or any key with Ctrl / Alt / Shift, clear an input in Settings to disable, registered only while the overlay is visible; read-only input follow by default (E / Q / LMB / 1-3) with wrong-key shake, one-click switch to safe timed mode in the action bar
 - **Keybinds & feel**: capture custom keys, step-level `input` override, up to 3 extra inputs (`inputs`, keyboard or mouse), one-click F10 manual confirmation (for skills whose release cannot be detected), and `hint`; heavy attack via long-press (default 0.3s), 200ms input buffer; universal Dodge (Shift / RMB) and Jump (Space) actions for every character; timeout advance and mismatch feedback (warn / loose / ignore-and-advance) global or per-axis; temporary hide via the overlay hotkey (default F5, rebindable / clearable) or the 👁 button in any mode
 - **Mouse team-slot switch**: optional read-only click detection on the in-game team bar; clicking slot 1/2/3 is treated as the matching switch key, with adjustable x / y / gap / radius and a cursor test button
-- 61 character avatars + 61 skill icon sets included; heavy attacks reuse the basic-attack icon with a badge unless a character has a registered dedicated icon (Augusta does, plus multi-stage icons); missing icons fall back to action SVGs / text
+- 61 character avatars + 61 skill icon sets included (507 PNGs; `normal.png` 61/61, `echo.png` 61/61 at 128×128); heavy attacks reuse the basic-attack icon with a badge unless a character has a registered dedicated icon (Augusta does, plus multi-stage icons); universal Dodge / Jump use in-game PNG icons (`assets/icons/actions/dodge.png` / `jump.png`) and slim keycap icons (`assets/icons/keys/key-space.png` / `key-shift.png`) are PNGs too, with Shift and RMB both triggering Dodge; missing icons fall back to action SVGs / text
 - **Collapsible roster**: character list grouped by element or rarity (toggle at sidebar top), categories collapsed by default with remembered state; serif display names, sans-serif weapon labels, and self-drawn gold/purple star badges
 - **Themes**: light by default; 6 presets (薄雾 / 薄荷 / 晨曦 / 樱雾 / 石墨 / 深夜) plus custom base color and accent color
+- **Live FPS**: top-bar capsule (`#topbar-fps`) shows the main window's real-time frame rate (rAF sampled every 500 ms; skips stale samples after returning from the background)
+- **Graphics / Performance**: Settings → 图形 / 性能 selects the GPU rendering mode — `auto` (default hardware acceleration, recommended), `no-raster` (disables GPU rasterization to lower GPU committed memory, slightly lower scroll FPS) or `compat` (`--disable-gpu`, only for driver issues / black screen / RDP / VM); stored as `app.gpuMode`, applied before `app.whenReady()`, takes effect after restart; CLI `--ww-low-gpu-mem` / `--disable-gpu-rasterization` and `--ww-compat-gpu` / `--disable-gpu` are also supported
 - **Hierarchical action bar**: first-level save / show overlay / overlay settings / axis library; 队伍 and 文件 dropdowns hold the rest (including clear axis); header blends into the page background
 - Filters by role (main / sub / support / healer), weapon, rarity (collapsible filter panel with active-count badge), hover tooltip with tags & notes
 
@@ -100,7 +106,7 @@ wuthering-waves-axis/
 ├── LICENSE               # MIT license for code
 ├── NOTICE                # asset copyright and license scope
 ├── THIRD_PARTY_NOTICES.md # third-party dependencies and font licenses
-├── changelogs/           # per-version changelogs (0.1.0 / 0.1.1 / 1.0.0 / 1.0.1 / 1.0.2, see README)
+├── changelogs/           # per-version changelogs (0.1.0 / 0.1.1 / 1.0.0 / 1.0.1 / 1.0.2 / 1.0.3, see README)
 ├── package.json          # Electron / electron-builder config
 ├── css/style.css         # theme + 6-element palette
 ├── data/                 # data layer
@@ -109,24 +115,28 @@ wuthering-waves-axis/
 │   ├── characters.js     # 61 raw character entries + CHARACTER_META
 │   ├── character-kits.js # 61 kit summaries (liberation / outro / core)
 │   ├── i18n-en.js        # English names / notes / mechanics / kit summaries
+│   ├── i18n-en-overlay.js# slim overlay English pack (no kit summaries)
 │   ├── i18n-en-base.js   # base UI strings (nav / settings / dialogs)
+│   ├── overlay-data.js   # slim character table for the overlay
+│   ├── teams.js          # curated 118-team library
 │   └── character-index.js# default fill-in + lookups
 ├── assets/
 │   ├── avatars/          # 61 avatars (128px)
-│   └── skills/           # 61 skill icon sets
+│   ├── skills/           # 61 skill icon sets (507 PNGs; normal 61 / echo 61)
+│   └── icons/            # elements / weapons / PNG keycaps / actions (dodge & jump PNG + action SVGs)
 ├── server/
 │   ├── server.js         # zero-dependency Node backend
 │   └── data/store.json   # axis library / share codes (runtime)
 ├── desktop/
-│   ├── main.js           # Electron main process (backend + startup)
+│   ├── main.js           # Electron main process (backend + startup + early GPU switches before ready, 108 effective lines)
 │   ├── runtime-controller.js # input follow / mouse team switching / runtime control
 │   ├── ipc/              # IPC groups (register-all.js sender checks; axis-files/ submodules)
-│   ├── window-manager.js # main window + transparent overlay
+│   ├── window-manager.js # main window + transparent overlay (position memory, 30s idle recycling)
 │   ├── axis-runtime.js   # two-phase playback state machine (pure Node)
 │   ├── input-monitor.js  # read-only key/mouse hook (optional, fallback)
 │   ├── team-slot.js      # team-bar click → slot 1/2/3 (pure logic)
 │   ├── overlay-position.js # normalized multi-display position (pure logic)
-│   ├── settings.js       # overlay / keymap / play / input-follow / update persistence
+│   ├── settings.js       # overlay / keymap / play / input-follow / app.gpuMode / update persistence
 │   ├── updater.js        # update.json manifest check (pure Node, no auto-install)
 │   ├── main-preload.js   # main-window bridge
 │   └── overlay-preload.js# overlay bridge
@@ -135,7 +145,7 @@ wuthering-waves-axis/
 │   ├── overlay.css       # structure layer (panel / transparency / track / pointer layout)
 │   ├── skin.css          # visual skin tokens (default music popup-style skin, --ov-* variables)
 │   ├── core.js           # shared state / DOM / normalization / scaling
-│   ├── render.js         # step cards + incremental track rendering
+│   ├── render.js         # step cards + incremental track rendering (windowed ±24 steps beyond 80, lazy images)
 │   ├── pointer.js        # short-bar pointer, keycap label, alignment
 │   ├── play.js           # preview playback / runtime bridge / status / cue
 │   ├── edit-bar.js       # edit bar, lock, peek, layout & axis switching
@@ -143,13 +153,16 @@ wuthering-waves-axis/
 ├── js/
 │   ├── axis-file.js      # .wwaxis v4 / validation / default keys / v1-v3 migration
 │   ├── main.js           # app assembly (team / axis name / draft / event bus)
-│   ├── app-shell.js      # shell (DOM cache / toast / status bar / modals / first run / Esc)
+│   ├── app-shell.js      # shell (DOM cache / top-bar live FPS / toast / status bar / modals / first run / Esc)
 │   ├── app-step-panel.js # inspector (step detail / per-step key capture / warnings)
 │   ├── app-overlay-bridge.js # desktop overlay (show-hide / axis push / play mode)
 │   ├── app-files.js      # axis file manager (lists / changes folder / deletes / adds / imports)
 │   ├── theme.js          # theme presets + derived palette + custom colors (head-loaded)
 │   ├── app-roster.js     # roster / collapsible categories / detail / groups / skills
-│   ├── app-settings.js   # settings / keymap / playback / per-axis overrides
+│   ├── app-settings.js   # settings / keymap / playback / per-axis overrides (GPU mode delegates to app-settings-gpu.js)
+│   ├── app-settings-gpu.js # settings: GPU rendering mode read / save (auto / no-raster / compat, restart required)
+│   ├── app-teams.js      # team storage / switching / per-team axis / import-export orchestration
+│   ├── app-teams-data.js # team snapshot / rollback and .wwteam import-export transaction (pure logic)
 │   ├── app-axis-io.js    # save / library / import-export / share
 │   ├── app-export.js     # text / PNG export (dual segment)
 │   ├── input-capture.js  # keyboard/mouse event → axis key name
@@ -161,8 +174,8 @@ wuthering-waves-axis/
 │   ├── storage.js        # localStorage wrapper (dual-segment draft)
 │   └── share.js          # share link encode/decode (v3 + v2/v1 compat)
 └── tests/
-    ├── unit/             # axis-file / axis-runtime / share / updater / team-slot / overlay-position
-    └── e2e/              # Electron overlay integration
+    ├── unit/             # 29 suites (1349 tests) incl. structure-budget / dom-contract / i18n / desktop-settings
+    └── e2e/              # Electron integration (overlay 176 + main window 134 = 310)
 ```
 
 ---

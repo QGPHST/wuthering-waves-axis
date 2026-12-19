@@ -33,7 +33,7 @@ const Storage = (function () {
   }
 
   /* ---------- 草稿 ---------- */
-  // 结构: { startupSteps, loopSteps, team, settings }
+  // 结构: { startupSteps, loopSteps, team, teamId, settings, variables, conditions, loop, loopCount }
   // 旧草稿的 steps 自动迁移到 loopSteps
   function getDraft() {
     const raw = safeGet(KEYS.DRAFT, null);
@@ -49,6 +49,9 @@ const Storage = (function () {
       startupSteps,
       loopSteps,
       team: Array.isArray(draft.team) ? draft.team : [],
+      // undefined 表示旧草稿，null 表示已明确脱离队伍。
+      teamId: typeof draft.teamId === 'string' ? draft.teamId : (draft.teamId === null ? null : undefined),
+      loop: draft.loop !== false,
       settings: draft.settings && typeof draft.settings === 'object' ? draft.settings : null,
       // v4: 变量 / 条件 / 循环轮数
       variables: draft.variables && typeof draft.variables === 'object' ? draft.variables : {},
@@ -57,8 +60,7 @@ const Storage = (function () {
     };
   }
 
-  // data = { startupSteps, loopSteps, team, settings, variables, conditions, loopCount }
-  // 省略 settings / v4 字段时沿用草稿里已有的值（自动保存只带步骤与队伍）
+  // 省略 settings / v4 字段时沿用草稿里已有的值
   function saveDraft(data) {
     const source = data && typeof data === 'object' ? data : {};
     const prev = getDraft();
@@ -66,6 +68,8 @@ const Storage = (function () {
       startupSteps: Array.isArray(source.startupSteps) ? source.startupSteps : [],
       loopSteps: Array.isArray(source.loopSteps) ? source.loopSteps : [],
       team: Array.isArray(source.team) ? source.team : [],
+      teamId: typeof source.teamId === 'string' ? source.teamId : null,
+      loop: source.loop === undefined ? prev.loop : source.loop !== false,
       settings: source.settings === undefined ? (prev.settings || null) : (source.settings || null),
       variables: source.variables === undefined ? (prev.variables || {}) : (source.variables || {}),
       conditions: source.conditions === undefined ? (prev.conditions || []) : (source.conditions || []),

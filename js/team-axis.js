@@ -2,7 +2,7 @@
  * 鸣潮可视化排轴器 · 队伍轴快照（纯逻辑）
  *
  * 每只队伍独立保存一份轴：
- *   { startupSteps, loopSteps, settings, variables, conditions, loopCount }
+ *   { startupSteps, loopSteps, settings, variables, conditions, loop, loopCount }
  *
  * 本模块只做复制 / 归一化 / 空轴判断，供 AppTeams 存取 localStorage，
  * 便于单测覆盖「切换队伍 → 换轴」「新队伍 → 空轴」的边界。
@@ -42,6 +42,7 @@ const TeamAxis = (function () {
       settings: null,
       variables: {},
       conditions: [],
+      loop: true,
       loopCount: 0
     };
   }
@@ -63,6 +64,7 @@ const TeamAxis = (function () {
       settings: normalizeSettings(raw.settings),
       variables,
       conditions,
+      loop: raw.loop !== false,
       loopCount
     };
   }
@@ -84,7 +86,7 @@ const TeamAxis = (function () {
       Object.keys(axis.variables).length);
     const hasConditions = Array.isArray(axis.conditions) && axis.conditions.length > 0;
     const hasLoopCount = Number.isFinite(axis.loopCount) && axis.loopCount > 0;
-    return !(hasSettings || hasVariables || hasConditions || hasLoopCount);
+    return !(hasSettings || hasVariables || hasConditions || hasLoopCount || axis.loop === false);
   }
 
   // localStorage 存档层: { [teamId]: axis }，空轴自动删除键，损坏数据回落空表
@@ -117,6 +119,8 @@ const TeamAxis = (function () {
 
     function set(teamId, raw) {
       if (!teamId) return false;
+      if (raw && [raw.startupSteps, raw.loopSteps].some(list =>
+        Array.isArray(list) && list.length > MAX_STEPS)) return false;
       const axes = loadAll();
       const next = snapshot(raw);
       if (!next || isEmpty(next)) delete axes[teamId];

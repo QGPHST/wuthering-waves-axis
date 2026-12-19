@@ -89,6 +89,13 @@
 
   /* ---------- 启动 ---------- */
 
+  // 轴 / 轨道重建后只翻译会变化的节点; 中文模式直接跳过, 不再整树扫描 document.body
+  function applyCurrentText() {
+    if (typeof I18n === 'undefined' || I18n.getLang() !== 'en') return;
+    [els.track, els.pointerLabel, els.compactKey, els.phaseChip, els.playStatus, els.emptyHint, els.axisName]
+      .forEach(el => { if (el) I18n.apply(el); });
+  }
+
   async function boot() {
     if (typeof I18n !== 'undefined') I18n.init();
     OverlayCore.applyUiScale();
@@ -105,19 +112,18 @@
       window.overlayAPI.onAxis(axis => {
         OverlayRender.renderAxis(axis);
         if (state.editing) OverlayEditBar.refreshAxisList();
-        if (typeof I18n !== 'undefined') I18n.apply(document.body);
+        applyCurrentText();
       });
       if (typeof window.overlayAPI.onLanguage === 'function') {
         window.overlayAPI.onLanguage(lang => {
           I18n.setLang(lang);
-          I18n.apply(document.body);
         });
       }
       if (typeof window.overlayAPI.onIconStyle === 'function') {
         window.overlayAPI.onIconStyle(style => {
           if (typeof setIconStyle === 'function') setIconStyle(style);
           OverlayRender.renderAxis(state.axis, { forceRebuild: true });
-          if (typeof I18n !== 'undefined') I18n.apply(document.body);
+          applyCurrentText();
         });
       }
       // 播放 / 锁定 / 临时隐藏快捷键: 锁定与缩小态没有可点按钮, 由主进程转发
@@ -184,7 +190,7 @@
         if (init && init.iconStyle && typeof setIconStyle === 'function') {
           setIconStyle(init.iconStyle);
         }
-        if (init && Array.isArray(init.packs) && typeof CharacterPacks !== 'undefined') {
+        if (init && Array.isArray(init.packs) && init.packs.length && typeof CharacterPacks !== 'undefined') {
           CharacterPacks.applyAll(init.packs);
         }
         OverlayEditBar.applyOverlaySettings(init && init.settings ? init.settings.overlay : null);
@@ -193,7 +199,7 @@
         OverlayCore.applyUiScale();
         OverlayEditBar.applyCss();
         OverlayRender.renderAxis(init ? init.axis : null);
-        if (typeof I18n !== 'undefined') I18n.apply(document.body);
+        applyCurrentText();
         OverlayEditBar.setEditing(!!(init && init.editing));
         OverlayEditBar.applyCompact(!!(init && init.compact));
         if (init && init.follow) OverlayPlay.applyMonitor(init.follow);

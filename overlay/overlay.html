@@ -117,12 +117,10 @@
     </div>
   </div>
 
-  <!-- 角色数据 + 轴文件模块（复用主窗口同一套） -->
+  <!-- 数据与模块：悬浮窗只加载精简角色表 / 英文数据，不加载完整档案与机制数据 -->
   <script src="../data/constants.js"></script>
-  <script src="../data/mechanics.js"></script>
-  <script src="../data/characters.js"></script>
-  <script src="../data/i18n-en.js"></script>
-  <script src="../data/character-index.js"></script>
+  <script src="../data/i18n-en-overlay.js"></script>
+  <script src="../data/overlay-data.js"></script>
   <script src="../data/i18n-en-base.js"></script>
   <script src="../js/axis-v4.js"></script>
   <script src="../js/step-model.js"></script>
@@ -130,10 +128,10 @@
   <script src="../js/i18n-rules.js"></script>
   <script src="../js/i18n.js"></script>
   <script src="../js/overlay-appearance.js"></script>
-<script src="../js/character-packs.js"></script>
-<script src="../js/image-fallback.js"></script>
-<script src="../js/escape.js"></script>
-<script src="core.js"></script>
+  <script src="../js/character-packs.js"></script>
+  <script src="../js/image-fallback.js"></script>
+  <script src="../js/escape.js"></script>
+  <script src="core.js"></script>
   <script src="render.js"></script>
   <script src="pointer.js"></script>
   <script src="play.js"></script>

@@ -27,34 +27,41 @@ const App = (function () {
   // 当前编辑段（用于判断是否需要重选步骤）
   let lastSegment = 'loop';
   let saveTimer = null;
+  let restoring = true;
 
   // 轴级播放覆盖（null = 跟随设置里的全局值）
   let axisOptions = { timeoutSec: null, ignoreMismatch: null, advanceOnMismatch: null };
 
   // v4 轴级元数据: 变量 / 具名条件 / 循环轮数（随轴保存与导出）
-  let axisMeta = { variables: {}, conditions: [], loopCount: 0 };
+  let axisMeta = { loop: true, variables: {}, conditions: [], loopCount: 0 };
 
   // DOM 引用（由 app-shell 统一缓存后回调赋值）
   let els = {};
 
   /* ---------- 启动 ---------- */
 
-  function init() {
+  async function init() {
     // 原生 select 的展开层无法跟主题，统一换成主题化下拉
     ThemedSelect.init();
     // 设置页分区支持折叠 / 展开动画
     AppCollapse.init();
     els = AppShell.cacheEls();
     initBridges();
+    // 在语言模块第一次重绘角色列表之前完成注册，避免显示可点击但尚未恢复的空队伍。
+    await AppPacks.init({
+      els,
+      toast: AppShell.toast,
+      refreshCharacters: () => {
+        if (!restoring) renderAll();
+      }
+    });
     initModules();
     bindEvents();
     AppEditorLayout.bind();
 
-    // 草稿先装载, 再恢复「使用中队伍」/ 队伍名 / 渲染
+    // 角色包就绪后再恢复队伍和草稿，启动渲染不触发回写。
     loadDraft();
-    if (typeof AppTeams !== 'undefined' && AppTeams.restoreActive) {
-      AppTeams.restoreActive(team);
-    }
+    restoring = false;
     syncAxisName();
 
     renderAll();
@@ -89,9 +96,7 @@ const App = (function () {
 
     AppOverlay.init({
       els,
-      getTeam,
-      getAxisName,
-      getAxisOptions: () => axisOptions,
+      getAxisData: AppAxisIO.currentAxisData,
       getTargetLength: () => AppAxisEditor.getTargetLength(),
       applyAxis: axis => applyAxis(axis),
       toast: AppShell.toast,
@@ -186,10 +191,8 @@ const App = (function () {
     AppAxisIO.init({
       els,
       getTeam: () => team.slice(),
-      setTeam: setTeam,
       getAxisName,
-      getAxisOptions: () => axisOptions,
-      getAxisMeta: () => axisMeta,
+      getAxisSnapshot,
       applyAxis,
       updateBackendStatus,
       markSaved: AppShell.markSaved,
@@ -200,16 +203,14 @@ const App = (function () {
       setOverlayVisible: AppOverlay.setOverlayVisible,
       syncOverlayButton: AppOverlay.syncOverlayButton,
       pushAxisToOverlay: AppOverlay.pushAxisToOverlay,
-      exportAsText: () => AppExport.exportAsText(AppAxisIO.currentAxisData()),
-      exportAsImage: () => AppExport.exportAsImage(AppAxisIO.currentAxisData())
+      exportAsText: AppExport.exportAsText,
+      exportAsImage: AppExport.exportAsImage
     });
 
     // 轴文件管理
     AppFiles.init({
       els,
       getTeam: () => team.slice(),
-      getAxisName,
-      getAxisOptions: () => axisOptions,
       getAxisData: AppAxisIO.currentAxisData,
       toast: AppShell.toast
     });
@@ -256,16 +257,7 @@ const App = (function () {
       onTeamNameChanged: () => syncAxisName()
     });
 
-    // 角色包（外置 JSON 运行时加载）/ 设置备份 / .wwteam 队伍文件
-    AppPacks.init({
-      els,
-      toast: AppShell.toast,
-      refreshCharacters: () => {
-        AppRoster.renderCharList();
-        AppSkillsPanel.render();
-        AppRoster.refreshChainStatus();
-      }
-    });
+    // 设置备份 / .wwteam 队伍文件
     AppBackup.init({ els, toast: AppShell.toast });
     AppTeamFile.init({ els, toast: AppShell.toast });
   }
@@ -296,6 +288,9 @@ const App = (function () {
   /* ---------- 核心事件 ---------- */
 
   function bindEvents() {
+    window.addEventListener('pagehide', () => {
+      if (saveTimer !== null) saveDraftNow();
+    });
     // 外壳：状态栏 / 标题栏 / 下拉 / 首次引导 / 全局 Esc
     AppShell.bindEvents();
 
@@ -308,9 +303,9 @@ const App = (function () {
         danger: true
       });
       if (!ok) return;
-      Timeline.clear();
       applyAxisSettings(null);
       applyAxisMeta(null);
+      Timeline.clear();
       AppStepPanel.resetSelection();
       AppSkillsPanel.render();
     });
@@ -362,7 +357,7 @@ const App = (function () {
     });
 
     // 轴渲染回调: 双段数据变化后统一刷新
-    Timeline.onChange(() => {
+    Timeline.onChange(change => {
       const active = Timeline.getActive();
       if (active !== lastSegment) {
         lastSegment = active;
@@ -375,6 +370,7 @@ const App = (function () {
       AppShell.updateStatusBar();
       AppStepPanel.renderWarnings();
       AppStepPanel.renderStepPanel();
+      if (change.viewOnly || restoring) return;
       scheduleSave();
 
       // 悬浮窗开着时实时同步（启动段 / 循环段一起推）
@@ -443,10 +439,9 @@ const App = (function () {
   /* ---------- 草稿 / 轴级设置 ---------- */
 
   function loadDraft() {
-    const draft = Storage.getDraft();
-    if (draft.team && draft.team.length) {
-      team = draft.team.filter(id => getChar(id));
-    }
+    const draft = AppTeams.restoreDraft(Storage.getDraft());
+    // 暂时缺包也保留原 ID 和槽位，重新加载包后即可恢复显示。
+    team = draft.team.filter(id => typeof id === 'string' && id).slice(0, 3);
 
     if (draft.startupSteps.length || draft.loopSteps.length) {
       Timeline.load(
@@ -460,6 +455,7 @@ const App = (function () {
   }
 
   function scheduleSave() {
+    if (restoring) return;
     clearTimeout(saveTimer);
     if (typeof AppShell !== 'undefined' && AppShell.markSaving) AppShell.markSaving();
     saveTimer = setTimeout(saveDraftNow, 300);
@@ -467,20 +463,15 @@ const App = (function () {
 
   // 单一保存出口：草稿与当前队伍轴都写入成功后，状态栏才显示已保存
   function saveDraftNow() {
+    clearTimeout(saveTimer);
     saveTimer = null;
+    const snapshot = getAxisSnapshot();
     const draftSaved = Storage.saveDraft({
-      startupSteps: Timeline.getStartupSteps(),
-      loopSteps: Timeline.getLoopSteps(),
+      ...snapshot,
       team: team.slice(),
-      settings: axisOptions,
-      variables: axisMeta.variables,
-      conditions: axisMeta.conditions,
-      loopCount: axisMeta.loopCount
+      teamId: AppTeams.getActiveTeamId()
     });
-    let teamSaved = true;
-    if (typeof AppTeams !== 'undefined' && AppTeams.saveActiveAxis) {
-      teamSaved = AppTeams.saveActiveAxis(getAxisSnapshot()) !== false;
-    }
+    const teamSaved = AppTeams.saveActiveAxis(snapshot) !== false;
     if (!draftSaved || !teamSaved) {
       if (typeof AppShell !== 'undefined' && AppShell.markSaveFailed) AppShell.markSaveFailed();
       return false;
@@ -495,9 +486,7 @@ const App = (function () {
       startupSteps: Timeline.getStartupSteps(),
       loopSteps: Timeline.getLoopSteps(),
       settings: axisOptions,
-      variables: axisMeta.variables,
-      conditions: axisMeta.conditions,
-      loopCount: axisMeta.loopCount
+      ...axisMeta
     };
   }
 
@@ -505,23 +494,23 @@ const App = (function () {
   function applyStoredAxis(axis) {
     const startup = axis && Array.isArray(axis.startupSteps) ? axis.startupSteps : [];
     const loop = axis && Array.isArray(axis.loopSteps) ? axis.loopSteps : [];
+    applyAxisMeta(axis);
+    applyAxisSettings(axis ? axis.settings : null);
     Timeline.load(
       { startupSteps: startup, loopSteps: loop },
       { active: loop.length ? 'loop' : 'startup' }
     );
-    applyAxisMeta((startup.length || loop.length) ? axis : null);
-    applyAxisSettings(axis ? axis.settings : null);
     AppStepPanel.setSelectedIndex(Timeline.getSteps().length ? 0 : -1);
     AppSkillsPanel.render();
     AppStepPanel.renderInspector();
     AppShell.updateStatusBar();
-    if (AppOverlay.getOverlayVisible()) AppOverlay.pushAxisUpdate();
   }
 
   // v4 轴级元数据: 变量 / 具名条件 / 循环轮数
   function applyAxisMeta(source) {
     const data = source && typeof source === 'object' ? source : {};
     axisMeta = {
+      loop: data.loop !== false,
       variables: typeof AxisV4 !== 'undefined'
         ? AxisV4.normalizeVariables(data.variables)
         : {},
@@ -550,21 +539,20 @@ const App = (function () {
   // 录制结束：整段步骤进入启动轴，用户可在轴编辑面板里修改或拆分
   function applyRecordedSteps(steps) {
     if (!Array.isArray(steps) || !steps.length) return false;
+    // 在 Timeline.load 广播前清掉上一份轴的覆盖。
+    applyAxisMeta(null);
+    applyAxisSettings(null);
     Timeline.load(
       { startupSteps: steps, loopSteps: [] },
       { active: 'startup' }
     );
-    // 新录的轴不继承上一份轴的变量 / 条件 / 轮数 / 轴级覆盖
-    applyAxisMeta(null);
-    applyAxisSettings(null);
     AppStepPanel.setSelectedIndex(0);
     AppSkillsPanel.render();
     AppStepPanel.renderInspector();
     AppShell.updateStatusBar();
     scheduleSave();
     AppAxisEditor.open();
-    // 悬浮窗开着时同步成新录的轴；隐藏时也更新存档, 下次打开直接可见
-    AppOverlay.pushAxisUpdate();
+    if (!AppOverlay.getOverlayVisible()) AppOverlay.pushAxisUpdate();
     return true;
   }
 
@@ -577,12 +565,12 @@ const App = (function () {
       AppTeams.detachActive(true);
     }
     team = (axis.team || []).filter(id => getChar(id));
+    applyAxisMeta(axis);
+    applyAxisSettings(axis.settings);
     Timeline.load(
       { startupSteps: axis.startupSteps, loopSteps: axis.loopSteps },
       { active: (axis.loopSteps && axis.loopSteps.length) ? 'loop' : 'startup' }
     );
-    applyAxisMeta(axis);
-    applyAxisSettings(axis.settings);
     AppStepPanel.setSelectedIndex(Timeline.getSteps().length ? 0 : -1);
 
     AppRoster.renderCharList();
@@ -591,8 +579,6 @@ const App = (function () {
     AppTeamBar.render();
     AppStepPanel.renderInspector();
     AppShell.updateStatusBar();
-
-    if (AppOverlay.getOverlayVisible()) AppOverlay.pushAxisUpdate();
   }
 
   /* ---------- 整体渲染 ---------- */

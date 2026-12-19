@@ -12,6 +12,32 @@ const OverlayPointer = (function () {
   'use strict';
 
   const { els, state, clamp, isLightColor } = OverlayCore;
+  let willChangeTimer = 0;
+
+  // 轨道只在滑动动画期间提升为合成层, 静止时用 2D translate, 避免整条长轨道常驻 GPU 层
+  function setTrackTransform(offset, animate) {
+    clearTimeout(willChangeTimer);
+    els.track.style.transform = `translate(${offset}px, 0)`;
+    if (animate) {
+      els.track.style.willChange = 'transform';
+      willChangeTimer = setTimeout(() => {
+        els.track.style.willChange = '';
+      }, 280);
+    } else {
+      els.track.style.willChange = '';
+    }
+  }
+
+  // 按逻辑步骤下标取卡片; 长轴窗口外先重建窗口
+  function stepAt(index) {
+    const key = String(Number(index));
+    let step = els.track.querySelector(`.step[data-gi="${key}"]`);
+    if (!step && typeof OverlayRender !== 'undefined' && typeof OverlayRender.ensureWindow === 'function') {
+      OverlayRender.ensureWindow(index);
+      step = els.track.querySelector(`.step[data-gi="${key}"]`);
+    }
+    return step;
+  }
 
   function updateSpacers() {
     const width = els.viewport.clientWidth || 1;
@@ -22,7 +48,7 @@ const OverlayPointer = (function () {
   function updateCompactKey() {
     const el = els.compactKey;
     if (!el) return;
-    const step = els.track.querySelectorAll('.step')[state.index];
+    const step = stepAt(state.index);
     if (!step || step.dataset.wrap === '1') {
       el.innerHTML = '';
       return;
@@ -39,8 +65,7 @@ const OverlayPointer = (function () {
   }
 
   function updatePointerLabel() {
-    const steps = els.track.querySelectorAll('.step');
-    const step = steps[state.index];
+    const step = stepAt(state.index);
     if (!step) {
       els.pointerLabel.style.display = 'none';
       updateCompactKey();
@@ -67,7 +92,7 @@ const OverlayPointer = (function () {
   }
 
   function expectedStepLabel() {
-    const step = els.track.querySelectorAll('.step')[state.index];
+    const step = stepAt(state.index);
     if (step && step.dataset.wrap === '1') return '';
     const key = step && step.querySelector('.keycap');
     return key ? key.textContent.trim() : '';
@@ -75,7 +100,7 @@ const OverlayPointer = (function () {
 
   // 当前是否停在循环末步注释（展示完会自动回到第 1 步）
   function isTerminalWrap() {
-    const step = els.track.querySelectorAll('.step')[state.index];
+    const step = stepAt(state.index);
     return !!(step && step.dataset.wrap === '1');
   }
 
@@ -87,16 +112,21 @@ const OverlayPointer = (function () {
   }
 
   function alignTo(index, animate = true) {
-    const steps = Array.from(els.track.querySelectorAll('.step'));
-    if (!steps.length) {
+    const fallbackSteps = Array.from(els.track.querySelectorAll('.step'));
+    const total = state.axis
+      ? (state.axis.startupSteps.length + state.axis.loopSteps.length)
+      : fallbackSteps.length;
+    if (!total) {
       state.index = 0;
-      els.track.style.transform = 'translate3d(0,0,0)';
+      setTrackTransform(0, false);
       return;
     }
 
-    const target = clamp(index, 0, steps.length - 1);
+    const target = clamp(index, 0, total - 1);
     state.index = target;
-    const step = steps[target];
+    const step = stepAt(target);
+    if (!step) return;
+    const targetGi = Number(step.dataset.gi);
 
     // 指针上下短条 / 方向箭头 / 键帽标签整体跟随当前卡片,
     // 避免锁定后顶栏收起、视口变高时装饰件仍停在窗口顶端而与卡片脱节。
@@ -128,12 +158,13 @@ const OverlayPointer = (function () {
     const offset = pointerX - stepCenter;
 
     els.track.classList.toggle('animated', !!animate);
-    els.track.style.transform = `translate3d(${offset}px, 0, 0)`;
+    setTrackTransform(offset, animate);
 
-    steps.forEach((el, i) => {
-      el.classList.toggle('locked', i === target);
-      el.classList.toggle('done', i < target);
-      el.classList.toggle('next', i === target + 1);
+    Array.from(els.track.querySelectorAll('.step')).forEach(el => {
+      const gi = Number(el.dataset.gi);
+      el.classList.toggle('locked', gi === targetGi);
+      el.classList.toggle('done', gi < targetGi);
+      el.classList.toggle('next', gi === targetGi + 1);
     });
 
     updatePointerLabel();

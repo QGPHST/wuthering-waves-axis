@@ -267,8 +267,8 @@ html[lang="en"] .step-index {
   white-space: nowrap;
 }
 .compact-key .keycap-ico {
-  width: 16px;
   height: 16px;
+  width: auto;
 }
 .compact-key .keycap-text {
   display: none;
@@ -415,7 +415,6 @@ html[lang="en"] .step-index {
   gap: var(--step-gap);
   height: 100%;
   width: max-content;
-  will-change: transform;
   z-index: 1;
   /* 内容滑杆统一切换整条轨道的可见度（含头像 / 徽标 / 分界） */
   opacity: var(--overlay-content-alpha);
@@ -507,9 +506,8 @@ html[lang="en"] .step-index {
   border-bottom: 4px solid transparent;
   border-left: 6px solid var(--ov-connector-color, color-mix(in srgb, var(--hud) 60%, transparent));
   transform: translateY(-50%);
-  filter:
-    drop-shadow(0 0 1.5px var(--ov-connector-ring, rgba(4, 9, 20, 0.92)))
-    drop-shadow(0 0 4px var(--ov-connector-glow, color-mix(in srgb, var(--accent) 90%, transparent)));
+  /* 连接符数量 = 步骤数, 只保留一层阴影, 避免长轴生成大量滤镜合成层 */
+  filter: drop-shadow(0 0 3px var(--ov-connector-ring, rgba(4, 9, 20, 0.85)));
   pointer-events: none;
 }
 
@@ -624,10 +622,10 @@ html[lang="en"] .step-index {
   clip-path: var(--ov-keycap-clip, none);
 }
 
-/* 键帽提示图标: 左键 / E / R / 切人 1·2·3 用键帽素材, 文字隐藏但保留在 DOM 中 */
+/* 键帽提示图标: 左键 / E / R / 切人 1·2·3 / 空格 / 左 Shift 用键帽素材, 文字隐藏但保留在 DOM 中 */
 .keycap-ico {
-  width: 22px;
   height: 22px;
+  width: auto;
   object-fit: contain;
   display: block;
   pointer-events: none;
@@ -818,8 +816,8 @@ html[lang="en"] .step-index {
 }
 
 .pointer-label .keycap-ico {
-  width: 20px;
   height: 20px;
+  width: auto;
 }
 .pointer-label:has(.keycap-ico) {
   min-width: 26px;
@@ -1248,8 +1246,8 @@ input[type="range"]:focus-visible {
   padding: 0 3px;
 }
 .overlay-root[data-layout="mini"] .track .step .keycap-ico {
-  width: 22px;
   height: 22px;
+  width: auto;
 }
 /* 注释卡没有头像: 保留短文本 + 键帽, 超长省略 */
 .overlay-root[data-layout="mini"] .track .step.note .note-text {

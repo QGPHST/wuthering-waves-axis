@@ -72,9 +72,12 @@ function list() {
   };
 }
 
-// 供渲染层 / 悬浮窗批量应用
+// 供渲染层 / 悬浮窗批量应用：内置角色已随 data/characters.js（悬浮窗为 overlay-data.js）加载,
+// 运行时只合并用户自定义包, 避免重复重建 61 个内置角色对象
 function allData() {
-  return list().packs.map(item => item.data);
+  return listDir(userDir(), 'user')
+    .filter(item => !item.error)
+    .map(item => item.data);
 }
 
 async function importPack(event) {

@@ -1734,6 +1734,21 @@ body.no-desktop .win-controls { display: none; }
   flex-shrink: 0;
   margin-left: auto;
 }
+.topbar-fps {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 .btn {
   display: inline-flex;
@@ -2963,6 +2978,11 @@ body.ae-col-resizing * {
   object-fit: contain;
   padding: 6px;
   box-sizing: border-box;
+}
+/* 动作图标中的游戏原图 PNG（闪避 / 跳跃）: 源图自带透明边距, 直接铺满 */
+.ae-chip-icon img:not([src$=".svg"]) {
+  object-fit: cover;
+  padding: 0;
 }
 .ae-chip-icon span {
   position: relative;

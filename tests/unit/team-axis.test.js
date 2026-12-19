@@ -62,6 +62,7 @@ const source = {
   settings: { timeoutSec: 12, ignoreMismatch: true, advanceOnMismatch: false },
   variables: { energy: 100 },
   conditions: [{ id: 'c1', expr: 'energy > 50' }],
+  loop: false,
   loopCount: 4
 };
 
@@ -72,6 +73,8 @@ eq('设置被保留', shot.settings, { timeoutSec: 12, ignoreMismatch: true, adv
 eq('变量被保留', shot.variables, { energy: 100 });
 eq('条件被保留', shot.conditions, [{ id: 'c1', expr: 'energy > 50' }]);
 eq('循环轮数被保留', shot.loopCount, 4);
+eq('关闭循环被保留', shot.loop, false);
+check('关闭循环的设置单独存在时也要保存', !TeamAxis.isEmpty({ loop: false }));
 
 source.startupSteps[0].charId = 'mutated';
 source.loopSteps[0].params = { hold: 9 };
@@ -125,6 +128,7 @@ eq('normalize 补齐缺失字段', TeamAxis.normalize({ startupSteps: [{ a: 1 }]
   settings: null,
   variables: {},
   conditions: [],
+  loop: true,
   loopCount: 0
 });
 
@@ -162,6 +166,9 @@ eq('空 teamId 读到空轴', store.get(''), TeamAxis.empty());
 
 store.set('t1', { startupSteps: [{ a: 1 }], loopSteps: [] });
 eq('写入后读回启动步骤', store.get('t1').startupSteps, [{ a: 1 }]);
+check('拒绝用超长轴覆盖原轴', !store.set('t1', {
+  loopSteps: Array.from({ length: 201 }, () => ({ type: 'note' }))
+}) && store.get('t1').startupSteps[0].a === 1);
 check('写入后底层键已落盘', typeof storage.map[KEY] === 'string' && storage.map[KEY].includes('t1'));
 
 store.set('t1', { startupSteps: [], loopSteps: [] });

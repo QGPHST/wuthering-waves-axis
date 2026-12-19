@@ -227,6 +227,25 @@ check('空启动轴拆分被拒绝', (() => {
   return T.splitStartupAt(0).ok === false;
 })());
 
+for (const total of [199, 200, 201]) {
+  const startupSteps = [skill('yinlin'), skill('changli')];
+  const loopSteps = Array.from({ length: total - 2 }, (_, i) => ({ type: 'note', text: String(i) }));
+  T.load({ startupSteps, loopSteps }, { active: 'startup' });
+  T.toggleSelection('startup', 0);
+  const result = T.splitStartupAt(0);
+  if (total <= T.MAX_STEPS) {
+    check(`拆分到 ${total} 步保留全部步骤和顺序`, result.ok &&
+      JSON.stringify(T.getLoopSteps()) === JSON.stringify([...startupSteps, ...loopSteps]));
+    T.undo();
+    eq(`撤销 ${total} 步拆分后恢复两段`, [T.getStartupSteps(), T.getLoopSteps()], [startupSteps, loopSteps]);
+  } else {
+    eq('拆分到 201 步提示超出 1 步', result, { ok: false, moved: 0, overflow: 1 });
+    eq('超限不改变任一段', [T.getStartupSteps(), T.getLoopSteps()], [startupSteps, loopSteps]);
+    check('超限不改变历史、选中项和编辑段', !T.canUndo() && T.getSelection().length === 1 &&
+      T.getActive() === 'startup');
+  }
+}
+
 // 恢复时间轴比例，避免影响后续断言
 T.setPxPerSec(40);
 

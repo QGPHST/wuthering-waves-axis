@@ -63,7 +63,7 @@ const Timeline = (function () {
   function setActive(segment) {
     if (!SEGMENTS.includes(segment) || segment === active) return active;
     active = segment;
-    emitChange();
+    emitChange(true);
     return active;
   }
 
@@ -110,6 +110,8 @@ const Timeline = (function () {
     if (!Number.isInteger(at) || at < 0 || at >= segments.startup.length) {
       return { ok: false, moved: 0 };
     }
+    const overflow = segments.startup.length - at + segments.loop.length - MAX_STEPS;
+    if (overflow > 0) return { ok: false, moved: 0, overflow };
     const tail = segments.startup.slice(at);
     segments.startup = segments.startup.slice(0, at);
     segments.loop = tail.concat(segments.loop);
@@ -124,8 +126,9 @@ const Timeline = (function () {
     stepsChangeListeners.push(fn);
   }
 
-  function emitChange() {
+  function emitChange(viewOnly = false) {
     const payload = {
+      viewOnly,
       active,
       startupSteps: segments.startup,
       loopSteps: segments.loop,
@@ -142,16 +145,20 @@ const Timeline = (function () {
     return JSON.parse(JSON.stringify(list || []));
   }
 
-  function historySnapshot() {
+  // 历史快照: 每段单独序列化, 未变化的段复用上一份字符串（结构共享）;
+  // 去重只比较字符串, 避免每次操作克隆整棵步骤对象并多次 stringify
+  function historySnapshot(prev) {
+    const startup = JSON.stringify(segments.startup || []);
+    const loop = JSON.stringify(segments.loop || []);
     return {
-      startup: cloneSteps(segments.startup),
-      loop: cloneSteps(segments.loop),
+      startup: prev && prev.startup === startup ? prev.startup : startup,
+      loop: prev && prev.loop === loop ? prev.loop : loop,
       active
     };
   }
 
   function resetHistory() {
-    history = [historySnapshot()];
+    history = [historySnapshot(null)];
     historyIndex = 0;
   }
 
@@ -162,8 +169,9 @@ const Timeline = (function () {
       history = [];
       historyIndex = -1;
     }
-    const snap = historySnapshot();
-    if (history[historyIndex] && JSON.stringify(history[historyIndex]) === JSON.stringify(snap)) return;
+    const prev = history[historyIndex] || null;
+    const snap = historySnapshot(prev);
+    if (prev && prev.startup === snap.startup && prev.loop === snap.loop && prev.active === snap.active) return;
 
     history = history.slice(0, historyIndex + 1);
     history.push(snap);
@@ -182,8 +190,8 @@ const Timeline = (function () {
   function applySnapshot(snap) {
     historyLock = true;
     segments = {
-      startup: cloneSteps(snap.startup),
-      loop: cloneSteps(snap.loop)
+      startup: JSON.parse(snap.startup || '[]'),
+      loop: JSON.parse(snap.loop || '[]')
     };
     active = SEGMENTS.includes(snap.active) ? snap.active : 'loop';
     selection.clear();

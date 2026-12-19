@@ -72,10 +72,38 @@ function initApp() {
     });
 }
 
+/* ---------- 早期图形开关（必须在 app ready / GPU 进程启动前设置） ---------- */
+
+function resolveEarlyGpuMode() {
+  const args = Array.isArray(process.argv) ? process.argv.slice(1) : [];
+  // 命令行优先: --disable-gpu / --ww-compat-gpu 走兼容模式, --disable-gpu-rasterization / --ww-low-gpu-mem 关闭光栅化
+  if (args.includes('--disable-gpu') || args.includes('--ww-compat-gpu')) return 'compat';
+  if (args.includes('--disable-gpu-rasterization') || args.includes('--ww-low-gpu-mem')) return 'no-raster';
+  try {
+    Settings.init();
+    const mode = (Settings.get().app || {}).gpuMode;
+    return ['auto', 'no-raster', 'compat'].includes(mode) ? mode : 'auto';
+  } catch (err) {
+    console.warn('[gpu] 读取图形模式失败, 使用默认硬件加速:', err.message);
+    return 'auto';
+  }
+}
+
+function applyEarlyGpuFlags() {
+  const mode = resolveEarlyGpuMode();
+  if (mode === 'compat') {
+    app.commandLine.appendSwitch('disable-gpu');
+  } else if (mode === 'no-raster') {
+    app.commandLine.appendSwitch('disable-gpu-rasterization');
+  }
+  return mode;
+}
+
 // 单实例: 防止双开抢后端端口 / 重复悬浮窗
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  applyEarlyGpuFlags();
   app.on('second-instance', () => {
     let win = Windows.getMainWindow();
     // 主窗口已被关闭但进程仍在时, 重新创建而不是静默失败

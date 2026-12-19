@@ -32,6 +32,29 @@ const AppShell = (function () {
       getOverlayVisible: () => ctx.getOverlayVisible(),
       getBackendOnline: () => ctx.getBackendOnline()
     });
+    startFpsMeter();
+  }
+
+  /* ---------- 顶栏实时帧率 ---------- */
+  let fpsRaf = 0;
+
+  function startFpsMeter() {
+    const el = document.getElementById('topbar-fps');
+    if (!el || fpsRaf || typeof requestAnimationFrame !== 'function') return;
+    let frames = 0;
+    let last = performance.now();
+    const tick = now => {
+      frames += 1;
+      const elapsed = now - last;
+      if (elapsed >= 500) {
+        // 窗口切到后台后 rAF 会暂停, 恢复瞬间跳过异常低值
+        if (elapsed <= 2000) el.textContent = Math.round(frames * 1000 / elapsed) + ' FPS';
+        frames = 0;
+        last = now;
+      }
+      fpsRaf = requestAnimationFrame(tick);
+    };
+    fpsRaf = requestAnimationFrame(tick);
   }
 
   /* ---------- DOM 缓存 ---------- */
@@ -161,6 +184,7 @@ const AppShell = (function () {
       setAnimation:   document.getElementById('set-animation'),
       setCharName:    document.getElementById('set-char-name'),
       setIconStyle:   document.getElementById('set-icon-style'),
+      setGpuMode:     document.getElementById('set-gpu-mode'),
       setOverlayLayout: document.getElementById('set-overlay-layout'),
       setSound:       document.getElementById('set-sound'),
       setSoundVolume: document.getElementById('set-sound-volume'),
@@ -300,7 +324,12 @@ const AppShell = (function () {
   /* ---------- 弹窗 ---------- */
 
   function openModal(el) { if (el) el.classList.add('on'); }
-  function closeModal(el) { if (el) el.classList.remove('on'); }
+  function closeModal(el) {
+    if (!el) return;
+    el.classList.remove('on');
+    // 角色详情关闭后清空内容（Esc / 遮罩 / 按钮统一走这里），避免残留技能图标节点
+    if (el === els.modalChar && els.charDetailBody) els.charDetailBody.innerHTML = '';
+  }
 
   /* ---------- 动画工具 ----------
    * 统一用 CSS class 触发一次性动画, 结束即移除, 避免长期 will-change / 计时器堆积。

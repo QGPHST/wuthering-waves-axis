@@ -142,7 +142,7 @@ const OverlayCore = (function () {
     }
   }
 
-  // 图标来源遵循「设置 → 图标风格」: 游戏原图优先，缺图 / 自绘模式回退动作 SVG
+  // 图标来源遵循「设置 → 图标风格」: 游戏原图优先，缺图 / 自绘模式回退动作图标
   function skillIconPath(id, action) {
     try {
       if (typeof resolveSkillIcon === 'function') return resolveSkillIcon(id, action);

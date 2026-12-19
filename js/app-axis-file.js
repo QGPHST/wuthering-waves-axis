@@ -160,7 +160,8 @@ const AppAxisFile = (function () {
       return;
     }
 
-    await saveAxisFile(ctx.getAxisData());
+    const axis = ctx.getAxisData();
+    if (axis) await saveAxisFile(axis);
   }
 
   async function exportAxisData(axisData) {
@@ -199,7 +200,9 @@ const AppAxisFile = (function () {
       return;
     }
 
-    const result = AxisFile.downgrade(ctx.getAxisData());
+    const axis = ctx.getAxisData();
+    if (!axis) return;
+    const result = AxisFile.downgrade(axis);
     await saveAxisFile(result.axis, {
       title: '已导出 v3 兼容轴',
       note: result.warnings.length

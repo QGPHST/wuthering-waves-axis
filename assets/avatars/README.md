@@ -23,13 +23,15 @@ assets/
 
 | 项目 | 数量 | 说明 |
 |------|------|------|
-| 头像 | 61 / 61 | 已全部补齐 |
-| 技能图标 | 53 / 61 | E / 协奏 / Q 三件套齐全 |
+| 头像 | 61 / 61 | 已全部补齐（128×128，约 2.3MB） |
+| 声骸技能 (echo.png) | 61 / 61 | 已全部补齐（128×128） |
+| 其他技能图标 | 53 / 61 | 协奏（assist）53/61、共鸣技能与解放 55/61；技能图标合计 507 张 PNG（约 3.21MB） |
 
-以下 8 个角色暂无完整技能图标目录，界面会自动回退为文字 / 动作图标（不影响使用）：
+以下 8 个角色暂无完整技能图标目录，缺失的图标界面会自动回退为文字 / 动作图标（不影响使用）：
 **夏空、清宵、奥古斯塔、景燃、心、锁暝、莉莉、赞妮**
 
-> 赞妮已补头像、`resonance / ultimate` 与 5 张强化招式图标，目前仅缺 `assist` 及 `circuit / outro / passive` 附加卡。
+> 全部 61 个角色均已补 `normal.png` 与 `echo.png`；赞妮已补头像、`resonance / ultimate` 与 5 张强化招式图标，目前仅缺 `assist` 及 `circuit / outro / passive` 附加卡；奥古斯塔已补 `resonance / ultimate` 多段与 5 张专属图标，仍缺 `assist` 及附加卡。
+> 通用闪避 / 跳跃动作图标为 `assets/icons/actions/dodge.png` / `jump.png`，极简键帽为 `assets/icons/keys/key-space.png` / `key-shift.png`（Shift 与鼠标右键均可触发闪避），均由游戏原图提供。
 
 ## 路径约定
 

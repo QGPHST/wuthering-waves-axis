@@ -42,6 +42,20 @@ const AppAxisEditorTools = (function () {
     return Timeline.getActive() === 'loop' ? 'startup' : 'loop';
   }
 
+  function splitAt(index) {
+    const result = Timeline.splitStartupAt(index);
+    if (!result.ok) {
+      ctx.toast(result.overflow
+        ? I18n.t('拆分后循环轴将超过 {max} 步上限，请先减少 {n} 步', {
+          max: Timeline.MAX_STEPS, n: result.overflow
+        })
+        : '该位置无法拆分');
+      return;
+    }
+    ctx.toast(`已从该步拆到循环轴（${result.moved} 步，Ctrl+Z 可撤销）`);
+    ctx.scrollTimelineEnd();
+  }
+
   function bindSelectionBar() {
     const els = ctx.els;
     if (!els.aeSelectionBar) return;
@@ -94,13 +108,7 @@ const AppAxisEditorTools = (function () {
           ctx.toast('只有启动轴可以拆分到循环轴');
           return;
         }
-        const result = Timeline.splitStartupAt(ref.index);
-        if (!result.ok) {
-          ctx.toast('该位置无法拆分');
-          return;
-        }
-        ctx.toast(`已从所选步骤拆到循环轴（${result.moved} 步，Ctrl+Z 可撤销）`);
-        ctx.scrollTimelineEnd();
+        splitAt(ref.index);
       });
     }
 
@@ -156,22 +164,16 @@ const AppAxisEditorTools = (function () {
       return;
     }
 
-    if (Timeline.getActive() !== segment) Timeline.setActive(segment);
-
     if (act === 'split') {
       if (segment !== 'startup') {
         ctx.toast('只有启动轴可以拆分到循环轴');
         return;
       }
-      const result = Timeline.splitStartupAt(index);
-      if (!result.ok) {
-        ctx.toast('该位置无法拆分');
-        return;
-      }
-      ctx.toast(`已从该步拆到循环轴（${result.moved} 步，Ctrl+Z 可撤销）`);
-      ctx.scrollTimelineEnd();
+      splitAt(index);
       return;
     }
+
+    if (Timeline.getActive() !== segment) Timeline.setActive(segment);
 
     if (act === 'delete') {
       Timeline.removeStep(index);

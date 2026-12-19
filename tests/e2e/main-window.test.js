@@ -71,8 +71,12 @@ async function waitFor(win, script, timeout = 15000) {
 const recordCalls = [];
 const windowCalls = [];
 const overlayAxisCalls = [];
+const shownAxes = [];
+let packList = [];
 const iconStyleCalls = [];
 let iconStyleState = 'game';
+const gpuModeCalls = [];
+let gpuModeState = 'auto';
 let axisDir = AXIS_DIR;
 const HOTKEY_DEFAULTS = { play: 'F7', lock: 'F6', peek: 'F5' };
 const hotkeyState = { play: 'F7', lock: 'F6', peek: 'F5' };
@@ -97,6 +101,10 @@ function registerIpc(Settings) {
   ipcMain.handle('window:close', () => { windowCalls.push('close'); return true; });
   ipcMain.handle('theme:set-bg', () => true);
   ipcMain.handle('overlay:status', () => ({ visible: false, editing: false, compact: false, hasAxis: false }));
+  ipcMain.handle('overlay:show', (_e, axis) => {
+    shownAxes.push(axis);
+    return true;
+  });
   ipcMain.handle('overlay:update-axis', (_e, axis) => {
     overlayAxisCalls.push(axis);
     return true;
@@ -158,10 +166,19 @@ function registerIpc(Settings) {
     iconStyleCalls.push(iconStyleState);
     return { ok: true, iconStyle: iconStyleState };
   });
+  ipcMain.handle('app:get-gpu-mode', () => ({ ok: true, mode: gpuModeState, restartRequired: true }));
+  ipcMain.handle('app:set-gpu-mode', (_e, mode) => {
+    gpuModeState = ['auto', 'no-raster', 'compat'].includes(mode) ? mode : 'auto';
+    gpuModeCalls.push(gpuModeState);
+    return { ok: true, mode: gpuModeState, restartRequired: true };
+  });
   ipcMain.handle('prefs:get', () => ({ language: 'zh' }));
   ipcMain.handle('update:auto-get', () => ({ available: false, enabled: false }));
   ipcMain.handle('update:auto-set', () => ({ available: false, enabled: false }));
-  ipcMain.handle('packs:list', () => ({ ok: true, packs: [], dir: '' }));
+  ipcMain.handle('packs:list', async () => {
+    if (packList.length) await sleep(400);
+    return { ok: true, packs: packList, dir: '' };
+  });
   ipcMain.handle('packs:get-all', () => ({ ok: true, packs: [] }));
 
   ipcMain.handle('axis-files:list', () => {
@@ -1107,16 +1124,18 @@ async function main() {
         playback.querySelector('#set-axis-timeout') &&
         playback.querySelector('#set-heavy-hold')),
       iconStyle: select ? select.value : null,
+      gpuMode: document.getElementById('set-gpu-mode') ? document.getElementById('set-gpu-mode').value : null,
+      fpsMeter: !!document.getElementById('topbar-fps'),
       language: !!document.getElementById('set-language'),
       backup: !!document.getElementById('backup-export') && !!document.getElementById('backup-import'),
       packs: !!document.getElementById('packs-import') && !!document.getElementById('packs-reload'),
       autoUpdate: !!document.getElementById('set-auto-update')
     };
   })()`);
-  check('设置页分区渲染', settingsSnap.sections >= 7, String(settingsSnap.sections));
+  check('设置页分区渲染', settingsSnap.sections >= 8, String(settingsSnap.sections));
   check('设置页模块顺序与标题一致（无 P 阶段标签）',
     JSON.stringify(settingsSnap.order) === JSON.stringify([
-      '悬浮窗', '主题', '数据', '键位', '语言 / Language', '播放与跟随', '版本检查'
+      '悬浮窗', '主题', '图形 / 性能', '数据', '键位', '语言 / Language', '播放与跟随', '版本检查'
     ]) && settingsSnap.noPhaseBadges === true,
     JSON.stringify({ order: settingsSnap.order, noPhaseBadges: settingsSnap.noPhaseBadges }));
   check('悬浮窗快捷键并入悬浮窗模块', settingsSnap.overlayHasHotkeys === true);
@@ -1124,6 +1143,8 @@ async function main() {
   check('播放模式 / 当前轴覆盖 / 播放行为合并为播放与跟随',
     settingsSnap.playbackMerged === true, String(settingsSnap.playbackMerged));
   check('图标风格选项可用', settingsSnap.iconStyle === 'game', String(settingsSnap.iconStyle));
+  check('GPU 渲染模式默认硬件加速', settingsSnap.gpuMode === 'auto', String(settingsSnap.gpuMode));
+  check('顶栏显示实时帧率区域', settingsSnap.fpsMeter === true);
   check('设置页含语言切换', settingsSnap.language === true);
   check('设置页含设置备份', settingsSnap.backup === true);
   check('设置页含角色数据包', settingsSnap.packs === true);
@@ -1140,6 +1161,34 @@ async function main() {
     iconStyleSync === 'action' && iconStyleCalls.includes('game') &&
     iconStyleCalls[iconStyleCalls.length - 1] === 'action',
     JSON.stringify({ iconStyleSync, iconStyleCalls }));
+
+  const gpuSnap = await win.webContents.executeJavaScript(`(async () => {
+    const select = document.getElementById('set-gpu-mode');
+    if (!select) return null;
+    const initial = select.value;
+    select.value = 'no-raster';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 100));
+    return { initial, value: select.value };
+  })()`);
+  check('GPU 渲染模式可切换为关闭 GPU 光栅化并同步主进程',
+    !!gpuSnap && gpuSnap.initial === 'auto' && gpuSnap.value === 'no-raster' &&
+    gpuModeCalls.includes('no-raster'),
+    JSON.stringify({ gpuSnap, gpuModeCalls }));
+
+  const fpsSnap = await win.webContents.executeJavaScript(`new Promise(resolve => {
+    const el = document.getElementById('topbar-fps');
+    if (!el) { resolve(null); return; }
+    const started = Date.now();
+    const poll = () => {
+      const match = /^([0-9]+) FPS$/.exec(el.textContent.trim());
+      if (match && Number(match[1]) > 0) { resolve({ text: el.textContent.trim(), fps: Number(match[1]) }); return; }
+      if (Date.now() - started > 3000) { resolve({ text: el.textContent.trim(), fps: 0 }); return; }
+      setTimeout(poll, 120);
+    };
+    poll();
+  })`);
+  check('顶栏实时帧率正常刷新', !!fpsSnap && fpsSnap.fps > 0, JSON.stringify(fpsSnap));
 
   // 悬浮窗快捷键: 播放 / 暂停与锁定 / 解锁的捕获、冲突、清空与恢复默认
   const hotkeySnap = await win.webContents.executeJavaScript(`(async () => {
@@ -1430,14 +1479,12 @@ async function main() {
     const activeBefore = AppTeams.getActiveTeamId();
     const storageProto = Object.getPrototypeOf(localStorage);
     const origSetItem = storageProto.setItem;
-    let axisWrites = 0;
-    storageProto.setItem = function(key, value) {
-      if (key === 'wuthering_axis_team_axes_v1') {
-        axisWrites += 1;
-        if (axisWrites >= 2) throw new Error('quota test');
-      }
+    // 合并不再重写整份队伍轴。模拟当前轴保存后，提交队伍列表时失败。
+    const failTeamCommit = function(key, value) {
+      if (key === 'wuthering_axis_teams_v1' && value !== localStorage.getItem(key)) throw new Error('quota test');
       return origSetItem.call(this, key, value);
     };
+    storageProto.setItem = failTeamCommit;
     let importThrew = false;
     try {
       AppTeams.importData([{ name: '事务测试B', members: ids }], 'merge');
@@ -1453,14 +1500,7 @@ async function main() {
     const prevLang = I18n.getLang();
     const nextLang = prevLang === 'zh' ? 'en' : 'zh';
     const teamsBeforeBackup = JSON.stringify(AppTeams.exportData());
-    axisWrites = 0;
-    storageProto.setItem = function(key, value) {
-      if (key === 'wuthering_axis_team_axes_v1') {
-        axisWrites += 1;
-        if (axisWrites >= 2) throw new Error('quota test');
-      }
-      return origSetItem.call(this, key, value);
-    };
+    storageProto.setItem = failTeamCommit;
     let backupRejected = false;
     try {
       await AppBackup.applyData({
@@ -1509,6 +1549,220 @@ async function main() {
     return el ? el.textContent : '';
   })()`);
   check('关于页显示版本号', /^v\d+\.\d+\.\d+/.test(String(about)), String(about));
+
+  /* P1 内存优化: 隐藏 DOM 清理 / 长时间轴视图窗口化 */
+  const p1Snap = await win.webContents.executeJavaScript(`(async () => {
+    AppShell.showPage('editor');
+    App.setTeam(['yinlin', 'changli', 'jiyan']);
+    await new Promise(r => setTimeout(r, 420));
+
+    AppAxisEditor.open();
+    await new Promise(r => setTimeout(r, 160));
+    const editorBefore = document.querySelectorAll('#ae-zoom .tl-step, #ae-team-chars .ae-char').length;
+    AppAxisEditor.close();
+    const editorAfter = document.getElementById('ae-zoom').children.length +
+      document.getElementById('ae-team-chars').children.length;
+
+    AppCharDetail.open('jiyan');
+    await new Promise(r => setTimeout(r, 80));
+    const detailBefore = document.getElementById('char-detail-body').children.length;
+    AppCharDetail.close();
+    const detailAfter = document.getElementById('char-detail-body').children.length;
+
+    const steps = [];
+    for (let i = 0; i < 200; i += 1) {
+      steps.push({
+        type: 'skill',
+        charId: ['yinlin', 'changli', 'jiyan'][i % 3],
+        action: i % 2 ? 'resonance' : 'normal'
+      });
+    }
+    Timeline.setViewMode('time');
+    Timeline.load({ startupSteps: [], loopSteps: steps }, { active: 'loop' });
+    await new Promise(r => setTimeout(r, 240));
+    const rendered = document.querySelectorAll('#timeline-container .tl-step').length;
+    const hasRuler = !!document.querySelector('#timeline-container .time-ruler');
+    const virtualTrack = !!document.querySelector('#timeline-container .time-track-virtual');
+    Timeline.setViewMode('flat');
+    Timeline.load({ startupSteps: [], loopSteps: [] }, { active: 'loop' });
+    await new Promise(r => setTimeout(r, 80));
+    return { editorBefore, editorAfter, detailBefore, detailAfter, rendered, hasRuler, virtualTrack };
+  })()`);
+  check('关闭轴编辑面板时清空隐藏 DOM',
+    p1Snap.editorBefore > 0 && p1Snap.editorAfter === 0, JSON.stringify(p1Snap));
+  check('关闭角色详情时清空隐藏 DOM',
+    p1Snap.detailBefore > 0 && p1Snap.detailAfter === 0, JSON.stringify(p1Snap));
+  check('200 步时间轴视图只渲染可视区附近卡片',
+    p1Snap.virtualTrack && p1Snap.hasRuler && p1Snap.rendered > 0 && p1Snap.rendered < 80,
+    JSON.stringify(p1Snap));
+
+  await sleep(400);
+  await checkTeamRecovery(win);
+  await checkAxisOutputs(win);
+  await checkPackRecovery(win);
+}
+
+async function reloadEditor(win) {
+  const loaded = new Promise(resolve => win.webContents.once('did-finish-load', resolve));
+  win.webContents.reload();
+  await loaded;
+  const ready = await waitFor(win, `!!document.querySelector('.char-item') &&
+    AppPacks.state().loaded === ${packList.length}`, 5000);
+  if (ready !== true) throw new Error('重新加载后编辑器未就绪');
+}
+
+async function checkTeamRecovery(win) {
+  console.log('\n队伍导入与切队重启');
+  const result = await win.webContents.executeJavaScript(`(async () => {
+    const members = ['yinlin', 'changli', 'jiyan'];
+    const teams = ['A', 'B'].map(id => ({ id, name: id, members }));
+    const axes = {
+      A: { loopSteps: [{ type: 'note', text: 'A' }] },
+      B: { loop: false, loopCount: 2, loopSteps: [{ type: 'note', text: 'B' }] }
+    };
+    const key = 'wuthering_axis_teams_v1';
+    const axesKey = 'wuthering_axis_team_axes_v1';
+    localStorage.setItem(key, JSON.stringify({ teams, activeId: null }));
+    localStorage.setItem(axesKey, JSON.stringify(axes));
+    const same = () => JSON.stringify(axes) === localStorage.getItem(axesKey);
+    const file = TeamFile.parse(TeamFile.serialize(TeamFile.create(AppTeams.exportData().teams)));
+    const first = AppTeams.importData(file.teams, 'merge');
+    const fileOK = same() && first.replaced === 0;
+    const backup = SettingsBackup.create(AppTeams.exportData());
+    await AppBackup.applyData(SettingsBackup.parse(SettingsBackup.serialize(backup)).data);
+    const backupOK = same();
+    const different = [{ name: 'A', members: members.slice().reverse() }];
+    const conflict = AppTeams.importData(different, 'merge');
+    const kept = AppTeams.exportData().teams;
+    const copyOK = same() && conflict.warnings.length === 1 && kept.length === 3 &&
+      kept.some(t => t.id === 'A' && t.name !== 'A' && t.members[0] === 'yinlin') &&
+      kept.some(t => t.id !== 'A' && t.name === 'A' && t.members[0] === 'jiyan');
+    const full = teams.concat(Array.from({ length: 28 }, (_, n) =>
+      ({ id: 't' + n, name: 'N' + n, members })));
+    localStorage.setItem(key, JSON.stringify({ teams: full, activeId: null }));
+    const skipped = AppTeams.importData(different, 'merge');
+    const limitOK = same() && skipped.warnings.length === 1 && skipped.replaced === 0 &&
+      AppTeams.exportData().teams[0].members[0] === 'yinlin';
+    localStorage.setItem(key, JSON.stringify({ teams, activeId: null }));
+    AppTeams.switchTeam('A');
+    const original = Storage.saveDraft;
+    Storage.saveDraft = () => false;
+    let blocked;
+    try {
+      blocked = !AppTeams.switchTeam('B') && AppTeams.getActiveTeamId() === 'A' &&
+        JSON.parse(localStorage.getItem(key)).activeId === 'A' && Timeline.getLoopSteps()[0].text === 'A';
+    } finally { Storage.saveDraft = original; }
+    AppTeams.switchTeam('B');
+    const draft = Storage.getDraft();
+    Timeline.appendStep({ type: 'note', text: 'last' });
+    return { fileOK, backupOK, copyOK, limitOK, blocked, draft };
+  })()`);
+  check('原样导入 .wwteam 保留两队的轴', result.fileOK);
+  check('原样恢复设置备份保留两队的轴', result.backupOK);
+  check('槽位变化保留原队伍及原轴', result.copyOK);
+  check('队伍满额时跳过冲突并提示', result.limitOK);
+  check('目标草稿写入失败不切队', result.blocked);
+  check('切队同步提交目标队伍草稿', result.draft.teamId === 'B' && result.draft.loopSteps[0].text === 'B');
+  await reloadEditor(win);
+  const after = await win.webContents.executeJavaScript(`({
+    id: AppTeams.getActiveTeamId(), last: Timeline.getLoopSteps().at(-1)?.text,
+    loop: AppAxisIO.currentAxisData().loop, count: AppAxisIO.currentAxisData().loopCount
+  })`);
+  check('立即重载保留末次修改和关闭循环设置',
+    after.id === 'B' && after.last === 'last' && after.loop === false && after.count === 2, JSON.stringify(after));
+  // 强制模拟在两次写入之间中断，旧草稿仍属于成员完全相同的 A。
+  await win.webContents.executeJavaScript(`Storage.saveDraft({
+    ...AppTeams.getStoredAxis('A'), team: App.getTeam(), teamId: 'A'
+  })`);
+  await reloadEditor(win);
+  await sleep(420);
+  const restored = await win.webContents.executeJavaScript(`[
+    AppTeams.getActiveTeamId(), Timeline.getLoopSteps()[0].text,
+    AppTeams.getStoredAxis('A').loopSteps[0].text, AppTeams.getStoredAxis('B').loopSteps[0].text
+  ]`);
+  check('同成员不同队伍的过期草稿不会覆盖目标队', restored.join() === 'B,B,A,B', JSON.stringify(restored));
+}
+
+async function checkAxisOutputs(win) {
+  console.log('\nv4 跨入口验证');
+  const before = fs.readdirSync(axisDir);
+  const pushed = overlayAxisCalls.length;
+  const expected = await win.webContents.executeJavaScript(`(async () => {
+    const axis = AxisFile.parse(JSON.stringify({
+      format: 'wwaxis', version: 4, name: '播放测试', team: ['yinlin', 'changli', 'jiyan'],
+      loop: true, loopCount: 2, variables: { ready: false },
+      conditions: [{ name: 'ok', var: 'ready', op: 'truthy' }],
+      startupSteps: [], loopSteps: [
+        { type: 'skill', charId: 'yinlin', action: 'normal', duration: 0.05, condition: 'ok' },
+        { type: 'skill', charId: 'changli', action: 'echo', duration: 0.05 }
+      ]
+    })).axis;
+    AppOverlay.setOverlayVisible(true);
+    AppAxisIO.loadAxisIntoEditor(axis);
+    await AppOverlay.pushAxisToOverlay(null);
+    Timeline.setActive('startup');
+    await AppFiles.addCurrent();
+    AppOverlay.setOverlayVisible(false);
+    return AppAxisIO.currentAxisData();
+  })()`);
+  const matches = axis => axis && axis.loopCount === 2 && axis.loop === true &&
+    axis.variables.ready === false && axis.conditions[0]?.name === 'ok' && axis.loopSteps[0]?.condition === 'ok';
+  check('标准导出和打开悬浮窗保留条件、变量和轮数', matches(expected) && matches(shownAxes.at(-1)));
+  check('实时推送使用新轴元数据，切换编辑段不重载播放',
+    overlayAxisCalls.length === pushed + 1 && matches(overlayAxisCalls.at(-1)));
+  const added = fs.readdirSync(axisDir).find(f => !before.includes(f) && f.endsWith('.wwaxis'));
+  check('文件管理添加当前轴保留 v4 条件和轮数',
+    !!added && matches(JSON.parse(fs.readFileSync(path.join(axisDir, added), 'utf8'))));
+  const { AxisRuntime } = require('../../desktop/axis-runtime');
+  const runtime = new AxisRuntime({ countdownMs: 0, mode: 'timed' });
+  let skipped = 0;
+  runtime.on('progress', p => { if (p.skipped) skipped += 1; });
+  runtime.load(shownAxes.at(-1));
+  runtime.start();
+  for (let i = 0; i < 40 && runtime.state !== 'finished'; i++) await sleep(50);
+  check('悬浮窗收到的轴按条件跳过并在两轮后结束',
+    runtime.state === 'finished' && runtime.loopDone === 2 && skipped === 2,
+    JSON.stringify({ state: runtime.state, count: runtime.loopDone, skipped }));
+  runtime.dispose();
+
+  const fileCount = fs.readdirSync(axisDir).length;
+  const oldDraft = await win.webContents.executeJavaScript(`(async () => {
+    const steps = Array.from({ length: 201 }, (_, i) => ({ type: 'note', text: String(i) }));
+    Timeline.load({ startupSteps: [], loopSteps: steps });
+    await AppFiles.addCurrent();
+    return !AppAxisIO.currentAxisData() && Timeline.getLoopSteps().at(-1).text === '200';
+  })()`);
+  check('旧超长草稿仍可编辑且不会保存截断版', oldDraft && fs.readdirSync(axisDir).length === fileCount);
+}
+
+async function checkPackRecovery(win) {
+  await sleep(420);
+  await win.webContents.executeJavaScript(`Storage.saveDraft({
+    team: ['yinlin', 'custom-test', 'jiyan'], teamId: null, startupSteps: [],
+    loopSteps: [{ type: 'skill', charId: 'custom-test', action: 'echo' }]
+  })`);
+  const pack = {
+    fileName: 'test.json', source: 'user',
+    data: { format: 'wwcharacters', version: 1, pack: 'test', characters: [
+      { id: 'custom-test', name: '自定义测试', rarity: 5, element: 'aero', weapon: 'sword', role: 'output' }
+    ] }
+  };
+  packList = [pack];
+  await reloadEditor(win);
+  const customVisible = `App.getTeam()[1] === 'custom-test' &&
+    document.querySelector('.team-slot[data-slot="1"]')?.textContent.includes('自定义测试')`;
+  check('延迟 400ms 加载角色包后再恢复草稿', await win.webContents.executeJavaScript(customVisible));
+  packList = [];
+  await reloadEditor(win);
+  await win.webContents.executeJavaScript("Timeline.appendStep({ type: 'note', text: 'test' })");
+  await sleep(420);
+  check('暂时缺包时再次保存仍保留成员 ID 和步骤', await win.webContents.executeJavaScript(`
+    !getChar('custom-test') && Storage.getDraft().team[1] === 'custom-test' &&
+    Storage.getDraft().loopSteps[0].charId === 'custom-test'
+  `));
+  packList = [pack];
+  await win.webContents.executeJavaScript('AppPacks.reload(false)');
+  check('补回角色包后原槽位即时恢复', await win.webContents.executeJavaScript(customVisible));
 }
 
 const watchdog = setTimeout(() => {

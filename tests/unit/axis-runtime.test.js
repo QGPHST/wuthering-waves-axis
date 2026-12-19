@@ -213,6 +213,46 @@ async function testCombo() {
   rt2.dispose();
 }
 
+/* ---------- 闪避双键（Shift / 鼠标右键）与跳跃空格 ---------- */
+
+async function testDodgeJumpKeys() {
+  section('闪避双键（Shift / 鼠标右键）与跳跃空格');
+
+  const dodge = normalizeSteps([
+    { type: 'skill', charId: 'yinlin', action: 'dodge' }
+  ], TEAM)[0];
+  eq('闪避默认写入 ShiftLeft + Mouse2 两个键', dodge.inputs, ['ShiftLeft', 'Mouse2']);
+
+  const makeTwoSteps = (first) => [
+    { type: 'skill', charId: 'yinlin', action: first },
+    { type: 'skill', charId: 'yinlin', action: 'resonance' }
+  ];
+
+  const shiftRt = new AxisRuntime({ countdownMs: 0, loop: false });
+  shiftRt.load({ team: TEAM, steps: makeTwoSteps('dodge') });
+  shiftRt.start();
+  await sleep(15);
+  eq('左 Shift 命中闪避', shiftRt.feed(key('ShiftLeft')), true);
+  eq('左 Shift 推进到下一步', shiftRt.index, 1);
+  shiftRt.dispose();
+
+  const mouseRt = new AxisRuntime({ countdownMs: 0, loop: false });
+  mouseRt.load({ team: TEAM, steps: makeTwoSteps('dodge') });
+  mouseRt.start();
+  await sleep(15);
+  eq('鼠标右键命中闪避', mouseRt.feed({ type: 'mousedown', code: 'Mouse2' }), true);
+  eq('鼠标右键推进到下一步', mouseRt.index, 1);
+  mouseRt.dispose();
+
+  const jumpRt = new AxisRuntime({ countdownMs: 0, loop: false });
+  jumpRt.load({ team: TEAM, steps: makeTwoSteps('jump') });
+  jumpRt.start();
+  await sleep(15);
+  eq('空格命中跳跃', jumpRt.feed(key('Space')), true);
+  eq('空格推进到下一步', jumpRt.index, 1);
+  jumpRt.dispose();
+}
+
 /* ---------- 暂停 / 上一步 / 下一步 ---------- */
 
 async function testControls() {
@@ -1015,6 +1055,7 @@ async function testTeamSwitchClick() {
   await testInputMode();
   await testMismatch();
   await testCombo();
+  await testDodgeJumpKeys();
   await testControls();
   await testJump();
   await testTimedMode();

@@ -2,7 +2,55 @@
 
 > 鸣潮可视化排轴器 · 版本变更记录
 > 版本号规则见 [更新路线图.md](更新路线图.md)：`0.1.x` 为早期 Demo，`1.0.x` 为正式版内容更新（1.0.1 含 `.wwaxis` v4 扩展），`1.1.0` 架构升级（多轴并行 / 条件编辑器）。
-> 逐版本完整记录见 [`changelogs/`](changelogs/README.md)（[0.1.0](changelogs/0.1.0.md) / [0.1.1](changelogs/0.1.1.md) / [1.0.0](changelogs/1.0.0.md) / [1.0.1](changelogs/1.0.1.md) / [1.0.2](changelogs/1.0.2.md)），本文件保留跨版本汇总。
+> 逐版本完整记录见 [`changelogs/`](changelogs/README.md)（[0.1.0](changelogs/0.1.0.md) / [0.1.1](changelogs/0.1.1.md) / [1.0.0](changelogs/1.0.0.md) / [1.0.1](changelogs/1.0.1.md) / [1.0.2](changelogs/1.0.2.md) / [1.0.3](changelogs/1.0.3.md)），本文件保留跨版本汇总。
+
+---
+
+## 1.0.3 — 2026-12-19
+
+**内容更新版：61 角色声骸图标补齐 / 动作与键帽原图 PNG / 顶栏实时帧率 / 设置页「图形 / 性能」GPU 渲染模式 / P0-P1 内存优化 / 模块拆分。** `.wwaxis` v4、分享链接 v3、`overlay-settings.json` schema 4 均不变；`overlay-settings.json` 新增 `app.gpuMode`（默认 `auto`，旧配置自动补默认值）。版本号已升级至 1.0.3，完整记录见 [`changelogs/1.0.3.md`](changelogs/1.0.3.md)。
+
+### 存档与播放修复
+
+1. 原样导入队伍或恢复设置备份时保留已有排轴。同名队伍的成员或顺序发生变化时，保留有轴的旧队作为备份。满 30 队时跳过需要额外名额的冲突项并提示。
+2. 切队时同步保存当前轴和目标队草稿。保存失败时留在原队，重启时核对草稿归属。
+3. 文件管理、导出和悬浮窗统一读取轴数据，保留 v4 变量、条件、循环开关与轮数。
+4. 拆分后循环轴超过 200 步时取消操作并提示，旧版超长草稿也不会在保存时被静默截断。
+5. 启动时等待角色包加载完成再恢复草稿。缺包时保留角色槽位，补回后自动显示。
+
+新增 14 项单元测试和 16 项主窗口集成测试。`npm run verify` 通过，修复后本机复测首屏 96ms，200 步滚动 239.6fps，主进程与渲染进程工作集合计 240.7MB。
+
+### 图标与素材（2026-12-19）
+
+- **声骸图标补齐**：61 角色 `assets/skills/<id>/echo.png` 全部补齐（61/61，128×128），技能图标合计 507 张 PNG（约 3.21MB；`normal.png` 61/61、`echo.png` 61/61）
+- **动作图标原图**：闪避 / 跳跃统一动作图标由自绘 SVG 替换为游戏原图 PNG（`assets/icons/actions/dodge.png` / `jump.png`），其余动作 SVG 保留为缺图兜底
+- **极简键帽原图**：极简布局键帽替换为游戏原图 PNG（`assets/icons/keys/key-space.png` / `key-shift.png`，Space 跳跃、左 Shift 闪避）；闪避支持双键触发（Shift 与鼠标右键均可触发闪避模块）
+- **头像**：61 张 128px 头像（约 2.3MB）与技能图标覆盖核对无缺口
+
+### 顶栏与设置（2026-12-19）
+
+- **顶栏实时帧率**：`.topbar-actions` 最前、推进方式左侧新增 `#topbar-fps` 胶囊（初始 `-- FPS`），`AppShell.startFpsMeter()` 用 rAF 每 500ms 刷新主程序界面实时帧率，后台恢复时 `elapsed <= 2000` 才写入避免低值闪烁
+- **图形 / 性能设置**：设置页「主题」后新增「图形 / 性能」分区，`#set-gpu-mode` 三档：`auto` 默认（硬件加速，推荐）/ `no-raster` 降低 GPU 提交内存（关闭 GPU 光栅化）/ `compat` 兼容模式（`--disable-gpu`）；保存到 `app.gpuMode`（`desktop/settings.js` + `update-ipc` 的 `app:get-gpu-mode` / `app:set-gpu-mode` + preload `getGpuMode` / `setGpuMode`），提示「重启程序后生效」
+- **启动前应用**：`desktop/main.js` 的 `resolveEarlyGpuMode()` / `applyEarlyGpuFlags()` 在 `app.whenReady()` 前追加开关：`--ww-low-gpu-mem` / `--disable-gpu-rasterization` → `no-raster`；`--ww-compat-gpu` / `--disable-gpu` → `compat`；否则读设置 `app.gpuMode`。`--disable-gpu` 仅作为驱动异常 / 黑屏 / RDP / 虚拟机兼容降级，不用于日常内存优化
+- **A/B 实测**：默认硬件加速预算内存 235.5MB / 240fps / GPU 私有 242.8MB；`--disable-gpu-rasterization` 244.4MB / 230.6fps / GPU 私有 158.1MB / 全进程 416.5MB；`--disable-gpu` 265.2MB / 33.7fps（超 250MB 本地门禁）/ 全进程 418.2MB；`--disable-gpu-compositing` 34.3fps；`--use-angle=gl` GPU 私有 332.5MB
+
+### 内存优化 P0 / P1（2026-12-19）
+
+- **悬浮窗回收**：悬浮窗隐藏 / 关闭 30 秒空闲后回收窗口资源（`WW_OVERLAY_RECYCLE_MS` 可覆盖），再次显示重新创建
+- **长轴窗口化**：悬浮窗 `overlay/render.js` 超过 80 步只渲染当前步骤 ±24 步（最多 49 张卡片）；时间轴视图同样按可视区渲染；主编辑器长轴复用既有窗口化
+- **图片与绘制**：图片统一 `loading="lazy" decoding="async"`；去掉 `.track` 常驻 `will-change`；连接符改为单层阴影
+- **悬浮窗精简数据**：新增 `data/overlay-data.js`（4.9KB，角色 id / 姓名 / 属性）与 `data/i18n-en-overlay.js`（36.7KB，不含技能摘要），悬浮窗不再加载完整角色档案与完整英文词典；主窗口脚本仍为 8 数据 + 63 业务/模块
+- **翻译惰性化**：中文模式不挂载 `MutationObserver`、不合并英文词典，英文词典惰性合并；悬浮窗只翻译新增节点
+- **DOM 清理与杂项**：关闭轴编辑 / 角色详情清空隐藏 DOM；两窗口 `spellcheck: false`；内置角色包启动不重复应用；时间轴历史按段字符串复用去重；导出 >120 步用 1x 并在 `toBlob` 后释放 canvas
+- **内存优化阶段复测**：首屏 96–100ms / 200 步滚动 240fps / 预算内存 235.8–236.6MB（heap 约 9.5MB、DOM 1839、全进程工作集约 413MB、GPU 私有约 243–251MB）
+
+### 逻辑测试与结构优化（2026-12-19）
+
+- **模块拆分**：`js/app-settings.js` 拆出 `js/app-settings-gpu.js`（`AppSettingsGpu.MODES / normalize / syncSelect / bindEvents`，`STORAGE_KEY = wwaxis_gpu_mode`）；`js/app-teams.js` 拆出 `js/app-teams-data.js`（`AppTeamsData.snapshot / restore / exportTeams / importTeams`，进程事务含失败回滚）；`app-teams.js` 500 → 464 有效行、`app-settings.js` 484 → 456 有效行，全部模块 ≤500 有效行（最大 `app-shell.js` 479、`main.js` 457、`app-teams.js` 464、`timeline-render.js` 459、`app-settings.js` 456、`app-roster.js` 432），`desktop/main.js` 108 有效行
+- **契约与测试**：`dom-contract.test.js` 覆盖新脚本引入顺序、导出与装配；`structure-budget.test.js` 通过；`tests/e2e/main-window.test.js` 新增图形模式默认 `auto`、切换 `no-raster` 同步主进程、顶栏 FPS 区域与刷新断言；`axis-runtime` 新增闪避双键用例（194 → 201）
+- **全量验证**：`npm test` **1659 项**全绿（单测 1349（29 套）+ Electron 集成 310：悬浮窗 176 / 主窗口 134）；`npm run lint` 通过
+- **文档同步**：`README.md` / `README.en.md` / `文件架构.md` / `设计文档.md` / `更新计划.md` / `更新路线图.md` / `CHANGELOG.md` / `assets/avatars/README.md` 同步最新模块、图标、测试数与性能数据
+- **版本与发布状态**：`package.json` / `package-lock.json` 版本号升至 1.0.3，新增 [`changelogs/1.0.3.md`](changelogs/1.0.3.md) 并同步 `changelogs/README.md` 索引；原 1.0.3 规划中的新角色流程、示例轴与模板库、轴文件管理增强顺延后续版本；[GitHub Release](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.0.3) 提供 Windows x64 安装版、便携版和源码压缩包
 
 ---
 

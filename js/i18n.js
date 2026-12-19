@@ -32,13 +32,17 @@ const I18n = (function () {
   let titleZh = '';
 
   // 中文原文 → 英文
-  // 静态界面文案在 data/i18n-en-base.js；这里只保留可变副本供动态合并
+  // 静态界面文案在 data/i18n-en-base.js；动态数据只在首次需要英文时合并
   const EN = Object.assign({}, typeof I18N_EN_BASE !== 'undefined' ? I18N_EN_BASE : {});
+  let dataMerged = false;
 
   /* ---------- 合并角色 / 机制 / 动态界面字典 ----------
    * data/i18n-en.js 由英文角色档案生成，单独维护，避免 i18n.js 膨胀
+   * 中文模式不合并, 首次切英文 / 读取 EN 时再惰性构建
    */
-  (function mergeData() {
+  function mergeData() {
+    if (dataMerged) return;
+    dataMerged = true;
     if (typeof I18N_EN_NAMES === 'undefined') return;
 
     // 中文角色名 → 英文名（角色详情 / 列表 / 轴卡片直接按文本节点翻译）
@@ -64,7 +68,18 @@ const I18n = (function () {
         if (zh[key] && en[key]) EN[zh[key]] = en[key];
       });
     });
-  })();
+  }
+
+  // 导出只读代理: 首次访问 I18n.EN 时才惰性合并, 中文模式不构建完整词典
+  const EN_PUBLIC = new Proxy(EN, {
+    get(target, prop, receiver) { mergeData(); return Reflect.get(target, prop, receiver); },
+    has(target, prop) { mergeData(); return Reflect.has(target, prop); },
+    ownKeys(target) { mergeData(); return Reflect.ownKeys(target); },
+    getOwnPropertyDescriptor(target, prop) {
+      mergeData();
+      return Reflect.getOwnPropertyDescriptor(target, prop);
+    }
+  });
 
   function hasStorage() {
     try {
@@ -83,6 +98,7 @@ const I18n = (function () {
   }
 
   function t(key, params) {
+    if (lang === 'en') mergeData();
     const text = lang === 'en' ? (EN[key] || key) : key;
     if (!params) return text;
     return Object.keys(params).reduce(
@@ -93,6 +109,7 @@ const I18n = (function () {
 
   function translate(value) {
     if (lang === 'zh' || !value) return value;
+    mergeData();
     const raw = value.trim();
     if (!raw) return value;
     // 模板字符串常在行内元素之间换行；先折叠空白再做整句 / 规则匹配
@@ -203,25 +220,35 @@ const I18n = (function () {
   const OBSERVE_OPTS = { childList: true, subtree: true, characterData: true };
 
   function attach() {
+    // 中文模式不挂载观察器: 动态渲染不再触发任何整树扫描
+    if (lang !== 'en') return;
     if (!observer || typeof document === 'undefined' || !document.body) return;
     observer.observe(document.body, OBSERVE_OPTS);
   }
 
   function watch(force) {
+    if (lang !== 'en') {
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      return;
+    }
     if (typeof document === 'undefined' || !document.body) return;
     if (typeof MutationObserver === 'undefined') return;
     if (observer && force) {
       observer.disconnect();
       observer = null;
     }
-    if (observer) return;
-    observer = new MutationObserver(records => {
-      if (lang !== 'en' || applyDepth > 0) return;
-      records.forEach(record => {
-        if (record.type === 'characterData') queueApply(record.target);
-        else record.addedNodes.forEach(node => queueApply(node));
+    if (!observer) {
+      observer = new MutationObserver(records => {
+        if (lang !== 'en' || applyDepth > 0) return;
+        records.forEach(record => {
+          if (record.type === 'characterData') queueApply(record.target);
+          else record.addedNodes.forEach(node => queueApply(node));
+        });
       });
-    });
+    }
     attach();
   }
 
@@ -234,7 +261,10 @@ const I18n = (function () {
   function setLang(next, options) {
     const value = normalizeLang(next);
     const changed = value !== lang;
+    // 启动时同步宿主语言且与当前一致: 无需再遍历整棵 DOM
+    if (!changed && options && options.silent === true) return lang;
     lang = value;
+    if (lang === 'en') mergeData();
 
     if (hasStorage()) {
       try { localStorage.setItem(STORAGE_KEY, lang); } catch (err) { /* 隐私模式忽略 */ }
@@ -244,7 +274,7 @@ const I18n = (function () {
     }
     apply(typeof document !== 'undefined' ? document.body : null);
     applyTitle();
-    watch(true);
+    watch();
 
     if (changed && (!options || options.silent !== true) &&
       typeof document !== 'undefined' && document.dispatchEvent) {
@@ -273,7 +303,17 @@ const I18n = (function () {
     return lang;
   }
 
-  return { LANGS, LANG_LABEL, EN, t, getLang, setLang, init, apply, translate };
+  return {
+    LANGS,
+    LANG_LABEL,
+    EN: EN_PUBLIC,
+    t,
+    getLang,
+    setLang,
+    init,
+    apply,
+    translate
+  };
 })();
 
 // Node（主进程 / 单测）可直接 require

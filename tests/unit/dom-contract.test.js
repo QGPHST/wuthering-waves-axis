@@ -102,8 +102,16 @@ check('所有 <script src> 指向的文件存在', () => {
 /* ---------- 4. 脚本全部被引入，且 data 在 js 之前 ---------- */
 
 check('js/ 与 data/ 下的脚本都被 index.html 引入', () => {
-  const notIncluded = [...frontJs, ...dataJs].filter(rel => !scriptSrcs.includes(rel));
+  // 悬浮窗专用精简数据只在 overlay.html 加载, 主窗口加载完整角色档案
+  const overlayHtml = fs.readFileSync(path.join(ROOT, 'overlay/overlay.html'), 'utf8');
+  const overlayDataSrcs = [...overlayHtml.matchAll(/<script src="\.\.\/(data\/[^"]+)"><\/script>/g)]
+    .map(m => m[1]);
+  const overlayOnly = new Set(['data/i18n-en-overlay.js', 'data/overlay-data.js']);
+  const indexData = dataJs.filter(rel => !overlayOnly.has(rel));
+  const notIncluded = [...frontJs, ...indexData].filter(rel => !scriptSrcs.includes(rel));
+  const overlayMissing = [...overlayOnly].filter(rel => !overlayDataSrcs.includes(rel));
   assert(notIncluded.length === 0, '未引入: ' + notIncluded.join(', '));
+  assert(overlayMissing.length === 0, 'overlay.html 未引入: ' + overlayMissing.join(', '));
 });
 
 check('脚本顺序正确（data 在前、关键依赖先后、无重复）', () => {

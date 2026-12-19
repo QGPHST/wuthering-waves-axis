@@ -87,6 +87,8 @@ contextBridge.exposeInMainWorld('wwDesktop', {
   setLanguage: (language) => ipcRenderer.invoke('app:set-language', language),
   getIconStyle: () => ipcRenderer.invoke('app:get-icon-style'),
   setIconStyle: (iconStyle) => ipcRenderer.invoke('app:set-icon-style', iconStyle),
+  getGpuMode: () => ipcRenderer.invoke('app:get-gpu-mode'),
+  setGpuMode: (mode) => ipcRenderer.invoke('app:set-gpu-mode', mode),
   getPrefs: () => ipcRenderer.invoke('prefs:get'),
   // 角色数据包（外置 JSON，运行时加载）
   packs: {

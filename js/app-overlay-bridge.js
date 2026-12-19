@@ -8,8 +8,7 @@
  *   首次显示时的全屏遮挡提示
  *
  * 依赖: Timeline、AxisFile、AppSettings（全局）；window.wwDesktop（桌面桥接）
- * 注入: main.js 通过 init(bridge) 提供 els / getTeam / getAxisName /
- *       getAxisOptions / toast / updateStatusBar
+ * 注入: main.js 通过 init(bridge) 提供 els / getAxisData / toast / updateStatusBar
  * ============================================================ */
 
 const AppOverlay = (function () {
@@ -37,14 +36,8 @@ const AppOverlay = (function () {
   /* ---------- 轴数据 ---------- */
 
   function buildOverlayAxis(axisData) {
-    const source = axisData || {
-      name: ctx.getAxisName(),
-      team: ctx.getTeam(),
-      startupSteps: Timeline.getStartupSteps(),
-      loopSteps: Timeline.getLoopSteps(),
-      settings: ctx.getAxisOptions()
-    };
-    const axis = AxisFile.create(source);
+    const axis = axisData ? AxisFile.create(axisData) : ctx.getAxisData();
+    if (!axis) return null;
     return {
       name: axis.name,
       team: axis.team,
@@ -65,7 +58,8 @@ const AppOverlay = (function () {
   function pushAxisUpdate() {
     if (!window.wwDesktop || typeof window.wwDesktop.updateAxis !== 'function') return;
     try {
-      window.wwDesktop.updateAxis(buildOverlayAxis(null));
+      const axis = buildOverlayAxis(null);
+      if (axis) window.wwDesktop.updateAxis(axis);
     } catch (err) {
       console.warn('[overlay] 更新轴失败:', err);
     }
@@ -77,7 +71,9 @@ const AppOverlay = (function () {
       return false;
     }
     try {
-      await window.wwDesktop.showOverlay(buildOverlayAxis(axisData));
+      const axis = buildOverlayAxis(axisData);
+      if (!axis) return false;
+      await window.wwDesktop.showOverlay(axis);
       if (!fullscreenTipShown) {
         fullscreenTipShown = true;
         setTimeout(() => ctx.toast('提示：游戏使用独占全屏可能遮挡悬浮窗，建议改为窗口化 / 无边框全屏'), 400);
@@ -152,7 +148,9 @@ const AppOverlay = (function () {
       return;
     }
     try {
-      await window.wwDesktop.showOverlay(buildOverlayAxis(null));
+      const axis = buildOverlayAxis(null);
+      if (!axis) return;
+      await window.wwDesktop.showOverlay(axis);
       overlayVisible = true;
       syncOverlayButton();
       await window.wwDesktop.editOverlay();

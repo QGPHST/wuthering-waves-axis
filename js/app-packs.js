@@ -47,16 +47,23 @@ const AppPacks = (function () {
         render();
         return null;
       }
-      const packs = (res.packs || []).map(item => item.data);
-      const summary = CharacterPacks.applyAll(packs);
+      // 内置角色已由 data/characters.js 加载; 只应用用户自定义包, 避免启动时重复重建内置角色
+      const userEntries = (res.packs || []).filter(item => item && item.source !== 'builtin');
+      const packs = userEntries.map(item => item.data);
+      const hadCustom = state.loaded > 0;
+      const summary = (packs.length || hadCustom)
+        ? CharacterPacks.applyAll(packs)
+        : { ok: true, loaded: 0, failed: 0, results: [] };
       // 角色包可能新增 / 覆盖角色：清掉画像与配队索引缓存
-      if (typeof Recommend !== 'undefined' && Recommend.reset) Recommend.reset();
-      if (typeof TeamLibrary !== 'undefined' && TeamLibrary.reset) TeamLibrary.reset();
+      if (packs.length || hadCustom) {
+        if (typeof Recommend !== 'undefined' && Recommend.reset) Recommend.reset();
+        if (typeof TeamLibrary !== 'undefined' && TeamLibrary.reset) TeamLibrary.reset();
+      }
       state = {
         total: packs.length,
         loaded: summary.loaded,
         failed: summary.failed,
-        files: (res.packs || []).map(item => ({ fileName: item.fileName, source: item.source })),
+        files: userEntries.map(item => ({ fileName: item.fileName, source: item.source })),
         errors: summary.results.filter(item => !item.ok).map(item => item.errors[0])
       };
       render();

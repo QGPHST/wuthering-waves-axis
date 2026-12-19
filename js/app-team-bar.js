@@ -53,6 +53,10 @@ const AppTeamBar = (function () {
         slot.title = `${char.name} · ${i + 1} 号位（切人键 ${i + 1}）· 点击移出队伍`;
         slot.innerHTML = `<b class="slot-key">${i + 1}</b><img src="${esc(getAvatarPath(id))}" alt="${esc(char.name)}"><span>${esc(char.name)}</span>`;
         slot.querySelectorAll('img').forEach(img => { img.draggable = false; });
+      } else if (id) {
+        slot.className = 'team-slot filled';
+        slot.title = I18n.t('角色包未加载，保留槽位（{id}）', { id });
+        slot.innerHTML = `<b class="slot-key">${i + 1}</b><span>${esc(id)}</span>`;
       } else {
         slot.className = 'team-slot empty';
         slot.title = `空槽位 ${i + 1}：点击打开配队推荐，或把左侧头像拖进来（切人键 ${i + 1}）`;

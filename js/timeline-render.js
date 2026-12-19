@@ -89,6 +89,7 @@ const TimelineRender = (function () {
     // 长轴（>60 步）交给浏览器做视口渲染, 只绘制屏幕附近的卡片
     if (list.length > 60) stage.classList.add('tl-virtual');
     const canVirtual = list.length >= TimelineVirtual.MIN_STEPS && s.viewMode === 'flat' && !isSearching();
+    const canTimeVirtual = list.length >= TimelineVirtual.MIN_STEPS && s.viewMode === 'time' && !isSearching();
     if (canVirtual) stage.classList.add('tl-long');
     section.appendChild(stage);
 
@@ -122,7 +123,8 @@ const TimelineRender = (function () {
       stage.appendChild(empty);
       stage.appendChild(createSlot(segment, 0));
     } else if (s.viewMode === 'time') {
-      renderTimeMode(stage, segment, list, sim, snapshotOffset);
+      if (canTimeVirtual) renderTimeVirtual(stage, segment, list, sim, snapshotOffset);
+      else renderTimeMode(stage, segment, list, sim, snapshotOffset);
     } else if (canVirtual) {
       TimelineVirtual.render({
         stage,
@@ -248,6 +250,51 @@ const TimelineRender = (function () {
   }
 
   /* ---------- 步骤卡片 ---------- */
+
+  // 长时间轴视图: 按累计时长把步骤换算为横向偏移, 只渲染可视区附近的卡片
+  function renderTimeVirtual(stage, segment, list, sim, snapshotOffset) {
+    const s = state();
+    const pxPerSec = s.pxPerSec || 40;
+    const offsets = [];
+    const widths = [];
+    let x = 0;
+    list.forEach((step, i) => {
+      const snap = sim.snapshots[snapshotOffset + i] || { duration: 1 };
+      const dur = stepDurationOf(step, snap);
+      const w = Math.max(dur * pxPerSec, 44);
+      offsets.push(x);
+      widths.push(w);
+      x += w + 2;   // 与 .time-block 的 margin-right: 2px 对齐
+    });
+
+    const time = segmentTime(list);
+    const total = Math.max(time, 5);
+    const trackWidth = Math.max(x, total * pxPerSec);
+    const tickStep = Math.max(5, Math.ceil(80 / pxPerSec) * 5);
+
+    const ruler = document.createElement('div');
+    ruler.className = 'time-ruler';
+    ruler.style.width = trackWidth + 'px';
+    const tickEnd = Math.ceil(Math.max(total, trackWidth / pxPerSec));
+    for (let sec = 0; sec <= tickEnd; sec += tickStep) {
+      const tick = document.createElement('div');
+      tick.className = 'time-tick';
+      tick.style.left = (sec * pxPerSec) + 'px';
+      tick.textContent = sec + 's';
+      ruler.appendChild(tick);
+    }
+    stage.appendChild(ruler);
+
+    TimelineVirtual.renderTime({
+      stage,
+      segment,
+      list,
+      offsets,
+      widths,
+      totalWidth: trackWidth,
+      createCard: i => createStepEl(list[i], i, sim.snapshots[snapshotOffset + i], segment)
+    });
+  }
 
   function createStepEl(step, index, snap, segment) {
     const s = state();

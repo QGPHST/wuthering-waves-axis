@@ -139,6 +139,17 @@ eq('同名成员已覆盖', merged.teams[0].members, ['jinhsi', null, null]);
 eq('原队伍保留', merged.teams[1].name, '备用');
 check('超过上限给出警告', merged.warnings.length >= 1);
 
+const existing = [{ id: 'original', name: '主队', members: ['yinlin', null, 'jiyan'] }];
+const same = TeamFile.merge(existing, TeamFile.create(existing).teams);
+eq('相同队伍往返导入不计为覆盖', [same.replaced, same.replacedIds], [0, []]);
+const moved = TeamFile.merge(existing, [{ name: '主队', members: ['yinlin', 'jiyan', null] }]);
+eq('同名成员换槽属于编成变化', moved.replacedIds, ['original']);
+const duplicate = TeamFile.merge(existing, [...moved.teams, ...existing]);
+eq('重复导入以最终编成为准', duplicate.replacedIds, []);
+eq('同名不同成员的两支队伍原样往返均保留', TeamFile.merge(
+  [...existing, { ...moved.teams[0], id: 'other' }], [...existing, ...moved.teams]
+).replacedIds, []);
+
 const full = TeamFile.merge(
   Array.from({ length: 30 }, (_, i) => ({ name: '队伍 ' + (i + 1), members: [] })),
   [{ name: '第 31 只', members: [] }],

@@ -87,6 +87,11 @@ const AppAxisEditor = (function () {
     closeMore();
     isOpen = false;
     ctx.els.aeOverlay.classList.remove('on');
+    // 隐藏面板不保留整份时间轴 / 角色技能 DOM（打开时会重新渲染），释放卡片与图片节点
+    [ctx.els.aeTeamChars, ctx.els.aeZoom, ctx.els.aeStats].forEach(el => {
+      if (el) el.innerHTML = '';
+    });
+    summaryNode = null;
     // 关闭面板时结束可能还在进行的分隔条拖动，清掉残留引导线 / 宽度气泡
     if (typeof AppSplitter !== 'undefined') {
       if (AppSplitter.cancelDrags) AppSplitter.cancelDrags();
@@ -202,10 +207,10 @@ const AppAxisEditor = (function () {
     });
   }
 
-  /* 图标来源: 切换 / 声骸技能固定用动作 SVG; 其余按「图标风格」设置取游戏素材或动作图标 */
+  /* 图标来源: 切换固定用动作 SVG; 其余（含声骸技能）按「图标风格」设置取游戏素材或动作图标 */
   function chipIcon(charId, action, kind) {
-    if (kind === 'switch' || action === 'echo') {
-      return { src: ACTION_ICON_PATH[kind === 'switch' ? 'switch' : 'echo'], game: false };
+    if (kind === 'switch') {
+      return { src: ACTION_ICON_PATH.switch, game: false };
     }
     const gameSrc = getSkillIconPath(charId, action);
     return {
@@ -223,7 +228,7 @@ const AppAxisEditor = (function () {
     el.title = `${sub}（点=追加到末尾，拖=插入任意位置）`;
 
     const icon = chipIcon(charId, action, kind);
-    // 游戏素材缺失时（该角色还没放对应 png）自动换成动作 SVG
+    // 游戏素材缺失时（该角色还没放对应 png）自动换成动作图标
     const fallbackAttrs = icon.fallback
       ? ` data-img-fallback="fallback-src" data-img-fallback-src="${icon.fallback}" data-img-fallback-remove-class="game"`
       : '';
@@ -411,8 +416,8 @@ const AppAxisEditor = (function () {
       { title: '清空轴', okText: '清空', danger: true }
     );
     if (!ok) return;
-    Timeline.clear();
     if (ctx.resetAxisScope) ctx.resetAxisScope();
+    Timeline.clear();
     ctx.els.aeTimeline.scrollLeft = 0;
     ctx.els.aeTimeline.scrollTop = 0;
     ctx.toast('已清空启动轴与循环轴');

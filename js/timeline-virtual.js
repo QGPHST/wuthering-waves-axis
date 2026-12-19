@@ -42,6 +42,26 @@ const TimelineVirtual = (function () {
     const startPx = container.scrollLeft - origin;
     const endPx = startPx + container.clientWidth;
 
+    // 时间视图: 卡片宽度随步骤时长变化, 用累积偏移 + 二分查找可视区
+    if (meta.type === 'time') {
+      const offsets = meta.offsets || [];
+      const widths = meta.widths || [];
+      const pad = 480;
+      const from = startPx - pad;
+      const to = endPx + pad;
+      let lo = 0;
+      let hi = offsets.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (offsets[mid] + (widths[mid] || 0) < from) lo = mid + 1;
+        else hi = mid;
+      }
+      const start = lo;
+      let end = start;
+      while (end < offsets.length && offsets[end] <= to) end += 1;
+      return { start, end: Math.max(end, Math.min(offsets.length, start)) };
+    }
+
     return {
       start: Math.max(0, Math.floor(startPx / STRIDE) - BUFFER),
       end: Math.min(meta.list.length, Math.ceil(endPx / STRIDE) + BUFFER)
@@ -58,6 +78,19 @@ const TimelineVirtual = (function () {
     });
   }
 
+  function renderTime(opts) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'time-track time-track-virtual';
+    wrapper.style.position = 'relative';
+    wrapper.style.width = opts.totalWidth + 'px';
+    wrapper.style.height = '70px';
+    opts.stage.appendChild(wrapper);
+
+    const meta = Object.assign({}, opts, { wrapper, type: 'time' });
+    stages.push(meta);
+    refreshStage(meta);
+  }
+
   function refreshStage(meta, force) {
     if (!meta || paused) return;
 
@@ -66,6 +99,24 @@ const TimelineVirtual = (function () {
     meta.lastStart = start;
     meta.lastEnd = end;
     meta.wrapper.innerHTML = '';
+
+    // 时间视图窗口: 按累积偏移绝对定位, 只渲染可视区附近的卡片
+    if (meta.type === 'time') {
+      for (let i = start; i < end; i += 1) {
+        const card = meta.createCard(i);
+        card.classList.add('time-block');
+        Object.assign(card.style, {
+          position: 'absolute',
+          left: meta.offsets[i] + 'px',
+          top: '0',
+          width: meta.widths[i] + 'px',
+          marginRight: '0',
+          flexShrink: '0'
+        });
+        meta.wrapper.appendChild(card);
+      }
+      return;
+    }
 
     for (let i = start; i < end; i += 1) {
       const slot = meta.createSlot(i);
@@ -141,6 +192,18 @@ const TimelineVirtual = (function () {
 
     const rect = meta.wrapper.getBoundingClientRect();
     const offset = Math.max(0, clientX - rect.left);
+    if (meta.type === 'time') {
+      const offsets = meta.offsets || [];
+      const widths = meta.widths || [];
+      let lo = 0;
+      let hi = offsets.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (offsets[mid] + (widths[mid] || 0) / 2 < offset) lo = mid + 1;
+        else hi = mid;
+      }
+      return Math.max(0, Math.min(lo, meta.list.length));
+    }
     const bucket = Math.floor(offset / STRIDE);
     const within = offset - bucket * STRIDE;
     const index = within < SLOT_W + CARD_W / 2 ? bucket : bucket + 1;
@@ -150,6 +213,7 @@ const TimelineVirtual = (function () {
   return {
     MIN_STEPS,
     render,
+    renderTime,
     bind,
     teardown,
     pause,

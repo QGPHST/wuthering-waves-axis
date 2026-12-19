@@ -5,8 +5,8 @@
  *   { format:'wwteam', version:1, exportedAt, teams:[{ name, members:[id|null×3] }] }
  *
  * 导入策略:
- *   replace  整体替换（默认）
- *   merge    按队伍名合并：同名覆盖成员，新名字追加（仍受 30 只上限约束）
+ *   replace  整体替换
+ *   merge    默认按名称合并，槽位未变时保留原队伍，新名字追加（最多 30 只）
  * 未知角色 ID 会被置空并给出警告，不阻塞导入。
  * ============================================================ */
 
@@ -41,7 +41,7 @@ const TeamFile = (function () {
     }
   }
 
-  function normalizeMembers(raw, warnings, teamName) {
+  function normalizeMembers(raw, warnings, teamName, existing = false) {
     const list = Array.isArray(raw) ? raw.slice(0, TEAM_SIZE) : [];
     while (list.length < TEAM_SIZE) list.push(null);
     return list.map(id => {
@@ -50,7 +50,7 @@ const TeamFile = (function () {
         warnings.push('队伍「' + teamName + '」含非法角色 ID');
         return null;
       }
-      if (!charExists(id)) {
+      if (!existing && !charExists(id)) {
         warnings.push('队伍「' + teamName + '」的角色不存在: ' + id);
         return null;
       }
@@ -128,22 +128,21 @@ const TeamFile = (function () {
     const base = Array.isArray(existing) ? existing.map((team, index) => ({
       id: team && team.id ? team.id : 'team_import_' + index,
       name: normalizeName(team && team.name, index),
-      members: normalizeMembers(team && team.members, [], normalizeName(team && team.name, index))
+      // 暂缺角色包时也保留本机槽位，不能因导入另一队而改写它。
+      members: normalizeMembers(team && team.members, [], normalizeName(team && team.name, index), true)
     })) : [];
-    const list = base.slice();
+    const list = base.map(team => ({ ...team }));
     const warnings = [];
     let added = 0;
-    let replaced = 0;
-    const replacedIds = [];
 
     (Array.isArray(incoming) ? incoming : []).forEach(team => {
       const name = normalizeName(team && team.name, list.length);
       const members = normalizeMembers(team && team.members, warnings, name);
+      // 同名队伍可以有多只，优先匹配已经完全相同的编成。
+      if (list.some(item => item.name === name && members.every((id, i) => id === item.members[i]))) return;
       const found = list.find(item => item.name === name);
       if (found) {
         found.members = members;
-        replaced += 1;
-        replacedIds.push(found.id);
         return;
       }
       if (list.length >= limit) {
@@ -158,7 +157,11 @@ const TeamFile = (function () {
       added += 1;
     });
 
-    return { teams: list, added, replaced, replacedIds, warnings };
+    // 以最终槽位为准，同一文件里多次出现同名队伍也只算一次。
+    const replacedIds = base.filter((old, i) =>
+      old.members.some((id, slot) => id !== list[i].members[slot])
+    ).map(item => item.id);
+    return { teams: list, added, replaced: replacedIds.length, replacedIds, warnings };
   }
 
   function suggestFileName() {

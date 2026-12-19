@@ -16,10 +16,12 @@ const DEFAULTS = {
   // 配置版本: 1 = 默认安全计时; 2 = 默认识别键鼠; 3 = 循环轴结束立即继续;
   // 4 = 新增语言 / 自动更新开关（当前）
   schema: 4,
-  // 界面偏好: 语言（zh / en）
+  // 界面偏好: 语言（zh / en）/ 图形渲染模式（重启生效）
   app: {
     language: 'zh',
-    iconStyle: 'game'
+    iconStyle: 'game',
+    // auto = 硬件加速（默认）; no-raster = 关闭 GPU 光栅化; compat = --disable-gpu 兼容模式
+    gpuMode: 'auto'
   },
   // 主题底色: 渲染层同步过来, 用于主窗口启动时的 backgroundColor, 避免深色主题闪白
   theme: {
@@ -119,6 +121,7 @@ function read() {
         loaded.app = Object.assign({}, DEFAULTS.app, raw.app || {});
         if (loaded.app.language !== 'en') loaded.app.language = 'zh';
         if (loaded.app.iconStyle !== 'action') loaded.app.iconStyle = 'game';
+        if (!['auto', 'no-raster', 'compat'].includes(loaded.app.gpuMode)) loaded.app.gpuMode = 'auto';
         loaded.overlay = Object.assign({}, DEFAULTS.overlay, raw.overlay || {});
         loaded.overlay.appearance = OverlayAppearance.sanitize(
           loaded.overlay.appearance,
@@ -200,6 +203,7 @@ function patch(partial) {
     current.app = Object.assign({}, current.app, partial.app);
     if (current.app.language !== 'en') current.app.language = 'zh';
     if (current.app.iconStyle !== 'action') current.app.iconStyle = 'game';
+    if (!['auto', 'no-raster', 'compat'].includes(current.app.gpuMode)) current.app.gpuMode = 'auto';
   }
   if (partial && partial.theme && typeof partial.theme === 'object') {
     current.theme = Object.assign({}, current.theme, partial.theme);

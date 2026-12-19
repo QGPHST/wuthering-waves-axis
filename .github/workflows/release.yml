@@ -1,0 +1,65 @@
+name: Windows release
+
+on:
+  push:
+    tags: ['v1.0.3']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check tag and release notes
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw 'Tag and package version differ' }
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          Copy-Item -LiteralPath ".github/release-notes/$version.md" -Destination dist/release-notes.md -ErrorAction Stop
+      - run: npm ci
+      - name: Build Windows x64 portable and installer
+        run: npx --no-install electron-builder --win portable nsis --x64 --publish never --config.electronDist=node_modules/electron/dist
+      - name: Archive the tagged source
+        run: npm run dist:source -- --head
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: |
+            dist/WWAxis-*-portable.exe
+            dist/WWAxis-*-setup.exe
+            dist/WWAxis-*-source.zip
+            dist/release-notes.md
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+      - name: Publish release with all three downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          files=("WWAxis-$version-setup.exe" "WWAxis-$version-portable.exe" "WWAxis-$version-source.zip")
+          for file in "${files[@]}" release-notes.md; do test -s "$file"; done
+          sha256sum "${files[@]}"
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --latest \
+            --repo "$GITHUB_REPOSITORY" --title "鸣潮可视化排轴器 $GITHUB_REF_NAME" --notes-file release-notes.md

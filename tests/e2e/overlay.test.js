@@ -38,7 +38,10 @@ const SETTINGS_FILE = path.join(USER_DATA, 'overlay-settings.json');
 
 fs.mkdirSync(USER_DATA, { recursive: true });
 process.env.WW_AXIS_DATA_DIR = path.join(TMP, 'data');   // 后端 store.json 也落临时目录
+process.env.WW_OVERLAY_RECYCLE_MS = '180';             // 加速测试隐藏后空闲回收悬浮窗
 app.setPath('userData', USER_DATA);
+// 回收测试会销毁唯一的测试窗口, 阻止 Electron 默认的「全部窗口关闭即退出」提前结束用例
+app.on('window-all-closed', () => {});
 
 /* ---------- 迷你断言 ---------- */
 
@@ -215,6 +218,10 @@ async function main() {
       firstHint: locked && locked.querySelector('.step-hint') ? locked.querySelector('.step-hint').textContent : '',
       imgTotal: imgs.length,
       imgLoaded: imgs.filter(i => i.complete && i.naturalWidth > 0).length,
+      lazyImgs: [...track.querySelectorAll('.thumb img, .skill-badge img')]
+        .every(i => i.getAttribute('loading') === 'lazy' && i.getAttribute('decoding') === 'async'),
+      trackTransform: track.style.transform,
+      trackWillChange: getComputedStyle(track).willChange,
       editingClass: root.classList.contains('editing'),
       stepGlow: locked ? getComputedStyle(locked).getPropertyValue('--step-glow').trim() : '',
       pointerInk: getComputedStyle(pointer).getPropertyValue('--pointer-ink').trim(),
@@ -274,13 +281,17 @@ async function main() {
     snap.nextConnector && snap.nextConnector.content !== 'none' && snap.nextConnector.width === '0px' &&
     parseFloat(snap.nextConnector.borderLeftWidth) >= 5 &&
     snap.nextConnector.borderLeftColor !== 'rgba(170, 200, 240, 0.4)' &&
-    (snap.nextConnector.filter.match(/drop-shadow/g) || []).length >= 2 &&
+    (snap.nextConnector.filter.match(/drop-shadow/g) || []).length === 1 &&
     snap.nextTopMarkerRemoved && snap.nextBadgeRemoved,
     JSON.stringify(snap.nextConnector));
   check('上下指针箭头紧贴当前卡片边缘',
     snap.arrowTopGap >= -5 && snap.arrowTopGap <= 10 &&
     snap.arrowBottomGap >= -5 && snap.arrowBottomGap <= 10,
     JSON.stringify({ topGap: snap.arrowTopGap, bottomGap: snap.arrowBottomGap }));
+  check('轨道静止时不常驻 will-change 合成层（改用 2D translate）',
+    snap.trackWillChange !== 'transform' && /^translate\(/.test(snap.trackTransform),
+    JSON.stringify({ willChange: snap.trackWillChange, transform: snap.trackTransform }));
+  check('卡片头像与技能角标启用懒加载 / 异步解码', snap.lazyImgs === true);
 
   const imgsOk = await waitFor(() => win.webContents.executeJavaScript(`(() => {
     const imgs = [...document.querySelectorAll('#track img')];
@@ -582,7 +593,7 @@ async function main() {
     bgClear.nextConnector && bgClear.nextConnector.content !== 'none' &&
     parseFloat(bgClear.nextConnector.borderLeftWidth) >= 5 &&
     bgClear.nextConnector.borderLeftColor !== 'rgba(170, 200, 240, 0.4)' &&
-    (bgClear.nextConnector.filter.match(/drop-shadow/g) || []).length >= 2 &&
+    (bgClear.nextConnector.filter.match(/drop-shadow/g) || []).length === 1 &&
     bgClear.nextTopMarkerRemoved && bgClear.nextBadgeRemoved,
     JSON.stringify(bgClear.nextConnector));
 
@@ -1205,6 +1216,108 @@ async function main() {
   ), 3000);
   check('停止后自动收起录制面板', recordHidden === true);
 
+  /* 7.7 极简布局: 跳跃空格 / 闪避左 Shift 键帽图标 */
+
+  console.log('\n闪避 / 跳跃键帽图标');
+  Windows.updateAxis({
+    name: '键帽图标测试',
+    team: AXIS.team,
+    startupSteps: [
+      { type: 'skill', charId: AXIS.team[0], action: 'jump' },
+      { type: 'skill', charId: AXIS.team[0], action: 'dodge' }
+    ],
+    loopSteps: [{ type: 'skill', charId: AXIS.team[0], action: 'resonance' }]
+  });
+  await win.webContents.executeJavaScript(`(() => {
+    const select = document.getElementById('layout-select');
+    select.value = 'mini';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`);
+  const keySnap = await waitFor(() => win.webContents.executeJavaScript(`(() => {
+    const steps = [...document.querySelectorAll('#track .step')];
+    if (steps.length < 2) return null;
+    const icons = steps.slice(0, 2).map(step => {
+      const img = step.querySelector('.keycap-ico');
+      const keycap = step.querySelector('.keycap');
+      if (!img) return null;
+      const rect = img.getBoundingClientRect();
+      return {
+        src: img.getAttribute('src') || '',
+        loaded: img.complete && img.naturalWidth > 0,
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+        text: keycap ? keycap.textContent.trim() : ''
+      };
+    });
+    return icons.every(icon => icon && icon.loaded && icon.width > 0) ? icons : null;
+  })()`), 4000);
+  check('极简布局跳跃步显示空格键帽图标',
+    !!keySnap && /assets\/icons\/keys\/key-space\.png/.test(keySnap[0].src) &&
+    keySnap[0].loaded && keySnap[0].text === '空格',
+    JSON.stringify(keySnap));
+  check('极简布局闪避步显示左 Shift 键帽图标',
+    !!keySnap && /assets\/icons\/keys\/key-shift\.png/.test(keySnap[1].src) &&
+    keySnap[1].loaded && keySnap[1].text === 'Shift / RMB',
+    JSON.stringify(keySnap));
+  check('宽键帽保持原始比例渲染（不再压成小方块）',
+    !!keySnap && keySnap[0].width > keySnap[0].height * 1.5 &&
+    keySnap[1].width > keySnap[1].height * 1.5,
+    JSON.stringify(keySnap));
+  await win.webContents.executeJavaScript(`(() => {
+    const select = document.getElementById('layout-select');
+    select.value = 'track';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return true;
+  })()`);
+
+  /* 7.8 长轴窗口化: 200 步只渲染当前附近卡片 */
+
+  console.log('\n悬浮窗长轴窗口化');
+  const longSteps = [];
+  for (let i = 0; i < 200; i += 1) {
+    longSteps.push({ type: 'skill', charId: AXIS.team[i % 3], action: i % 2 ? 'resonance' : 'normal' });
+  }
+  Windows.updateAxis({ name: '长轴窗口化测试', team: AXIS.team, startupSteps: [], loopSteps: longSteps });
+  const longSnap = await waitFor(() => win.webContents.executeJavaScript(`(() => {
+    const all = [...document.querySelectorAll('#track .step')];
+    const locked = document.querySelector('#track .step.locked');
+    if (!all.length || !locked) return null;
+    return {
+      count: all.length,
+      lockedGi: locked.dataset.gi,
+      hasZero: !!document.querySelector('#track .step[data-gi="0"]')
+    };
+  })()`), 4000);
+  check('200 步长轴只渲染当前附近卡片（≤49 张）',
+    !!longSnap && longSnap.count > 0 && longSnap.count <= 49 && longSnap.lockedGi === '0',
+    JSON.stringify(longSnap));
+  sendAxis('axis:state', {
+    state: 'running', phase: 'loop', index: 100, total: 200, loop: true, mode: 'input', step: null
+  });
+  const shiftedSnap = await waitFor(() => win.webContents.executeJavaScript(`(() => {
+    const locked = document.querySelector('#track .step.locked');
+    if (!locked || locked.dataset.gi !== '100') return null;
+    return {
+      count: document.querySelectorAll('#track .step').length,
+      lockedGi: locked.dataset.gi,
+      hasZero: !!document.querySelector('#track .step[data-gi="0"]'),
+      has100: !!document.querySelector('#track .step[data-gi="100"]')
+    };
+  })()`), 4000);
+  check('跳到第 101 步时窗口重建到目标附近并移除旧卡片',
+    !!shiftedSnap && shiftedSnap.count <= 49 && shiftedSnap.has100 && !shiftedSnap.hasZero,
+    JSON.stringify(shiftedSnap));
+  sendAxis('axis:progress', { from: 100, index: 101, phase: 'loop', matched: true, total: 200 });
+  const stepSnap = await waitFor(() => win.webContents.executeJavaScript(`(() => {
+    const locked = document.querySelector('#track .step.locked');
+    const next = document.querySelector('#track .step.next');
+    return locked && next && locked.dataset.gi === '101' && next.dataset.gi === '102'
+      ? { locked: locked.dataset.gi, next: next.dataset.gi } : null;
+  })()`), 3000);
+  check('窗口内相邻步骤正常切换锁定 / 下一步高亮',
+    stepSnap !== null, JSON.stringify(stepSnap));
+
   /* 8. 悬浮窗内自解锁 / 关闭 */
 
   console.log('\n悬浮窗内自解锁与关闭');
@@ -1245,6 +1358,16 @@ async function main() {
   const closedByOverlay = await waitFor(() => Windows.getStatus().visible === false, 5000);
   check('点悬浮窗 X 可关闭悬浮窗', closedByOverlay === true);
   check('关闭后回到锁定态', Windows.getStatus().editing === false);
+
+  const recycled = await waitFor(() => Windows.getOverlayWindow() === null, 5000);
+  check('隐藏后空闲超时回收销毁悬浮窗窗口', recycled === true);
+  Windows.showOverlay(AXIS);
+  const recreated = await waitFor(() => {
+    const w = Windows.getOverlayWindow();
+    return w && !w.isDestroyed() && w !== win ? w : null;
+  }, 5000);
+  check('再次显示可重新创建悬浮窗', !!recreated);
+  if (recreated) Windows.closeOverlay();
 
   /* 9. 收尾 */
 

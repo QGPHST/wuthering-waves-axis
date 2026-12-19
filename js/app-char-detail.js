@@ -174,6 +174,13 @@ const AppCharDetail = (function () {
     });
   }
 
+  function close() {
+    if (!ctx) return;
+    detailCharId = null;
+    if (ctx.els.charDetailBody) ctx.els.charDetailBody.innerHTML = '';
+    ctx.closeModal(ctx.els.modalChar);
+  }
+
   function addSkill(charId, action) {
     const char = getChar(charId);
     const list = team();
@@ -215,9 +222,9 @@ const AppCharDetail = (function () {
   function bindEvents() {
     const els = ctx.els;
     if (!els.modalChar || !els.modalCharClose) return;
-    els.modalCharClose.addEventListener('click', () => ctx.closeModal(els.modalChar));
+    els.modalCharClose.addEventListener('click', close);
     els.modalChar.addEventListener('click', (e) => {
-      if (e.target === els.modalChar) ctx.closeModal(els.modalChar);
+      if (e.target === els.modalChar) close();
     });
   }
 
@@ -225,6 +232,7 @@ const AppCharDetail = (function () {
     init,
     bindEvents,
     open,
-    render
+    render,
+    close
   };
 })();

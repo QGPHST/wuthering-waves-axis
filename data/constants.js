@@ -53,20 +53,26 @@ const ELEMENT_ICON_LIGHT_PATH = {
   spectro: 'assets/icons/elements/light/spectro.png'
 };
 
-/* 键帽提示图标：左键 / E / R / 切人 1·2·3 用键帽素材，其余键继续显示文字 */
+/* 键帽提示图标：左键 / E / R / 切人 1·2·3 / 空格 / 左 Shift 用键帽素材，其余键继续显示文字 */
 const KEY_ICON_PATH = {
   Mouse0: 'assets/icons/keys/mouse-left.png',
   KeyE:   'assets/icons/keys/key-e.png',
   KeyR:   'assets/icons/keys/key-r.png',
   Digit1: 'assets/icons/keys/key-1.png',
   Digit2: 'assets/icons/keys/key-2.png',
-  Digit3: 'assets/icons/keys/key-3.png'
+  Digit3: 'assets/icons/keys/key-3.png',
+  Space:  'assets/icons/keys/key-space.png',
+  ShiftLeft: 'assets/icons/keys/key-shift.png'
 };
 
-// 只有「单个按键且命中映射」才换成图标；组合键（Ctrl+E）与其它键返回 null
+// 单个按键命中映射即用图标；多键容错（如闪避 ShiftLeft + Mouse2）取首个命中映射的键；
+// 组合键（Ctrl+E）与其它键返回 null，继续显示文字
 function resolveKeyIcon(input) {
-  const first = Array.isArray(input) ? (input.length === 1 ? input[0] : null) : input;
-  return typeof first === 'string' ? (KEY_ICON_PATH[first] || null) : null;
+  const list = Array.isArray(input) ? input : (input ? [input] : []);
+  for (const spec of list) {
+    if (typeof spec === 'string' && KEY_ICON_PATH[spec]) return KEY_ICON_PATH[spec];
+  }
+  return null;
 }
 
 const ACTION_LABEL = {
@@ -110,8 +116,8 @@ const ROLE_LABEL = {
 const ELEMENT_ORDER = ['aero', 'electro', 'fusion', 'glacio', 'havoc', 'spectro'];
 
 /* ---------- 素材路径 ----------
- * 头像: assets/avatars/{id}.png (60/60 已收录)
- * 技能图标: assets/skills/{id}/{key}.png (61 个角色有目录, 6 个仅 normal; 缺图回退动作 SVG)
+ * 头像: assets/avatars/{id}.png (61/61 已收录)
+ * 技能图标: assets/skills/{id}/{key}.png (61 个角色有目录, normal / echo 均 61/61; 缺图回退动作图标)
  * 重击默认复用普攻图标 + 界面角标区分；有独立重击素材的角色在 CHARACTER_ACTION_ICONS 登记
  */
 const SKILL_ICON_ACTION = {
@@ -170,8 +176,8 @@ const CHARACTER_EXTRA_ICONS = {
   ]
 };
 
-// 动作图标（自绘 SVG，24×24 白色描边，配合深色底板）
-// 切换 / 声骸技能固定使用这一套；其余动作用角色游戏素材，缺图时回退到这里
+// 动作图标（自绘 SVG + 闪避 / 跳跃游戏原图 PNG，白色图形，配合深色底板）
+// 切换固定使用这一套；其余动作（含声骸技能）优先角色游戏素材，缺图时回退到这里
 const ACTION_ICON_PATH = {
   switch:    'assets/icons/actions/switch.svg',
   resonance: 'assets/icons/actions/resonance.svg',
@@ -180,8 +186,8 @@ const ACTION_ICON_PATH = {
   ultimate:  'assets/icons/actions/ultimate.svg',
   normal:    'assets/icons/actions/normal.svg',
   heavy:     'assets/icons/actions/heavy.svg',
-  dodge:     'assets/icons/actions/dodge.svg',
-  jump:      'assets/icons/actions/jump.svg',
+  dodge:     'assets/icons/actions/dodge.png',
+  jump:      'assets/icons/actions/jump.png',
   note:      'assets/icons/actions/note.svg'
 };
 
@@ -202,8 +208,8 @@ function setIconStyle(value) {
   return next;
 }
 
-// 取技能图标：按图标风格选择来源，游戏素材缺失时回退到动作 SVG
-// 闪避 / 跳跃没有角色专属游戏素材，直接使用动作 SVG
+// 取技能图标：按图标风格选择来源，游戏素材缺失时回退到动作图标
+// 闪避 / 跳跃没有角色专属游戏素材，直接使用通用动作图标（actions/dodge.png / jump.png）
 const NO_GAME_ICON_ACTIONS = new Set(['dodge', 'jump']);
 
 function resolveSkillIcon(id, action) {

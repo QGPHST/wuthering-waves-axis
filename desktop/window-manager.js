@@ -31,6 +31,33 @@ const OVERLAY_ASPECT = OVERLAY_BASE_WIDTH / OVERLAY_BASE_HEIGHT;
 const OVERLAY_MIN_WIDTH = 490;
 // 缩小态: 只保留顶栏的高度
 const OVERLAY_COMPACT_HEIGHT = 40;
+// 悬浮窗隐藏 / 关闭后的空闲回收时间: 超时销毁隐藏窗口, 释放整个渲染进程
+const OVERLAY_IDLE_RECYCLE_MS = (() => {
+  const raw = Number(process.env.WW_OVERLAY_RECYCLE_MS);
+  return Number.isFinite(raw) && raw > 0 ? raw : 30000;
+})();
+
+let overlayRecycleTimer = null;
+
+function cancelOverlayRecycle() {
+  if (overlayRecycleTimer) {
+    clearTimeout(overlayRecycleTimer);
+    overlayRecycleTimer = null;
+  }
+}
+
+function scheduleOverlayRecycle() {
+  cancelOverlayRecycle();
+  if (!overlayWin || overlayWin.isDestroyed()) return;
+  overlayRecycleTimer = setTimeout(() => {
+    overlayRecycleTimer = null;
+    if (!overlayWin || overlayWin.isDestroyed()) return;
+    if (overlayWin.isVisible()) return;
+    // 关闭事件会清空 overlayWin / 编辑态并通知主窗口
+    overlayWin.destroy();
+  }, OVERLAY_IDLE_RECYCLE_MS);
+  if (overlayRecycleTimer.unref) overlayRecycleTimer.unref();
+}
 
 // 缩小态状态与恢复尺寸
 let compact = false;
@@ -182,7 +209,9 @@ function createMainWindow() {
       preload: path.join(__dirname, 'main-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      // 本应用不需要拼写检查, 关闭以避免加载 Chromium 词典资源
+      spellcheck: false
     }
   });
   lockNavigation(mainWin);
@@ -206,6 +235,7 @@ function createMainWindow() {
 }
 
 function ensureOverlay() {
+  cancelOverlayRecycle();
   if (overlayWin && !overlayWin.isDestroyed()) return overlayWin;
 
   const s = Settings.get().overlay;
@@ -277,7 +307,8 @@ function ensureOverlay() {
       preload: path.join(__dirname, 'overlay-preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      spellcheck: false
     }
   });
   lockNavigation(overlayWin);
@@ -327,6 +358,7 @@ function ensureOverlay() {
   });
 
   overlayWin.on('closed', () => {
+    cancelOverlayRecycle();
     overlayWin = null;
     editing = false;
     compact = false;
@@ -339,6 +371,7 @@ function ensureOverlay() {
 }
 
 function showOverlay(axis) {
+  cancelOverlayRecycle();
   rawAxis = axis && typeof axis === 'object' ? axis : null;
   currentAxis = sanitizeAxis(rawAxis);
   const win = ensureOverlay();
@@ -356,7 +389,10 @@ function showOverlay(axis) {
 
 function hideOverlay() {
   if (compact) setCompact(false);
-  if (overlayWin && !overlayWin.isDestroyed()) overlayWin.hide();
+  if (overlayWin && !overlayWin.isDestroyed()) {
+    overlayWin.hide();
+    scheduleOverlayRecycle();
+  }
   notifyMain();
   return true;
 }
@@ -441,6 +477,7 @@ function closeOverlay() {
     overlayWin.setIgnoreMouseEvents(true, { forward: true });
     overlayWin.webContents.send('overlay:editing', false);
     overlayWin.hide();
+    scheduleOverlayRecycle();
   }
   notifyMain();
   return true;

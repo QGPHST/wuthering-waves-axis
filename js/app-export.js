@@ -234,7 +234,8 @@ const AppExport = (function () {
     const width = Math.max(760, PAD * 2 + cols * (BLOCK_W + GAP) - GAP);
     const height = HEADER_H + rows * (BLOCK_H + BADGE_H + GAP) + warnH + PAD;
 
-    const dpr = 2;
+    // 长轴导出降到 1x, 避免 200 步时 3200×2400 级画布造成 ~30MB 峰值
+    const dpr = steps.length > 120 ? 1 : 2;
     const canvas = document.createElement('canvas');
     canvas.width = width * dpr;
     canvas.height = height * dpr;
@@ -301,6 +302,9 @@ const AppExport = (function () {
 
     // 下载
     canvas.toBlob(blob => {
+      // 编码完成后立即释放画布 backing store, 不等 GC
+      canvas.width = 0;
+      canvas.height = 0;
       if (!blob) { AppShell.alertDialog('图片生成失败'); return; }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

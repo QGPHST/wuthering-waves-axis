@@ -7,6 +7,10 @@
 > **1.0.2 新增**：悬浮窗快捷键自定义（F7 / F6 / F5，可改键 / 清空禁用）、缩放后 4 条滑杆不丢失、动作栏空白处可拖动窗口、锁定后隐藏全部悬浮窗常驻控制、背景全透明且锁定时只保留技能轨道、悬停 1 秒显示解锁锁头、下一步指引增强（下一步卡片属性色描边与卡片间向右小三角指向、指针上下双箭头、指针与键帽按当前卡片动态贴合）；悬浮窗视觉优化（字体与字号 token、顶栏 / 状态条局部 scrim、当前键帽放大、缩小态下一步键帽、极简布局改为头像 + 按键图标）、默认音乐弹窗风悬浮窗皮肤（`overlay/skin.css` 提供 `--ov-*` 视觉变量，与 `overlay.css` 结构层分离）与玩家自定义外观预留（字号 / 强调色 / HUD 色 / 卡片尺寸）；设置页重组（悬浮窗 + 快捷键合并、数据备份 + 角色数据包合并为「数据」、播放模式 / 轴覆盖 / 播放行为合并为「播放与跟随」）；《角色数据》4.0 全量对齐（61 名角色 / 118 支配队 / E·R CD 校正 / 共鸣技能机制行）；全英文界面与中英分字体排版（中文 MiSans / 英文 Segoe UI）；修复英文角色栏分类切换被分隔线裁切、英文启动时 `<html lang>` 未同步。1.0.1 的 `.wwaxis` v4、中英切换、设置备份、角色包、每队一份轴、操作录制、性能预算继续保留。
 >
 > **1.0.2 维护更新（2026-12-14）**：Electron 31 → 45、electron-builder 24 → 26；本地后端增加 Host / Origin 同源校验、静态资源白名单、CSP 等安全响应头；头像压缩到 128×128；性能基准隔离 userData；内存优化（长轴窗口化 + 头像懒加载 + DOM 精简）使本地内存中位数约 224MB（GC 后稳态，优化前 246–249MB），本地 250MB / CI 280MB 预算保持（预算口径 = 主进程 Browser + 渲染进程 Tab 的工作集，性能报告另列 GPU / Utility / 其他进程与全部进程总工作集，不代表整个应用的总占用）；分享链接升级 v3（保留 v4 变量 / 条件 / 循环轮数 / 步骤时长等字段），界面动态 HTML 统一转义并启用 CSP，桌面端新增 IPC 来源校验 / 导航拦截 / 更新地址 HTTPS 校验；新增与更新相关单测、集成测试，全量 **1605 项测试通过**；悬浮窗默认皮肤升级为音乐弹窗风（`overlay/skin.css` 设计变量 + 少量装饰覆盖，`data-skin` 可切换）；2026-12-15 完成全项目逻辑、结构与内存审计，修复录制并发、跨窗口同步、备份回滚与资源释放问题；随后完成发布前工程化：保存状态真实反馈与失败提示、保存 / 导入事务回滚、重复自动保存去重，新增 ESLint / c8 覆盖率门槛 / 依赖图单测并接入 CI，拆分 `runtime-controller` / IPC 注册 / 配队评分逻辑，`desktop/main.js` 降至 85 有效行。
+>
+> **1.0.3 新增（2026-12-19）**：61 角色声骸技能图标 61/61 补齐，闪避 / 跳跃动作与极简模式键帽改用游戏原图 PNG（Shift 与鼠标右键均可触发闪避）；顶栏新增实时帧率显示；设置页新增「图形 / 性能」GPU 渲染模式（默认硬件加速 / 关闭 GPU 光栅化 / `--disable-gpu` 兼容模式，重启生效，支持启动参数）；完成 P0 / P1 内存优化（悬浮窗空闲 30 秒回收与长轴窗口化、图片懒加载、悬浮窗精简数据与 i18n、中文模式免翻译开销、关闭面板清空隐藏 DOM、`spellcheck: false`、内置角色包不重复应用、时间轴历史结构共享与时间视图窗口化、导出画布及时释放）及模块拆分（`app-settings-gpu.js` / `app-teams-data.js`）；全量 **1659 项测试通过**；完整记录见 [`changelogs/1.0.3.md`](changelogs/1.0.3.md)。
+>
+> **1.0.3 存档与播放修复**　合并队伍时保留旧轴，切队后立即重启也能恢复目标队的草稿。导出和悬浮窗保留 v4 播放设置。拆分后循环轴超过 200 步时会提示并保留原轴。角色包暂缺时，草稿保留对应槽位。
 
 ---
 
@@ -55,8 +59,8 @@ node server/server.js
 ```bash
 npm install
 npm start            # 开发运行（内嵌后端 + 悬浮置顶窗口）
-npm run dist         # 打包免安装 exe → dist/WWAxis-1.0.2-portable.exe
-npm run dist:setup   # 打包安装版 → dist/WWAxis-1.0.2-setup.exe
+npm run dist         # 打包免安装 exe → dist/WWAxis-1.0.3-portable.exe
+npm run dist:setup   # 打包安装版 → dist/WWAxis-1.0.3-setup.exe
 ```
 
 > 自动更新依赖可选包 `electron-updater`，`npm install` 会一并安装；开发模式（`npm start`）只做手动版本检查，
@@ -72,7 +76,7 @@ $env:ELECTRON_BUILDER_BINARIES_MIRROR="https://npmmirror.com/mirrors/electron-bu
 npm install
 ```
 
-构建产物：`dist/WWAxis-1.0.2-portable.exe`（约 104 MB）与 `dist/WWAxis-1.0.2-setup.exe`（约 114 MB）。
+构建产物：`dist/WWAxis-1.0.3-portable.exe`（约 104 MB）与 `dist/WWAxis-1.0.3-setup.exe`（约 114 MB）。
 当前产物**未做代码签名**，首次运行可能出现“未知发布者”提示；分发时请附 SHA256 校验值。
 exe 使用默认 Electron 图标。
 
@@ -98,6 +102,8 @@ exe 使用默认 Electron 图标。
 | **队伍选择** | 固定 3 人；队伍栏是排轴区上方的独立卡片，把角色头像拖到卡片内任意位置会按顺序补进空位（也可精确拖到 1 / 2 / 3 号槽位）；长按已满槽位再拖到另一槽位可交换两人位置，点击槽位移出 |
 | **分类折叠** | 侧边栏顶部可切换「属性 / 星级 / 武器」三种分类维度；分类默认收起，折叠状态自动记忆；角色名用衬线展示字体突出、武器用无衬线小字，五星 / 四星为自绘星形渐变徽章；属性 / 武器分组图标随主题在「深色白底浅色图标」与「浅色黑底原版图标」间切换，自定义主题按明暗模式跟随 |
 | **主题** | 默认明亮主题；内置薄雾 / 薄荷 / 晨曦 / 樱雾 / 石墨 / 深夜 6 套预设，支持自定义底色与强调色 |
+| **实时帧率** | 顶栏「推进方式」左侧显示主程序界面实时帧率（`requestAnimationFrame` 每 500ms 刷新，切到后台恢复时跳过异常低值） |
+| **图形 / 性能** | 设置页可选 GPU 渲染模式（重启生效）：默认硬件加速（推荐，帧率最高、总工作集最低）；关闭 GPU 光栅化（降低 GPU 提交内存，滚动帧率略有下降，适合 8GB 内存 / 虚拟机 / commit 内存紧张环境）；`--disable-gpu` 兼容模式（仅用于驱动异常 / 黑屏 / RDP 远程 / 虚拟机，不用于日常内存优化，滚动帧率明显下降）；也支持启动参数 `--ww-low-gpu-mem` / `--ww-compat-gpu` |
 | **分级动作栏** | 一级直出「保存为轴」「显示悬浮窗」「悬浮设置」「轴库」四个按钮；队伍编成 / 配队推荐 / 生成推荐轴 / 清空队伍收进「队伍」下拉，导入导出 / 分享 / 清空轴收进「文件」下拉；顶栏与内容区同色融合 |
 | **搜索 / 筛选 / Tooltip** | 顶部搜索框按名字实时检索（支持 Esc 清空、✕ 一键清空）；按主C / 副C / 辅助 / 治疗、武器、稀有度过滤（筛选栏可收起，带条件数量角标）；悬停角色查看机制 / 体系与备注 |
 | **使用提示** | 常驻右侧面板底部，与当前步骤 / 机制 / 警告用分隔线分区，不占侧栏空间 |
@@ -215,7 +221,7 @@ wuthering-waves-axis/
 ├── LICENSE              代码 MIT 许可证
 ├── NOTICE               素材版权与授权范围说明
 ├── THIRD_PARTY_NOTICES.md 第三方依赖与字体许可证说明
-├── changelogs/          分版本更新记录 (0.1.0 / 0.1.1 / 1.0.0 / 1.0.1 / 1.0.2，索引见 README)
+├── changelogs/          分版本更新记录 (0.1.0 / 0.1.1 / 1.0.0 / 1.0.1 / 1.0.2 / 1.0.3，索引见 README)
 ├── package.json         Electron / electron-builder 配置
 ├── data/                 # 数据层 (按职责拆分)
 │   ├── constants.js      # 标签 / 颜色 / 排序 / 素材路径
@@ -223,26 +229,29 @@ wuthering-waves-axis/
 │   ├── characters.js     # 61 角色原始数据 + CHARACTER_META（版本 / 梯队 / 定位）
 │   ├── character-kits.js # 61 角色机制摘要（解放 / 延奏 / 核心）
 │   ├── i18n-en.js        # 英文角色名 / 备注 / 机制 / 技能摘要
+│   ├── i18n-en-overlay.js# 悬浮窗精简英文（不含技能摘要）
 │   ├── i18n-en-base.js   # 英文界面基础文案
+│   ├── overlay-data.js   # 悬浮窗精简角色表
+│   ├── teams.js          # 社区配队库（118 支）
 │   └── character-index.js# 默认值补全 + getChar 查询
 ├── css/style.css        主题变量 + 6 属性配色 + 组件样式
 ├── assets/
 │   ├── avatars/         61 个角色头像 (128px)
-│   ├── skills/          61 套技能目录 (普攻 / E / 协奏 / 解放 / 回路 / 延奏 / 固有)
-│   └── icons/           属性 / 武器 / 动作三类图标 (elements / weapons PNG + actions SVG)
+│   ├── skills/          61 套技能目录 (普攻 / 声骸 61/61，E / 协奏 / 解放 / 回路 / 延奏 / 固有)
+│   └── icons/           属性 / 武器 / 动作 / 键帽图标 (elements / weapons / keys PNG + actions PNG/SVG，含 dodge / jump / key-space / key-shift)
 ├── server/
 │   ├── server.js        零依赖 Node 后端 (静态托管 + REST API)
 │   └── data/store.json  轴库 / 分享码落盘 (运行时生成)
 ├── desktop/
-│   ├── main.js          Electron 主进程 (内嵌后端 + 启动装配)
+│   ├── main.js          Electron 主进程 (内嵌后端 + 启动装配 + ready 前应用 GPU 开关)
 │   ├── runtime-controller.js 输入跟随 / 鼠标切人 / 运行时控制与监听生命周期
 │   ├── ipc/             IPC 分组（register-all.js 来源校验与注册；axis-files/ 子模块）
-│   ├── window-manager.js 主窗口 + 透明悬浮窗 (置顶/穿透/按显示器比例记忆)
+│   ├── window-manager.js 主窗口 + 透明悬浮窗 (置顶/穿透/按显示器比例记忆/隐藏 30 秒空闲回收)
 │   ├── axis-runtime.js   双段播放状态机 + 按键匹配 + 鼠标队伍栏切人 (纯 Node 可测)
 │   ├── input-monitor.js  键鼠只读监听 (uiohook-napi, 带坐标, 失败自动降级)
 │   ├── team-slot.js      队伍栏点击 → 1/2/3 号位识别 (纯逻辑可测)
 │   ├── overlay-position.js 多屏 / DPI 位置比例计算 (纯逻辑可测)
-│   ├── settings.js      悬浮窗外观 / 键位 / 播放行为 / 输入跟随 / 更新配置持久化 (userData/overlay-settings.json)
+│   ├── settings.js      悬浮窗外观 / 键位 / 播放行为 / 输入跟随 / 图形渲染模式 (app.gpuMode) / 更新配置持久化 (userData/overlay-settings.json)
 │   ├── updater.js       版本检查（update.json 清单 / 版本比较 / 地址过滤，纯 Node 可测）
 │   ├── main-preload.js  主窗口安全桥接
 │   └── overlay-preload.js 悬浮窗安全桥接
@@ -251,7 +260,7 @@ wuthering-waves-axis/
 │   ├── overlay.css      结构层（面板 / 分层透明 / 双段分界 / 指针与连接点布局）
 │   ├── skin.css         皮肤层（默认音乐弹窗风与 --ov-* 视觉变量）
 │   ├── core.js          悬浮窗共享状态 / DOM / 双段归一化 / 缩放
-│   ├── render.js        步骤卡片与轨道增量渲染
+│   ├── render.js        步骤卡片与轨道增量渲染（>80 步长轴仅渲染当前 ±24 步 + 图片懒加载）
 │   ├── pointer.js       短条指针 / 键帽标签 / 对齐
 │   ├── play.js          本地预览 / 状态机桥接 / 状态条 / 提示音
 │   ├── edit-bar.js      编辑栏 / 锁定 / 临时隐藏 / 布局与切轴
@@ -259,13 +268,14 @@ wuthering-waves-axis/
 └── js/
     ├── axis-file.js      .wwaxis v4 / 校验 / 默认键位 / v1-v3 迁移 / 降级导出
     ├── main.js           应用装配（启动 / 轴名 / 草稿 / 事件总线，约 625 行）
-    ├── app-shell.js      应用外壳（DOM 缓存 / Toast / 状态栏 / 弹窗 / 首次引导 / Esc）
+    ├── app-shell.js      应用外壳（DOM 缓存 / 顶栏实时帧率 / Toast / 状态栏 / 弹窗 / 首次引导 / Esc）
     ├── app-team-bar.js   队伍栏（3 槽渲染 / 拖入 / 长按换位 / 点击移出 / 清空）
     ├── app-step-panel.js 右侧详情面板（步骤详情 / 单步按键捕获 / 轴级警告）
     ├── app-overlay-bridge.js 悬浮窗桥接（显示隐藏 / 轴推送 / 播放模式）
     ├── app-axis-editor.js 全屏轴编辑面板（队伍技能拖拽 / 双段时间轴 / 轴长设置）
     ├── app-recorder.js   操作录制入口（配队确认 / 起始角色 / 悬浮窗录制 / 生成轴）
-    ├── app-teams.js    队伍编成与切换（最多 30 队：命名 / 编辑角色 / 保存 / 每队一份轴）
+    ├── app-teams.js    队伍编成与切换（最多 30 队：命名 / 编辑角色 / 保存 / 每队一份轴；数据事务委托 app-teams-data.js）
+    ├── app-teams-data.js 队伍存档快照 / 回滚与 .wwteam 导入导出事务（纯逻辑，从 app-teams 拆出）
     ├── team-axis.js     队伍轴快照与 localStorage 存档（纯逻辑可测：切换 / 新建 / 空轴判定）
     ├── app-collapse.js  设置页分区折叠（点击标题展开 / 收起 + 状态记忆）
     ├── select-enhance.js 主题化下拉（包装原生 select，菜单跟随主题）
@@ -273,7 +283,8 @@ wuthering-waves-axis/
     ├── theme.js          主题（预设 + 派生配色 + 自定义色，head 内同步应用）
     ├── app-roster.js     角色列表 / 属性与星级折叠分类 / 详情 / 分组 / 技能面板
     ├── app-update.js     版本检查分区（当前版本 / 手动检查 / 新版本提示）
-    ├── app-settings.js   设置页（主题 / 悬浮窗 / 播放模式 / 键位 / 播放行为 / 轴级覆盖）
+    ├── app-settings.js   设置页（主题 / 悬浮窗 / 播放模式 / 键位 / 播放行为 / 轴级覆盖；图形渲染模式委托 app-settings-gpu.js）
+    ├── app-settings-gpu.js 设置页图形渲染模式读取 / 保存（默认硬件加速 / 关闭 GPU 光栅化 / --disable-gpu 兼容模式，重启生效）
     ├── app-axis-io.js    保存 / 轴库 / 导入导出 / 分享
     ├── app-export.js     文本 / PNG 导出
     ├── input-capture.js  键鼠事件 → 轴键名
@@ -283,7 +294,7 @@ wuthering-waves-axis/
     ├── team-library.js   社区配队库查询（按角色 / 梯队 / 组合，前向兼容未实装角色）
     ├── api.js            后端 API 客户端 (离线自动回退)
     ├── storage.js        localStorage 封装 (草稿 / 轴库)
-└── share.js          分享链接编解码（双段 v3 / 旧 v2·v1 兼容）
+    └── share.js          分享链接编解码（双段 v3 / 旧 v2·v1 兼容）
 ```
 
 ### 设计原则
@@ -307,7 +318,7 @@ RESONANCE_BRANCHES // 震谐 / 集谐
 CONCERT_SYSTEM     // 同奏
 
 // 角色数组
-FIVE_STAR (48 角色)
+FIVE_STAR (49 角色)
 FOUR_STAR (12 角色)
 CHARACTERS (merge + auto-fill)
 
@@ -435,9 +446,9 @@ newelement: {
 ```bash
 npm install          # 安装 electron / electron-builder (devDependencies)
 npm start            # 开发运行
-npm run dist         # 免安装 exe → dist/WWAxis-1.0.2-portable.exe
-npm run dist:setup   # 安装版 exe → dist/WWAxis-1.0.2-setup.exe
-npm run dist:source  # 源码发布包 → dist/WWAxis-1.0.2-source.zip（不含依赖）
+npm run dist         # 免安装 exe → dist/WWAxis-1.0.3-portable.exe
+npm run dist:setup   # 安装版 exe → dist/WWAxis-1.0.3-setup.exe
+npm run dist:source  # 源码发布包 → dist/WWAxis-1.0.3-source.zip（不含依赖）
 ```
 
 > 仓库不包含 `node_modules` 和 `dist` 构建产物，exe 需在本地执行上述命令生成。

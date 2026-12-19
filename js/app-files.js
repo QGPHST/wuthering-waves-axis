@@ -21,17 +21,6 @@ const AppFiles = (function () {
     return !!(window.wwDesktop && window.wwDesktop.axisFiles);
   }
 
-  // 当前编辑器内容 → .wwaxis 数据（与 app-axis-io 一致）
-  function currentAxisData() {
-    return AxisFile.create({
-      name: ctx.getAxisName(),
-      team: ctx.getTeam(),
-      startupSteps: Timeline.getStartupSteps(),
-      loopSteps: Timeline.getLoopSteps(),
-      settings: ctx.getAxisOptions()
-    });
-  }
-
   function renderEmpty(message) {
     ctx.els.filesList.innerHTML = `<div class="empty">${esc(message)}</div>`;
   }
@@ -183,7 +172,8 @@ const AppFiles = (function () {
       return;
     }
 
-    const axis = currentAxisData();
+    const axis = ctx.getAxisData();
+    if (!axis) return;
     const check = AxisFile.validate(axis);
     if (!check.ok) {
       AppShell.alertDialog('无法保存:\n\n' + check.errors.join('\n'));
@@ -222,7 +212,8 @@ const AppFiles = (function () {
       return;
     }
 
-    const axis = typeof ctx.getAxisData === 'function' ? ctx.getAxisData() : currentAxisData();
+    const axis = ctx.getAxisData();
+    if (!axis) return;
     const check = AxisFile.validate(axis);
     if (!check.ok) {
       AppShell.alertDialog('无法保存:\n\n' + check.errors.join('\n'));

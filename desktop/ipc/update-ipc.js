@@ -165,6 +165,24 @@ module.exports = function registerUpdateIpc(ctx) {
     return { ok: true, iconStyle };
   });
 
+  /* ---------- 图形渲染模式（重启生效） ---------- */
+
+  const GPU_MODES = ['auto', 'no-raster', 'compat'];
+  function normalizeGpuMode(mode) {
+    return GPU_MODES.includes(mode) ? mode : 'auto';
+  }
+
+  ipcMain.handle('app:get-gpu-mode', () => {
+    const prefs = Settings.get().app || {};
+    return { ok: true, mode: normalizeGpuMode(prefs.gpuMode), restartRequired: true };
+  });
+
+  ipcMain.handle('app:set-gpu-mode', (_event, mode) => {
+    const next = normalizeGpuMode(mode);
+    Settings.patch({ app: { gpuMode: next } });
+    return { ok: true, mode: next, restartRequired: true };
+  });
+
   ipcMain.handle('prefs:get', () => {
     const saved = Settings.get();
     return {

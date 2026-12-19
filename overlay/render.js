@@ -21,15 +21,21 @@ const OverlayRender = (function () {
   // 分界标识只创建一次并复用
   let dividerEl = null;
 
-  // 键帽提示图标: 左键 / E / R / 切人 1·2·3 用键帽素材, 其余键（Q / 组合键）继续显示文字
+  // 长轴窗口化: 只渲染当前步骤附近 ±WINDOW_RADIUS 步, 其余卡片不进 DOM / 不加载图片
+  const LONG_AXIS_THRESHOLD = 80;
+  const WINDOW_RADIUS = 24;
+  let windowState = { virtual: false, start: 0, end: 0, total: 0 };
+
+  // 键帽提示图标: 左键 / E / R / 切人 1·2·3 / 空格 / 左 Shift 用键帽素材, 其余键（Q / 组合键）继续显示文字
   function keycapIcon(step, action, key) {
     const raw = step && (step.input || step.inputs);
     if (raw) {
-      // 自定义键位只在恰好命中映射时换图标, 否则保留用户设置的文字
+      // 自定义键位只在命中映射时换图标（闪避多键默认里有左 Shift）, 否则保留用户设置的文字
       return typeof resolveKeyIcon === 'function' ? resolveKeyIcon(raw) : null;
     }
     const fallback = {
-      normal: 'Mouse0', heavy: 'Mouse0', resonance: 'KeyE', ultimate: 'KeyR'
+      normal: 'Mouse0', heavy: 'Mouse0', resonance: 'KeyE', ultimate: 'KeyR',
+      dodge: 'ShiftLeft', jump: 'Space'
     }[action];
     if (fallback && typeof KEY_ICON_PATH !== 'undefined') return KEY_ICON_PATH[fallback] || null;
     // 切人步骤没有自定义键位时, 按槽位 1 / 2 / 3 使用数字键帽图标
@@ -50,12 +56,12 @@ const OverlayRender = (function () {
     const src = id ? assetUrl(avatarPath(id)) : null;
     const initial = char ? char.name[0] : '?';
     const badge = iconSrc
-      ? `<span class="skill-badge"><img src="${assetUrl(iconSrc)}" alt="" data-img-fallback="remove-parent"></span>`
+      ? `<span class="skill-badge"><img src="${assetUrl(iconSrc)}" alt="" loading="lazy" decoding="async" data-img-fallback="remove-parent"></span>`
       : '';
 
     return `
       <div class="thumb">
-        ${src ? `<img src="${src}" alt="" data-img-fallback="remove">` : ''}
+        ${src ? `<img src="${src}" alt="" loading="lazy" decoding="async" data-img-fallback="remove">` : ''}
         <span class="fallback">${esc(initial)}</span>
         ${badge}
       </div>
@@ -159,6 +165,71 @@ const OverlayRender = (function () {
     );
   }
 
+  // 渲染长轴窗口: center 为全局步骤下标（启动轴 + 循环轴连续编号）
+  function renderWindow(center, forceRebuild) {
+    if (!state.axis) return;
+    const team = state.axis.team || [];
+    const startupSteps = state.axis.startupSteps || [];
+    const loopSteps = state.axis.loopSteps || [];
+    const total = startupSteps.length + loopSteps.length;
+    if (!total) return;
+
+    const virtual = total > LONG_AXIS_THRESHOLD;
+    const wanted = Number.isFinite(Number(center)) ? Math.round(Number(center)) : 0;
+    const target = Math.max(0, Math.min(wanted, total - 1));
+    const start = virtual ? Math.max(0, target - WINDOW_RADIUS) : 0;
+    const end = virtual ? Math.min(total - 1, target + WINDOW_RADIUS) : total - 1;
+
+    // 以 phase:index 为键复用旧卡片, 只重建内容变化的步骤
+    const pool = new Map();
+    els.track.querySelectorAll('.step').forEach(el => {
+      pool.set(el.dataset.phase + ':' + el.dataset.index, el);
+    });
+    els.track.querySelectorAll('.step, .segment-divider').forEach(el => el.remove());
+
+    const pick = (step, index, phase, gi) => {
+      const signature = stepSignature(step, phase, team);
+      const old = pool.get(phase + ':' + index);
+      if (!forceRebuild && old && old.dataset.sig === signature) {
+        old.dataset.gi = String(gi);
+        return old;
+      }
+      const el = buildStep(step, index, phase);
+      el.dataset.sig = signature;
+      el.dataset.gi = String(gi);
+      return el;
+    };
+
+    const offset = startupSteps.length;
+    startupSteps.forEach((step, i) => {
+      if (i < start || i > end) return;
+      els.track.insertBefore(pick(step, i, 'startup', i), els.spacerRight);
+    });
+    const showDivider = offset > 0 && loopSteps.length > 0 && start <= offset - 1 && end >= offset;
+    if (showDivider) els.track.insertBefore(buildDivider(), els.spacerRight);
+    loopSteps.forEach((step, i) => {
+      const gi = offset + i;
+      if (gi < start || gi > end) return;
+      els.track.insertBefore(pick(step, i, 'loop', gi), els.spacerRight);
+    });
+
+    windowState = { virtual, start, end, total };
+  }
+
+  // 当前目标步落在窗口外时重建窗口（供指针在切换步骤前调用）
+  function ensureWindow(index) {
+    if (!state.axis) return;
+    const startup = state.axis.startupSteps || [];
+    const loop = state.axis.loopSteps || [];
+    const total = startup.length + loop.length;
+    if (total <= LONG_AXIS_THRESHOLD) return;
+    const target = Math.max(0, Math.min(Math.round(Number(index) || 0), total - 1));
+    if (windowState.virtual && target >= windowState.start && target <= windowState.end) return;
+    renderWindow(target, false);
+    OverlayPointer.updateSpacers();
+    OverlayPointer.updatePointerLabel();
+  }
+
   function renderAxis(axis, options) {
     const forceRebuild = !!(options && options.forceRebuild);
     OverlayPlay.pausePlayback();
@@ -202,7 +273,8 @@ const OverlayRender = (function () {
       els.emptyHint.style.display = 'flex';
       els.pointer.style.display = 'none';
       els.pointerLabel.style.display = 'none';
-      els.track.style.transform = 'translate3d(0,0,0)';
+      els.track.style.transform = 'translate(0, 0)';
+      els.track.style.willChange = '';
       OverlayPointer.updatePointerLabel();
       OverlayPlay.updateChrome();
       OverlayPlay.updateStatusPill();
@@ -223,36 +295,7 @@ const OverlayRender = (function () {
       return;
     }
 
-    const team = state.axis.team || [];
-    // 以 phase:index 为键复用旧卡片, 只重建内容变化的步骤
-    const pool = new Map();
-    els.track.querySelectorAll('.step').forEach(el => {
-      pool.set(el.dataset.phase + ':' + el.dataset.index, el);
-    });
-
-    els.track.querySelectorAll('.step, .segment-divider').forEach(el => el.remove());
-
-    const pick = (step, index, phase) => {
-      const signature = stepSignature(step, phase, team);
-      const old = pool.get(phase + ':' + index);
-      if (!forceRebuild && old && old.dataset.sig === signature) return old;
-      const el = buildStep(step, index, phase);
-      el.dataset.sig = signature;
-      return el;
-    };
-
-    // 启动段
-    state.axis.startupSteps.forEach((step, i) => {
-      els.track.insertBefore(pick(step, i, 'startup'), els.spacerRight);
-    });
-    // 两段都有时插入分界标识
-    if (c.startup && c.loop) {
-      els.track.insertBefore(buildDivider(), els.spacerRight);
-    }
-    // 循环段
-    state.axis.loopSteps.forEach((step, i) => {
-      els.track.insertBefore(pick(step, i, 'loop'), els.spacerRight);
-    });
+    renderWindow(currentTargetIndex(), forceRebuild);
 
     OverlayPointer.updateSpacers();
     OverlayPointer.updatePointerLabel();
@@ -265,6 +308,8 @@ const OverlayRender = (function () {
 
   return {
     buildStep,
-    renderAxis
+    renderAxis,
+    ensureWindow,
+    windowState: () => Object.assign({}, windowState)
   };
 })();

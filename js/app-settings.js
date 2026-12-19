@@ -327,6 +327,7 @@ const AppSettings = (function () {
   async function refreshSettingsPage() {
     renderThemeForm();
     if (ctx.els.setIconStyle) ctx.els.setIconStyle.value = getIconStyle();
+    await AppSettingsGpu.syncSelect(ctx);
     if (typeof AppLanguage !== 'undefined' && AppLanguage.syncSelect) AppLanguage.syncSelect();
     if (typeof AppPacks !== 'undefined' && AppPacks.render) AppPacks.render();
     await ctx.refreshOverlayStatus();
@@ -422,6 +423,9 @@ const AppSettings = (function () {
         ctx.toast(next === 'action' ? '已切换为自绘动作图标' : '已切换为游戏原图');
       });
     }
+
+    // 图形渲染模式（重启生效）: 默认硬件加速; 可选关闭 GPU 光栅化 / --disable-gpu 兼容模式
+    AppSettingsGpu.bindEvents(ctx);
 
     els.settingsOpenOverlay.addEventListener('click', async () => {
       if (!window.wwDesktop) {

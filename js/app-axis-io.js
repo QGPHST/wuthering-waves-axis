@@ -26,16 +26,16 @@ const AppAxisIO = (function () {
 
   // 当前编辑器内容 → .wwaxis 数据（启动轴 + 循环轴 + v4 元数据）
   function currentAxisData() {
-    const meta = ctx.getAxisMeta ? ctx.getAxisMeta() : {};
+    const snapshot = ctx.getAxisSnapshot();
+    // 旧版拆分可能已产生超长草稿。允许继续编辑，禁止把截断版发送到文件或悬浮窗。
+    if ([snapshot.startupSteps, snapshot.loopSteps].some(list => list.length > AxisFile.MAX_STEPS)) {
+      ctx.toast(I18n.t('每段最多 {n} 步，请缩短超长段后重试', { n: AxisFile.MAX_STEPS }));
+      return null;
+    }
     return AxisFile.create({
+      ...snapshot,
       name: ctx.getAxisName(),
-      team: ctx.getTeam(),
-      startupSteps: Timeline.getStartupSteps(),
-      loopSteps: Timeline.getLoopSteps(),
-      settings: ctx.getAxisOptions(),
-      variables: meta.variables,
-      conditions: meta.conditions,
-      loopCount: meta.loopCount
+      team: ctx.getTeam()
     });
   }
 
@@ -79,6 +79,7 @@ const AppAxisIO = (function () {
     }
 
     const payload = currentAxisData();
+    if (!payload) return;
 
     const online = await Api.check();
     ctx.updateBackendStatus(online);
@@ -122,6 +123,7 @@ const AppAxisIO = (function () {
     }
 
     sharePayload = currentAxisData();
+    if (!sharePayload) return;
 
     ctx.els.shareOutput.value = '';
     ctx.els.shareStatus.textContent = '选择一种分享方式（启动轴 + 循环轴一起分享）';
@@ -490,9 +492,12 @@ const AppAxisIO = (function () {
       if (!item) return;
       els.exportDropdown.classList.remove('open');
       const kind = item.dataset.export;
-      if (kind === 'txt') ctx.exportAsText();
-      else if (kind === 'img') ctx.exportAsImage();
-      else if (kind === 'axis') exportCurrentAxisFile();
+      if (kind === 'txt' || kind === 'img') {
+        const axis = currentAxisData();
+        if (!axis) return;
+        if (kind === 'txt') ctx.exportAsText(axis);
+        else ctx.exportAsImage(axis);
+      } else if (kind === 'axis') exportCurrentAxisFile();
       else if (kind === 'axis-v3') exportCurrentAxisV3();
     });
     document.addEventListener('click', () => els.exportDropdown.classList.remove('open'));
