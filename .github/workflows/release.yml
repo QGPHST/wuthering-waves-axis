@@ -1,19 +1,28 @@
 name: Windows release
 
 on:
+  workflow_dispatch:
   push:
     tags: ['v1.0.3']
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+
+env:
+  RELEASE_TAG: v1.0.3
 
 permissions:
   contents: read
 
 jobs:
   build:
+    # Rebuild the original tag after a workflow-only fix without moving it.
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || contains(github.event.head_commit.message, '[release v1.0.3]')
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -23,10 +32,13 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw 'Tag and package version differ' }
+          if ("v$version" -ne $env:RELEASE_TAG) { throw 'Tag and package version differ' }
+          git log -1 --format="%H %s"
           New-Item -ItemType Directory -Path dist -Force | Out-Null
           Copy-Item -LiteralPath ".github/release-notes/$version.md" -Destination dist/release-notes.md -ErrorAction Stop
       - run: npm ci
+      - name: Resolve Electron binary on a clean runner
+        run: node -e "const exe = require('electron'); require('node:fs').accessSync(exe); console.log(exe)"
       - name: Build Windows x64 portable and installer
         run: npx --no-install electron-builder --win portable nsis --x64 --publish never --config.electronDist=node_modules/electron/dist
       - name: Archive the tagged source
@@ -57,9 +69,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           files=("WWAxis-$version-setup.exe" "WWAxis-$version-portable.exe" "WWAxis-$version-source.zip")
           for file in "${files[@]}" release-notes.md; do test -s "$file"; done
           sha256sum "${files[@]}"
-          gh release create "$GITHUB_REF_NAME" "${files[@]}" --verify-tag --latest \
-            --repo "$GITHUB_REPOSITORY" --title "鸣潮可视化排轴器 $GITHUB_REF_NAME" --notes-file release-notes.md
+          gh release create "$RELEASE_TAG" "${files[@]}" --verify-tag --latest \
+            --repo "$GITHUB_REPOSITORY" --title "鸣潮可视化排轴器 $RELEASE_TAG" --notes-file release-notes.md
