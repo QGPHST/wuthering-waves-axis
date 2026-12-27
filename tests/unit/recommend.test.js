@@ -158,11 +158,10 @@ check('三人队伍生成成功', !!rotation);
 check('启动轴非空', rotation.startupSteps.length > 0);
 check('循环轴非空', rotation.loopSteps.length > 0);
 
-const total = Sim.simulate(
-  rotation.startupSteps.concat(rotation.loopSteps),
-  team
-).totalTime;
-check('总时长 ≤ 30 秒', total <= 30, '实际 ' + total);
+const startupTime = Sim.simulate(rotation.startupSteps, team).totalTime;
+const loopTime = Sim.simulate(rotation.loopSteps, team).totalTime;
+check('启动轴 ≤ 30 秒', startupTime <= 30, '实际 ' + startupTime);
+check('循环轴 ≤ 30 秒', loopTime <= 30, '实际 ' + loopTime);
 
 const lastStartup = rotation.startupSteps[rotation.startupSteps.length - 1];
 const lastLoop = rotation.loopSteps[rotation.loopSteps.length - 1];
@@ -175,6 +174,17 @@ check('步骤角色都来自队伍',
   rotation.startupSteps.concat(rotation.loopSteps)
     .filter(step => step.type === 'skill')
     .every(step => team.includes(step.charId)));
+
+// 生成器必须保留合计超过 30 秒、各段均合规的编排。
+const presets = vm.runInContext('TEAM_ROWS.map(row => row[3])', sandbox);
+const durations = presets.map(members => {
+  const axis = R.generateRotation(members);
+  return [axis.startupSteps, axis.loopSteps].map(list => Sim.simulate(list, members).totalTime);
+});
+check('所有预设队伍启动与循环各自符合上限', durations.length > 0 &&
+  durations.every(pair => pair.every(sec => sec > 0 && sec <= 30)));
+check('预设队伍有合计超过 30 秒的完整双段轴', durations.some(([a, b]) => a + b > 30));
+console.log('预设队伍', durations.length, '合计超过 30 秒', durations.filter(([a, b]) => a + b > 30).length);
 
 /* ---------- 汇总 ---------- */
 

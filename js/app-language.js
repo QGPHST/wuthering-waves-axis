@@ -33,10 +33,7 @@ const AppLanguage = (function () {
 
     document.addEventListener('ww:language-changed', onChanged);
     booted = true;
-    // 首屏可能在语言初始化前已渲染；统一重建一次动态列表（头像首字 / 角色名）
-    refreshDynamic();
-    // initModules 里后面的模块尚未初始化时，等本轮同步初始化结束后再补一次
-    Promise.resolve().then(refreshDynamic);
+    // main 等待语言与键位就绪后统一绘制首屏，之后只在切换语言时重建。
   }
 
   function syncSelect() {
@@ -73,7 +70,7 @@ const AppLanguage = (function () {
     if (typeof Timeline !== 'undefined') {
       safe(() => {
         if (Timeline.render && ctx && ctx.els && ctx.els.timelineContainer) {
-          Timeline.render(ctx.els.timelineContainer);
+          AppAxisEditor.renderInline(ctx.els.timelineContainer);
         }
       });
     }

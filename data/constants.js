@@ -117,7 +117,7 @@ const ELEMENT_ORDER = ['aero', 'electro', 'fusion', 'glacio', 'havoc', 'spectro'
 
 /* ---------- 素材路径 ----------
  * 头像: assets/avatars/{id}.png (61/61 已收录)
- * 技能图标: assets/skills/{id}/{key}.png (61 个角色有目录, normal / echo 均 61/61; 缺图回退动作图标)
+ * 技能图标: assets/skills/{id}/{key}.png (63 个角色有目录, normal 63/63, echo 61/63; 缺图回退动作图标)
  * 重击默认复用普攻图标 + 界面角标区分；有独立重击素材的角色在 CHARACTER_ACTION_ICONS 登记
  */
 const SKILL_ICON_ACTION = {
@@ -154,27 +154,356 @@ function getSkillIconPath(id, action) {
   return key ? getSkillAssetPath(id, key) : null;
 }
 
-/* 详情面板「其他图标」的角色专属扩展卡
- * 行格式: [文件名, 显示名]，文件位于 assets/skills/{id}/{文件名}.png
- * 标准技能（普攻 / 共鸣技能 / 协奏 / 共鸣解放）之外的独立招式才登记；
- * 没有登记的角色继续只用 circuit / outro / passive1 / passive2 四张通用卡
+/* 角色专属多形态招式图标（同按键多图标）
+ * 行格式: [素材键, 显示名, 基础动作]，文件位于 assets/skills/{id}/{素材键}.png
+ * 基础动作必须是 ACTION_LABEL 里的动作名（normal / heavy / resonance / echo / ultimate / dodge / jump）：
+ *   - 决定步骤使用的按键、默认时长、冷却与模拟口径（多个素材可共用同一个基础动作）
+ *   - 需要同时兼容两个按键时写成数组，如 ['normal', 'resonance']：第一项是默认基础动作，
+ *     工作区技能分支 / 右键更换图标会在两个动作下都提供该形态（源文件名带（普攻）/（e）等标记）
+ *   - 详情面板「其他图标」与工作区技能栏都会按此表自动生成可加入轴的卡片
+ * 以后新增角色只需在这里追加行，不需要改渲染 / 插入逻辑；未登记或非动作图标不再显示。
  */
 const CHARACTER_EXTRA_ICONS = {
   zani: [
-    ['enhanced-normal1',   '强化普攻1'],
-    ['enhanced-normal2',   '强化普攻2'],
-    ['enhanced-resonance', '强化共鸣技能'],
-    ['ultimate2',          '共鸣解放二段'],
-    ['heavy-finale',       '重斩·终夜']
+    ['enhanced-normal1',   '强化普攻',      'normal'],
+    ['enhanced-resonance', '强化共鸣技能',  'resonance'],
+    ['ultimate2',          '共鸣解放二段',  'ultimate'],
+    ['heavy-finale',       '重斩·终夜',     'normal']
   ],
   augusta: [
-    ['enhanced-heavy', '强化重击'],
-    ['resonance2',     '共鸣技能二段'],
-    ['resonance3',     '共鸣技能三段'],
-    ['ultimate2',      '共鸣解放二段'],
-    ['ultimate3',      '共鸣解放三段']
-  ]
+    ['enhanced-heavy', '强化重击', 'heavy'],
+    ['resonance2', '强化共鸣技能1', 'resonance'],
+    ['resonance3', '强化共鸣技能2', 'resonance'],
+    ['enhanced-resonance3', '强化共鸣技能3', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate'],
+    ['ultimate3', '共鸣解放三段', 'ultimate'],
+    ['ultimate-normal', '共鸣解放普攻', 'normal'],
+    ['rising-punch', '升拳', 'normal']
+  ],
+  jiyan: [
+    ['enhanced-ultimate', '强化共鸣解放', 'ultimate']
+  ],
+  cartethyia: [
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate'],
+    ['form-switch', '切换形态', 'ultimate']
+  ],
+  iuno: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['resonance3', '共鸣技能三段', 'resonance'],
+    ['form-switch1', '切换形态1', 'resonance'],
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['enhanced-heavy', '强化重击', 'heavy'],
+    ['form-switch2', '切换形态2', 'jump']
+  ],
+  qiuyuan: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['resonance3', '共鸣技能三段', 'resonance'],
+    ['special-normal', '特殊普攻', 'normal']
+  ],
+  qingxiao: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['enhanced-normal', '强化普攻', 'normal'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  sigrika: [
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance'],
+    ['enhanced-resonance3', '强化共鸣技能3', 'resonance'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  calcharo: [
+    ['resonance2', '共鸣技能二段', 'resonance']
+  ],
+  xiangliyao: [
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance']
+  ],
+  rebecca: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate'],
+    ['normal2', '普攻2', 'normal'],
+    ['ultimate-heavy', '共鸣解放重击', 'heavy'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy'],
+    ['dodge1', '闪避1', 'dodge'],
+    ['dodge2', '闪避2', 'dodge']
+  ],
+  xin: [
+    ['resonance3', '共鸣技能2', 'resonance'],
+    ['form-switch1', '切换形态1', 'resonance'],
+    ['enhanced-resonance', '强化共鸣解放', 'ultimate'],
+    ['enhanced-resonance1', '强化共鸣技能', 'resonance'],
+    ['form-switch2', '切换形态2', 'ultimate'],
+    ['normal2', '普攻2', 'normal'],
+    ['normal3', '普攻3', 'normal'],
+    ['normal4', '普攻4', 'normal'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  suoming: [
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', ['normal', 'resonance']]
+  ],
+  jingran: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-normal', '强化普攻', 'normal'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  encore: [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['enhanced-heavy', '强化重击', 'heavy']
+  ],
+  brant: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-heavy', '强化重击', 'heavy']
+  ],
+  aemeath: [
+    ['form-switch1', '切换形态1', 'resonance'],
+    ['form-switch2', '切换形态2', 'resonance'],
+    ['combo-thrust-fusion', '合击·突刺·兵装融合', 'resonance'],
+    ['combo-thrust-dawn', '合击·突刺·启明之音', 'resonance'],
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  denia: [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate']
+  ],
+  galbrena: [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['enhanced-normal', '强化普攻', 'normal']
+  ],
+  lupa: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance']
+  ],
+  mornye: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['normal2', '普攻2', 'normal'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy'],
+    ['form-switch', '切换形态', 'jump']
+  ],
+  anna: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['form-switch', '切换形态', 'resonance'],
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate'],
+    ['normal4', '普攻第4段', 'normal'],
+    ['second-normal', '第二形态普攻', 'normal']
+  ],
+  lingyang: [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance']
+  ],
+  carlotta: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate'],
+    ['ultimate-normal', '共鸣解放普攻', 'normal'],
+    ['normal2', '普攻2', 'normal']
+  ],
+  zhezhi: [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance']
+  ],
+  suisui: [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['normal2', '普攻2', 'normal'],
+    ['dodge2', '闪避2', 'dodge']
+  ],
+  luosela: [
+    ['enhanced-normal', '强化普攻', 'normal'],
+    ['normal2', '普攻2', 'normal']
+  ],
+  feixue: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['resonance3', '共鸣技能三段', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate'],
+    ['enhanced-normal', '强化普攻', 'normal'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy'],
+    ['iai-dodge', '居合', 'dodge']
+  ],
+  camellya: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance']
+  ],
+  roccia: [
+    ['jump-attack-normal', '跳跃攻击', 'normal']
+  ],
+  cantarella: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-resonance', '强化共鸣技能', 'resonance']
+  ],
+  phrolova: [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['ultimate2', '共鸣解放二段', 'ultimate'],
+    ['enhanced-normal', '强化普攻', 'normal']
+  ],
+  chisa: [
+    ['enhanced-normal', '强化普攻', 'normal'],
+    ['normal2', '普攻2', 'normal'],
+    ['normal3', '普攻3', 'normal']
+  ],
+  'yangyang-xuanling': [
+    ['stance-switch1', '切换剑式1', 'resonance'],
+    ['stance-switch2', '切换剑式2', 'resonance'],
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance'],
+    ['enhanced-normal1', '强化普攻1', 'normal'],
+    ['enhanced-normal2', '强化普攻2', 'normal'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  phoebe: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  jinhsi: [
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance'],
+    ['enhanced-resonance3', '强化共鸣技能3', 'resonance']
+  ],
+  luhess: [
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance'],
+    ['enhanced-resonance3', '强化共鸣技能3', 'resonance'],
+    ['enhanced-normal', '强化普攻', 'normal'],
+    ['enhanced-normal2', '强化普攻2', 'normal'],
+    ['normal2', '普攻2', 'normal'],
+    ['normal3', '普攻3', 'normal'],
+    ['jump-attack', '跳跃攻击', 'jump']
+  ],
+  lynas: [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance'],
+    ['plunge-attack', '下落攻击', 'normal'],
+    ['prism-parade', '绮彩巡游·普攻', 'normal'],
+    ['enhanced-heavy', '强化重击', 'heavy'],
+    ['jump-attack', '跳跃攻击', 'jump']
+  ],
+  lili: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  lucy: [
+    ['resonance2', '共鸣技能二段', 'resonance'],
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['ultimate-normal', '共鸣解放普攻', 'normal'],
+    ['enhanced-heavy', '强化重击', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
+  lucielle: [
+    ['enhanced-normal1', '强化普攻1', ['resonance', 'normal']],
+    ['enhanced-normal2', '强化普攻2', ['resonance', 'normal']],
+    ['normal2', '普攻2', 'normal'],
+    ['jump1', '跳跃1', 'jump'],
+    ['jump2', '跳跃2', 'jump']
+  ],
+  'rover-havoc': [
+    ['enhanced-resonance', '强化共鸣技能', 'resonance']
+  ],
+  'rover-aero': [
+    ['resonance2', '共鸣技能二段', ['normal', 'resonance']],
+    ['enhanced-resonance', '强化共鸣技能', ['normal', 'resonance']]
+  ],
+  'rover-electro': [
+    ['enhanced-resonance1', '强化共鸣技能1', 'resonance'],
+    ['enhanced-resonance2', '强化共鸣技能2', 'resonance']
+  ],
+  youhu: [
+    ['enhanced-normal1', '强化普攻1', 'normal'],
+    ['enhanced-normal2', '强化普攻2', 'normal'],
+    ['enhanced-normal3', '强化普攻3', 'normal'],
+    ['enhanced-normal4', '强化普攻4', 'normal']
+  ],
+  motefei: [
+    ['resonance2', '共鸣技能二段', 'resonance']
+  ],
+  dengdeng: [
+    ['resonance2', '共鸣技能二段', 'resonance']
+  ],
+  buling: [
+    ['enhanced-heavy1', '强化重击1', 'heavy'],
+    ['enhanced-heavy2', '强化重击2', 'heavy']
+  ],
 };
+
+/* 角色专属基础动作显示名覆盖（只改展示文案，不改按键 / 冷却 / 模拟口径）
+ * 例: 心的基础共鸣技能在技能分支里显示为「共鸣技能1」
+ */
+const CHARACTER_ACTION_LABELS = {
+  xin: {
+    resonance: '共鸣技能1'
+  }
+};
+
+function hasActionLabelOverride(charId, action) {
+  return !!(charId && action && CHARACTER_ACTION_LABELS[charId] &&
+    Object.prototype.hasOwnProperty.call(CHARACTER_ACTION_LABELS[charId], action));
+}
+
+// 角色基础动作显示名：有角色覆盖时用覆盖值，否则沿用 ACTION_LABEL
+function actionLabelFor(charId, action) {
+  if (hasActionLabelOverride(charId, action)) return CHARACTER_ACTION_LABELS[charId][action];
+  return (typeof ACTION_LABEL !== 'undefined' && ACTION_LABEL[action]) || action || '';
+}
+
+// 归一化后的角色专属招式列表: [{ key, label, action, actions, rawAction, src }]
+// 基础动作可为单个字符串或动作数组；action 取首个合法动作，actions 保留全部合法动作（供双键兼容）
+function getCharacterExtraIcons(id) {
+  const rows = Array.isArray(CHARACTER_EXTRA_ICONS[id]) ? CHARACTER_EXTRA_ICONS[id] : [];
+  const list = [];
+  rows.forEach(row => {
+    if (!Array.isArray(row) || !row[0]) return;
+    const key = String(row[0]);
+    const label = String(row[1] || key);
+    const rawAction = typeof row[2] === 'string' || Array.isArray(row[2]) ? row[2] : '';
+    const rawList = Array.isArray(rawAction) ? rawAction : [rawAction];
+    const valid = rawList.filter(a => typeof a === 'string' && typeof ACTION_LABEL !== 'undefined' && ACTION_LABEL[a]);
+    const action = valid[0] || 'normal';
+    // rawAction 保留登记原值：旧轴兼容读取仍按 action 回退，分支菜单只接受 rawAction 合法的登记
+    list.push({
+      key,
+      label,
+      action,
+      actions: valid.length ? valid.slice() : [action],
+      rawAction: Array.isArray(rawAction) ? rawAction.slice() : rawAction,
+      src: getSkillAssetPath(id, key)
+    });
+  });
+  return list;
+}
+
+// 按素材键查找某个角色的专属招式；未知返回 null
+function getExtraSkillIcon(id, key) {
+  if (!id || !key) return null;
+  // 旧轴、草稿和分享链接中的重复图标沿用同图的保留项。
+  if ((id === 'zani' && key === 'enhanced-normal2') ||
+      (id === 'yangyang-xuanling' && key === 'normal2')) key = 'enhanced-normal1';
+  return getCharacterExtraIcons(id).find(item => item.key === key) || null;
+}
+
+// 步骤的显示动作名：专属招式显示自己的标签，其余沿用基础动作名（v4 params.variant 优先）
+function stepActionLabel(step) {
+  if (!step || typeof step !== 'object') return '';
+  const flat = typeof StepModel !== 'undefined' ? StepModel.flatten(step) : step;
+  const extra = flat.variant ? getExtraSkillIcon(flat.charId, flat.variant) : null;
+  if (extra) return extra.label;
+  return actionLabelFor(flat.charId, flat.action);
+}
 
 // 动作图标（自绘 SVG + 闪避 / 跳跃游戏原图 PNG，白色图形，配合深色底板）
 // 切换固定使用这一套；其余动作（含声骸技能）优先角色游戏素材，缺图时回退到这里
@@ -212,7 +541,11 @@ function setIconStyle(value) {
 // 闪避 / 跳跃没有角色专属游戏素材，直接使用通用动作图标（actions/dodge.png / jump.png）
 const NO_GAME_ICON_ACTIONS = new Set(['dodge', 'jump']);
 
-function resolveSkillIcon(id, action) {
+function resolveSkillIcon(id, action, variant) {
+  if (variant) {
+    const extra = getExtraSkillIcon(id, variant);
+    if (extra && extra.src) return extra.src;
+  }
   if (NO_GAME_ICON_ACTIONS.has(action)) return ACTION_ICON_PATH[action] || null;
   const game = getSkillIconPath(id, action);
   if (getIconStyle() === 'action') return ACTION_ICON_PATH[action] || game || null;

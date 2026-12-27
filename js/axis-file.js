@@ -124,7 +124,7 @@ const AxisFile = (function () {
 
   /* ---------- 步骤补全 ---------- */
 
-  function normalizeStep(step, team) {
+  function normalizeStep(step, team, legacyKeys = false) {
     if (!step || typeof step !== 'object') return null;
     // 兼容 v4 的 action + params 写法: 先把 params 扁平化, 后续逻辑只认顶层字段
     if (typeof StepModel !== 'undefined') step = StepModel.flatten(step);
@@ -149,11 +149,17 @@ const AxisFile = (function () {
       }, pickInput(step, team), extras);
     }
 
-    const action = ACTIONS.includes(step.action) ? step.action : 'normal';
+    // 同按键多图标: variant 指向角色专属招式素材；命中时以该招式登记的基础动作为准
+    // 双键兼容形态保留步骤自身声明且登记允许的基础动作（如共鸣技能（普攻）可为 normal 或 resonance）
+    const extra = typeof getExtraSkillIcon === 'function' && typeof step.variant === 'string'
+      ? getExtraSkillIcon(step.charId, step.variant) : null;
+    const action = extra
+      ? (Array.isArray(extra.actions) && extra.actions.includes(step.action) ? step.action : extra.action)
+      : (ACTIONS.includes(step.action) ? step.action : 'normal');
     const normalized = Object.assign({}, step, { action });
 
     // 旧版默认键位迁移: 共鸣解放曾默认 Q, 现在 Q 归声骸技能, 旧轴里的 Q 视为默认键
-    if (action === 'ultimate') {
+    if (legacyKeys && action === 'ultimate') {
       if (normalized.input === 'KeyQ') delete normalized.input;
       if (Array.isArray(normalized.inputs)) {
         const rest = normalized.inputs.filter(value => value !== 'KeyQ');
@@ -171,12 +177,12 @@ const AxisFile = (function () {
       holdMs: clampNumber(step.holdMs, 0, 2000, 0),
       // 无法自动判断的前置条件 / 操作提示
       hint: String(step.hint == null ? '' : step.hint).slice(0, 60)
-    }, pickInput(normalized, team), extras);
+    }, extra ? { variant: extra.key } : {}, pickInput(normalized, team), extras);
   }
 
-  function normalizeSteps(steps, team) {
+  function normalizeSteps(steps, team, legacyKeys) {
     if (!Array.isArray(steps)) return [];
-    return steps.slice(0, MAX_STEPS).map(step => normalizeStep(step, team)).filter(Boolean);
+    return steps.slice(0, MAX_STEPS).map(step => normalizeStep(step, team, legacyKeys)).filter(Boolean);
   }
 
   /**
@@ -204,14 +210,15 @@ const AxisFile = (function () {
       : [];
     const segments = splitSegments(source);
     const settings = source.settings || {};
+    const legacyKeys = opts.legacyKeys ?? (source.version < VERSION);
 
     const file = {
       format: FORMAT,
       version: VERSION,
       name: String(source.name || '未命名轴').trim().slice(0, MAX_NAME) || '未命名轴',
       team,
-      startupSteps: normalizeSteps(segments.startup, team),
-      loopSteps: normalizeSteps(segments.loop, team),
+      startupSteps: normalizeSteps(segments.startup, team, legacyKeys),
+      loopSteps: normalizeSteps(segments.loop, team, legacyKeys),
       loop: source.loop !== false,
       // v4: 变量 / 具名条件 / 循环轮数（0 = 无限循环）
       variables: typeof AxisV4 !== 'undefined' ? AxisV4.normalizeVariables(source.variables) : {},
@@ -228,6 +235,10 @@ const AxisFile = (function () {
       created: Number.isFinite(source.created) ? source.created : Date.now()
     };
 
+    if (typeof CharacterModes !== 'undefined' && settings.characterModes) {
+      const modes = CharacterModes.normalize(settings.characterModes);
+      if (Object.keys(modes).length) file.settings.characterModes = modes;
+    }
     if (typeof opts.author === 'string' && opts.author.trim()) {
       file.author = opts.author.trim().slice(0, 30);
     } else if (typeof source.author === 'string' && source.author.trim()) {
@@ -266,7 +277,7 @@ const AxisFile = (function () {
     return null;
   }
 
-  function validateStep(step, index, team, segmentLabel) {
+  function validateStep(step, index, team, segmentLabel, acceptChar) {
     const at = (segmentLabel ? segmentLabel + ' ' : '') + `第 ${index + 1} 步`;
     if (!step || typeof step !== 'object') return at + '不是对象';
 
@@ -288,12 +299,12 @@ const AxisFile = (function () {
     }
 
     if (step.type === 'skill') {
-      if (!charExists(step.charId)) return at + '角色不存在: ' + step.charId;
+      if (!acceptChar(step.charId)) return at + '角色不存在: ' + step.charId;
       if (!ACTIONS.includes(step.action)) return at + ' action 非法: ' + step.action;
     }
 
     if (step.type === 'switch') {
-      if (!charExists(step.to)) return at + '切人目标不存在: ' + step.to;
+      if (!acceptChar(step.to)) return at + '切人目标不存在: ' + step.to;
       if (teamSlot(team, step.to) < 1) return at + '切人目标不在队伍中: ' + step.to;
     }
 
@@ -316,11 +327,16 @@ const AxisFile = (function () {
       return at + ' hint 必须是不超过 60 字的字符串';
     }
 
+    if (step.variant !== undefined &&
+      (typeof step.variant !== 'string' || !/^[a-z0-9-]{1,40}$/.test(step.variant))) {
+      return at + ' variant 必须是由小写字母、数字或连字符组成的字符串';
+    }
+
     return null;
   }
 
   // 校验一段步骤数组; 返回错误列表（空 = 合法）
-  function validateSegment(list, label, team, errors) {
+  function validateSegment(list, label, team, errors, acceptChar) {
     if (list === undefined || list === null) return;
     if (!Array.isArray(list)) {
       errors.push(label + ' 必须是数组');
@@ -331,17 +347,26 @@ const AxisFile = (function () {
       return;
     }
     list.forEach((step, i) => {
-      const err = validateStep(step, i, team, label);
+      const err = validateStep(step, i, team, label, acceptChar);
       if (err) errors.push(err);
     });
   }
 
   /**
    * 校验文件对象
-   * @returns {{ok:boolean, axis?:object, errors:string[]}}
+   * @returns {{ok:boolean, axis?:object, missing?:string[], errors?:string[]}}
    */
-  function validate(raw) {
+  function validate(raw, options = {}) {
     const errors = [];
+    const missing = new Set();
+    // 仅编辑器读写允许合法角色包 ID 占位，仍逐项检查动作、键位与切人目标。
+    function acceptChar(id) {
+      if (typeof id !== 'string' || !id) return false;
+      if (charExists(id)) return true;
+      if (!options.allowMissing || !/^[a-z][a-z0-9-]{1,39}$/.test(id)) return false;
+      missing.add(id);
+      return true;
+    }
 
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       return { ok: false, errors: ['文件内容不是 JSON 对象'] };
@@ -364,7 +389,7 @@ const AxisFile = (function () {
       if (raw.team.length < 1 || raw.team.length > 3) errors.push('team 必须包含 1–3 名角色');
       const seen = new Set();
       raw.team.forEach(id => {
-        if (typeof id !== 'string' || !charExists(id)) errors.push('未知角色: ' + id);
+        if (!acceptChar(id)) errors.push('未知角色: ' + id);
         else if (seen.has(id)) errors.push('队伍角色重复: ' + id);
         seen.add(id);
       });
@@ -375,8 +400,8 @@ const AxisFile = (function () {
     // v3 双段 / v1-v2 单段（steps 视为循环轴）
     const hasSegments = raw.startupSteps !== undefined || raw.loopSteps !== undefined;
     if (hasSegments) {
-      validateSegment(raw.startupSteps, 'startupSteps', team, errors);
-      validateSegment(raw.loopSteps, 'loopSteps', team, errors);
+      validateSegment(raw.startupSteps, 'startupSteps', team, errors, acceptChar);
+      validateSegment(raw.loopSteps, 'loopSteps', team, errors, acceptChar);
       const startup = Array.isArray(raw.startupSteps) ? raw.startupSteps : [];
       const loop = Array.isArray(raw.loopSteps) ? raw.loopSteps : [];
       if (!startup.length && !loop.length) {
@@ -400,7 +425,7 @@ const AxisFile = (function () {
       errors.push('steps 不能超过 ' + MAX_STEPS + ' 步');
     } else {
       raw.steps.forEach((step, i) => {
-        const err = validateStep(step, i, team, 'steps');
+        const err = validateStep(step, i, team, 'steps', acceptChar);
         if (err) errors.push(err);
       });
     }
@@ -430,14 +455,14 @@ const AxisFile = (function () {
     }
 
     if (errors.length) return { ok: false, errors: errors.slice(0, 12) };
-    return { ok: true, axis: create(raw) };
+    return { ok: true, axis: create(raw, { legacyKeys: options.legacyKeys }), missing: [...missing] };
   }
 
   /**
    * 解析文件文本
-   * @returns {{ok:boolean, axis?:object, migrated?:boolean, errors:string[]}}
+   * @returns {{ok:boolean, axis?:object, missing?:string[], migrated?:boolean, errors?:string[]}}
    */
-  function parse(text) {
+  function parse(text, options = {}) {
     if (typeof text !== 'string' || !text.trim()) {
       return { ok: false, errors: ['文件内容为空'] };
     }
@@ -452,16 +477,21 @@ const AxisFile = (function () {
       return { ok: false, errors: ['JSON 解析失败: ' + err.message] };
     }
 
+    // 迁移器会覆盖版本号。先拒绝未知版本，避免未来版本的字段在保存时被丢弃。
+    if (raw?.version !== undefined && ![1, 2, 3, VERSION].includes(raw.version)) {
+      return { ok: false, errors: ['version 必须为 1 / 2 / 3 / 4'] };
+    }
     // 旧版本先迁移到 v4，再走统一校验
     const migration = typeof AxisV4 !== 'undefined'
       ? AxisV4.migrate(raw)
       : { axis: raw, warnings: [] };
-    const result = validate(migration.axis);
+    const result = validate(migration.axis, { allowMissing: options.allowMissing, legacyKeys: (migration.from ?? raw?.version) < VERSION });
     if (!result.ok) return result;
 
     return {
       ok: true,
       axis: result.axis,
+      missing: result.missing,
       migrated: Number(raw.version) !== VERSION,
       warnings: migration.warnings || []
     };

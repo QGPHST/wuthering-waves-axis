@@ -1,0 +1,45 @@
+/* E2 步骤级警告标记与警告面板可点击项 */
+.tl-step.has-warning { border-color: var(--warning-line); }
+.lane-track .lane-step.has-warning { border-color: var(--warning); }
+.keys-step.has-warning { border-style: solid; border-color: var(--warning); }
+.step-warn-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 3;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  background: var(--warning);
+  color: #fff;
+  font: 700 10px/15px "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg-card);
+  pointer-events: none;
+}
+.lane-track .lane-step .step-warn-badge { top: auto; right: auto; left: -5px; bottom: -5px; }
+.keys-step .step-warn-badge { top: -6px; left: -6px; right: auto; }
+.tl-step.search-hit.has-warning { outline-color: var(--warning); }
+
+button.warning-item { width: 100%; text-align: left; cursor: pointer; }
+button.warning-item:hover { border-color: var(--warning); }
+.warning-item.cooldown { background: var(--warning-soft); border-color: var(--warning-line); }
+.warning-item.cooldown .ui-ico { color: var(--warning); }
+.warning-item .warning-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.warning-item .warning-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.warning-loc {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--warning-soft);
+  border: 1px solid var(--warning-line);
+  color: var(--warning);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.warning-item.info .warning-loc { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-hi); }
+.warning-go { margin-left: auto; font-size: 10px; color: var(--accent-hi); white-space: nowrap; }

@@ -42,7 +42,8 @@ function anomalyRequiresUltimate(char) {
 /* ---------- 偏谐机制 (震谐/集谐,互斥) ---------- */
 const RESONANCE_BRANCHES = {
   zhenxie: { name: '震谐', desc: '偏移→干涉,范围震荡追加攻击(群体)', mark: '震谐响应' },
-  jixie:   { name: '集谐', desc: '偏移→干涉,单体爆发+团队增益(单体)', mark: '集谐响应' }
+  jixie:   { name: '集谐', desc: '偏移→干涉,单体爆发+团队增益(单体)', mark: '集谐响应' },
+  hengxie: { name: '恒谐', desc: '附加恒谐·偏移，响应恒谐·干涉', mark: '恒谐响应' }
 };
 
 /* ---------- 同奏机制 ---------- */
@@ -86,6 +87,11 @@ function charAnomalyEffect(char) {
   return ANOMALY_EFFECTS[char.element] || null;
 }
 
+// 莫宁、露希尔可以响应不同干涉，不会主动给敌人附加这两种偏移。
+function canApplyTuneOffset(char) {
+  return char.id !== 'mornye' && char.id !== 'lucielle';
+}
+
 // 队伍机制概览: 偏谐分支 / 同奏 / 骇破 / 各属性异常覆盖
 function teamMechanics(chars) {
   const list = (chars || []).filter(Boolean);
@@ -107,9 +113,14 @@ function teamMechanics(chars) {
     };
   });
 
+  const zhenxie = branchHolders('zhenxie');
+  const jixie = branchHolders('jixie');
   return {
-    zhenxie: branchHolders('zhenxie'),
-    jixie: branchHolders('jixie'),
+    zhenxie, jixie, hengxie: branchHolders('hengxie'),
+    offsets: {
+      zhenxie: zhenxie.filter(canApplyTuneOffset),
+      jixie: jixie.filter(canApplyTuneOffset)
+    },
     concert: {
       holders: list.filter(c => charHasMark(c, CONCERT_SYSTEM.mark)),
       responders: list.filter(c => charHasNote(c, CONCERT_SYSTEM.respondNote))
@@ -118,3 +129,64 @@ function teamMechanics(chars) {
     anomalies
   };
 }
+
+// 轴级模态。资料页仍展示完整角色，模拟时只投影本轴启用的机制。
+const CharacterModes = (function () {
+  // 每组第一项是旧轴与新队伍的默认模态，id 写入轴文件和分享链接。
+  // 这里只登记可独立选择的共鸣模态，不锁定战斗中通过技能改变的形态。
+  const options = {
+    aemeath: [
+      { id: 'zhenxie', label: '震谐', exclude: '聚爆', noAnomaly: true },
+      { id: 'fusion', label: '聚爆', exclude: '震谐' }
+    ],
+    denia: [
+      { id: 'jixie', label: '集谐', exclude: '聚爆', noAnomaly: true },
+      { id: 'fusion', label: '聚爆', exclude: '集谐' }
+    ],
+    lynas: [
+      { id: 'zhenxie', label: '震谐', exclude: '集谐' },
+      { id: 'jixie', label: '集谐', exclude: '震谐' }
+    ],
+    anna: [
+      { id: 'hengxie', label: '恒谐', exclude: '震谐' },
+      { id: 'zhenxie', label: '震谐', exclude: '恒谐' }
+    ],
+    xin: [
+      { id: 'concert', label: '同奏', exclude: '电磁', noAnomaly: true },
+      { id: 'electro', label: '电磁', exclude: '同奏' }
+    ],
+    luosela: [
+      { id: 'glacio', label: '霜渐', exclude: '声骸技能' },
+      { id: 'echo', label: '声骸', exclude: '霜渐', noAnomaly: true }
+    ]
+  };
+
+  function list(id) {
+    return Object.hasOwn(options, id) ? options[id] : [];
+  }
+
+  function normalize(raw, team) {
+    const result = {};
+    for (const [id, choices] of Object.entries(options)) {
+      if (team && !team.includes(id)) continue;
+      const match = choices.find(choice => choice.id === raw?.[id]);
+      if (match || team) result[id] = (match || choices[0]).id;
+    }
+    return result;
+  }
+
+  function current() {
+    return typeof App !== 'undefined' && App.getCharacterModes ? App.getCharacterModes() : {};
+  }
+
+  function effective(char, modes) {
+    const mode = char && list(char.id).find(choice => choice.id === modes?.[char.id]);
+    if (!mode) return char;
+    const keep = text => !String(text).includes(mode.exclude);
+    return {
+      ...char, marks: (char.marks || []).filter(keep), notes: (char.notes || []).filter(keep),
+      ...(mode.noAnomaly ? { noAnomaly: true, effects: [] } : {})
+    };
+  }
+  return { list, normalize, current, effective };
+})();

@@ -1,0 +1,94 @@
+{
+  "name": "合成 · 双段往返",
+  "team": [
+    "yinlin",
+    "changli",
+    "jiyan"
+  ],
+  "startupSteps": [
+    {
+      "type": "switch",
+      "to": "changli",
+      "hint": "先手切长离"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "开场声骸〈测试〉",
+      "input": "Digit2"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "中文批注：叠层",
+      "variant": "enhanced-resonance1"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "holdMs": 450,
+      "hint": "长按重击"
+    },
+    {
+      "type": "switch",
+      "to": "changli",
+      "hint": "等变奏",
+      "inputs": [
+        "KeyE",
+        "KeyQ"
+      ]
+    },
+    {
+      "type": "note",
+      "text": "等冷却 · 特殊字符 <script>alert(1)</script> \"引号\" \\反斜杠",
+      "advance": "auto",
+      "hint": "看 CD"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "hint": "大招收尾",
+      "anchor": "循环起点",
+      "condition": "ready",
+      "setVar": {
+        "name": "burst",
+        "value": true
+      }
+    }
+  ],
+  "settings": {
+    "timeoutSec": 5,
+    "ignoreMismatch": true,
+    "advanceOnMismatch": false,
+    "characterModes": {
+      "aemeath": "fusion",
+      "denia": "jixie",
+      "xin": "concert"
+    },
+    "scale": 1.1,
+    "pointerRatio": 0.3
+  },
+  "iconStyle": "game",
+  "variables": {
+    "ready": true,
+    "stacks": 3,
+    "note": "中文变量"
+  },
+  "conditions": [
+    {
+      "name": "ready",
+      "var": "stacks",
+      "op": "gte",
+      "value": 3
+    }
+  ],
+  "loopCount": 4,
+  "loop": true
+}

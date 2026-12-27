@@ -281,6 +281,7 @@ const AppRoster = (function () {
         const selected = selectedTeam.includes(char.id);
         const row = document.createElement('div');
         row.className = 'char-item' + (selected ? ' selected' : '');
+        row.dataset.charId = char.id;
         row.addEventListener('click', () => openCharDetail(char.id));
 
         // 支持把头像直接拖到排轴区上方的队伍槽位
@@ -316,6 +317,20 @@ const AppRoster = (function () {
       els.charList.appendChild(wrap);
     });
   }
+  // 切队不改变筛选结果，保留列表、焦点、头像与现有事件监听。
+  function syncTeam() {
+    const members = team();
+    ctx.els.charList.querySelectorAll('.char-item').forEach(row => {
+      const selected = members.includes(row.dataset.charId);
+      if (selected === row.classList.contains('selected')) return;
+      row.classList.toggle('selected', selected);
+      const button = row.querySelector('.char-toggle');
+      button.classList.toggle('on', selected);
+      button.textContent = selected ? '✓' : '＋';
+      button.title = I18n.t(selected ? '移出队伍' : '加入队伍');
+    });
+  }
+
   /* 头像懒加载: 接近视口才设置 src, 减少离屏头像解码 */
   function observeAvatar(row) {
     const img = row.querySelector('img[data-src]');
@@ -372,7 +387,11 @@ const AppRoster = (function () {
       list.splice(idx, 1);
     } else {
       if (list.length >= 3) {
-        AppShell.alertDialog('鸣潮最多3人队伍,请先移除一个');
+        if (typeof AppTeamBar !== 'undefined' && typeof AppTeamBar.openReplacePicker === 'function') {
+          AppTeamBar.openReplacePicker(charId);
+        } else {
+          AppShell.alertDialog('鸣潮最多3人队伍,请先移除一个');
+        }
         return;
       }
       list.push(charId);
@@ -402,7 +421,7 @@ const AppRoster = (function () {
     return AppRecommendUI.open(slotIndex);
   }
 
-  /* ---------- 一键生成推荐轴（同时填充启动轴 + 循环轴，总时长 ≤ 30s） ---------- */
+  /* ---------- 一键生成推荐轴（同时填充启动轴 + 循环轴，两段各自 ≤ 30s） ---------- */
 
   async function generateRotation() {
     const selected = team();
@@ -428,13 +447,15 @@ const AppRoster = (function () {
     Timeline.setSegmentSteps('startup', result.startupSteps);
     Timeline.setSegmentSteps('loop', result.loopSteps);
     Timeline.setActive('loop');
-    ctx.applyAxisSettings(null);
+    ctx.applyAxisSettings({ characterModes: CharacterModes.current() });
 
-    let total = 0;
+    let startupTime = 0;
+    let loopTime = 0;
     try {
-      total = Simulator.simulate(result.startupSteps.concat(result.loopSteps), selected).totalTime || 0;
+      startupTime = Simulator.simulate(result.startupSteps, selected).totalTime || 0;
+      loopTime = Simulator.simulate(result.loopSteps, selected).totalTime || 0;
     } catch (e) { /* 忽略模拟失败 */ }
-    ctx.toast(`已生成推荐轴: 启动 ${result.startupSteps.length} 步 ×1 · 循环 ${result.loopSteps.length} 步 ↻ · 总时长 ${total.toFixed(1)}s`);
+    ctx.toast(`已生成推荐轴: 启动 ${result.startupSteps.length} 步 ×1 · ${startupTime.toFixed(1)}s · 循环 ${result.loopSteps.length} 步 ↻ · ${loopTime.toFixed(1)}s`);
     ctx.els.timelineContainer.scrollLeft = 0;
   }
 
@@ -541,6 +562,7 @@ const AppRoster = (function () {
     bindEvents,
     renderCategorySwitch,
     renderCharList,
+    syncTeam,
     refreshChainStatus,
     openCharDetail,
     openRecommendModal,

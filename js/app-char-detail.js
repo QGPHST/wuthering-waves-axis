@@ -24,16 +24,19 @@ const AppCharDetail = (function () {
     { action: 'jump',      label: '跳跃',     key: 'Space' },
     { action: 'resonance', label: '共鸣技能', key: 'E' },
     { action: 'echo',      label: '声骸技能', key: 'Q' },
-    { action: 'assist',    label: '协奏技能', key: '切人自动' },
     { action: 'ultimate',  label: '共鸣解放', key: 'R' }
   ];
 
-  const DETAIL_EXTRA = [
-    { key: 'circuit',  label: '共鸣回路' },
-    { key: 'outro',    label: '延奏技能' },
-    { key: 'passive1', label: '固有技能1' },
-    { key: 'passive2', label: '固有技能2' }
-  ];
+  function actionKeyText(action) {
+    const row = DETAIL_SKILLS.find(item => item.action === action);
+    return row ? row.key : '';
+  }
+
+  // 双键兼容形态同时显示两个按键（如共鸣技能（普攻）→ E / LMB）
+  function extraKeyText(extra) {
+    const actions = Array.isArray(extra.actions) && extra.actions.length ? extra.actions : [extra.action];
+    return actions.map(action => actionKeyText(action)).filter(Boolean).join(' / ');
+  }
 
   function init(bridge) {
     ctx = bridge;
@@ -79,13 +82,14 @@ const AppCharDetail = (function () {
 
     const skillCards = DETAIL_SKILLS.map(row => {
       const iconSrc = resolveSkillIcon(char.id, row.action);
+      const rowLabel = typeof actionLabelFor === 'function' ? actionLabelFor(char.id, row.action) : row.label;
       return `
         <div class="cd-skill" data-action="${row.action}">
           <div class="cd-skill-icon${row.action === 'heavy' ? ' is-heavy' : ''}" style="background:${color}22;border-color:${color}66">
-            ${iconHTML(iconSrc, fallbackInitial(row.label))}
+            ${iconHTML(iconSrc, fallbackInitial(rowLabel))}
           </div>
           <div class="cd-skill-info">
-            <div class="cd-skill-name">${row.label}</div>
+            <div class="cd-skill-name">${rowLabel}</div>
             <div class="cd-skill-key">${row.key}</div>
           </div>
           <span class="cd-skill-add">＋ 加入轴</span>
@@ -93,24 +97,25 @@ const AppCharDetail = (function () {
       `;
     }).join('');
 
-    // 通用附加卡 + 角色专属招式（如赞妮的强化普攻 / 共鸣解放二段）
-    const extraRows = DETAIL_EXTRA.map(row => ({
-      label: row.label,
-      src: resolveSkillIcon(char.id, row.key)
-    })).concat(
-      (CHARACTER_EXTRA_ICONS[char.id] || []).map(([key, label]) => ({
-        label,
-        src: getSkillAssetPath(char.id, key)
-      }))
-    );
+    // 角色专属多形态招式（如赞妮的强化普攻 / 共鸣解放二段）：与标准卡片一样可点击加入轴
+    const extraRows = typeof getCharacterExtraIcons === 'function'
+      ? getCharacterExtraIcons(char.id) : [];
     const extraCards = extraRows.map(row => `
-        <div class="cd-extra" title="${esc(row.label)}">
+        <div class="cd-skill cd-extra-skill" data-action="${esc(row.action)}" data-variant="${esc(row.key)}" title="${esc(row.label)}">
           <div class="cd-skill-icon" style="background:${color}18;border-color:${color}44">
             ${iconHTML(row.src, fallbackInitial(row.label))}
           </div>
-          <span>${esc(row.label)}</span>
+          <div class="cd-skill-info">
+            <div class="cd-skill-name">${esc(row.label)}</div>
+            <div class="cd-skill-key">${esc(extraKeyText(row))}</div>
+          </div>
+          <span class="cd-skill-add">＋ 加入轴</span>
         </div>
       `).join('');
+    const extraSection = extraCards
+      ? `<div class="cd-section">其他图标</div>
+      <div class="cd-skills cd-extra-skills">${extraCards}</div>`
+      : '';
 
     const marks = (char.marks || []).map(m => `<span class="cd-mark">${esc(m)}</span>`).join('');
     const notes = (char.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
@@ -150,8 +155,7 @@ const AppCharDetail = (function () {
       <div class="cd-section">技能 / 普攻 (点击卡片追加到「${esc(segmentName())}」)</div>
       <div class="cd-skills">${skillCards}</div>
 
-      <div class="cd-section">其他图标</div>
-      <div class="cd-extra-row">${extraCards}</div>
+      ${extraSection}
 
       ${notes ? `<div class="cd-section">定位 / 备注</div><ul class="cd-list">${notes}</ul>` : ''}
       ${kitHTML}
@@ -159,10 +163,10 @@ const AppCharDetail = (function () {
       <div class="cd-status" id="cd-status"></div>
     `;
 
-    // 技能卡 → 追加到轴
+    // 技能卡 → 追加到轴（专属招式卡带 data-variant，沿用其基础动作的按键与模拟口径）
     els.charDetailBody.querySelectorAll('.cd-skill').forEach(card => {
       card.addEventListener('click', () => {
-        addSkill(char.id, card.dataset.action);
+        addSkill(char.id, card.dataset.action, card.dataset.variant || '');
       });
     });
 
@@ -181,10 +185,15 @@ const AppCharDetail = (function () {
     ctx.closeModal(ctx.els.modalChar);
   }
 
-  function addSkill(charId, action) {
+  function addSkill(charId, action, variant) {
     const char = getChar(charId);
     const list = team();
     let joinedTeam = false;
+    const extra = variant && typeof getExtraSkillIcon === 'function'
+      ? getExtraSkillIcon(charId, variant) : null;
+    const baseAction = extra ? extra.action : action;
+    const step = { type: 'skill', charId, action: baseAction };
+    if (extra) step.variant = extra.key;
 
     if (!list.includes(charId)) {
       if (list.length >= 3) {
@@ -198,7 +207,7 @@ const AppCharDetail = (function () {
     }
 
     // 上限校验统一走 Timeline.appendSafe
-    if (!Timeline.appendSafe({ type: 'skill', charId, action })) {
+    if (!Timeline.appendSafe(step)) {
       AppShell.alertDialog(typeof I18n !== 'undefined'
         ? I18n.t('当前段最多 {n} 步', { n: Timeline.MAX_STEPS })
         : `当前段最多 ${Timeline.MAX_STEPS} 步`);
@@ -206,13 +215,18 @@ const AppCharDetail = (function () {
     }
     if (joinedTeam) render();
 
+    const label = extra
+      ? extra.label
+      : (typeof actionLabelFor === 'function' ? actionLabelFor(charId, baseAction) : (ACTION_LABEL[baseAction] || baseAction));
     const status = document.getElementById('cd-status');
     if (status) {
       status.classList.add('on');
-      status.textContent = `✅ 已追加到${segmentName()}: ${char.name} · ${ACTION_LABEL[action]}（本段 ${Timeline.getSteps().length} 步）`;
+      status.textContent = `✅ 已追加到${segmentName()}: ${char.name} · ${label}（本段 ${Timeline.getSteps().length} 步）`;
     }
 
-    const card = ctx.els.charDetailBody.querySelector(`.cd-skill[data-action="${action}"]`);
+    const card = extra
+      ? ctx.els.charDetailBody.querySelector(`.cd-skill[data-variant="${extra.key}"]`)
+      : ctx.els.charDetailBody.querySelector(`.cd-skill[data-action="${baseAction}"]:not([data-variant])`);
     if (card) {
       card.classList.add('added');
       setTimeout(() => card.classList.remove('added'), 450);

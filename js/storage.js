@@ -12,6 +12,15 @@ const Storage = (function () {
     GROUPS:  'wuthering_axis_groups_v1'
   };
 
+  // 1.1.0 数据保护：把业务键写入通知给 UpdateData 持续同步（未加载时安全跳过）
+  function notifyUpdateData(key) {
+    try {
+      if (typeof UpdateData !== 'undefined' && UpdateData && typeof UpdateData.notifyWrite === 'function') {
+        UpdateData.notifyWrite(key);
+      }
+    } catch (err) { /* 通知失败不影响本地写入 */ }
+  }
+
   function safeGet(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -25,6 +34,7 @@ const Storage = (function () {
   function safeSet(key, val) {
     try {
       localStorage.setItem(key, JSON.stringify(val));
+      notifyUpdateData(key);
       return true;
     } catch (e) {
       console.warn('[Storage] 写入失败:', key, e);
@@ -79,6 +89,7 @@ const Storage = (function () {
 
   function clearDraft() {
     localStorage.removeItem(KEYS.DRAFT);
+    notifyUpdateData(KEYS.DRAFT);
   }
 
   /* ---------- 轴库 ---------- */

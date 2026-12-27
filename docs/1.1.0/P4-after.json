@@ -1,0 +1,2452 @@
+{
+  "scope": "p4-memory",
+  "phase": "after",
+  "capturedAt": "2026-12-26T18:17:32.303Z",
+  "environment": {
+    "os": "Windows 11 (NT 10.0.26300) x64",
+    "display": "2048x1152, 125% DPI",
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU + virtual display adapters; hardware acceleration default",
+    "node": "v26.13.1",
+    "electron": "45.7.0",
+    "window": "memory-profile 1180x760 / measure.js 1280x800 / p3-probe 1180x760",
+    "sample": "临时 userData + 合成轴（1 椿 / 2 散华 / 3 守岸人；按键谱/分轨 200 步）",
+    "envCleared": [
+      "CI",
+      "ELECTRON_RUN_AS_NODE",
+      "WW_UNIT_ONLY"
+    ]
+  },
+  "notes": [
+    "所有 Electron 用例串行执行；未读取或修改个人存档、examples/axes 或用户配置",
+    "未改版本号、安装器、发布工作流、主进度清单或性能门槛",
+    "工作集读数受 Windows 裁剪与同机后台进程影响，结论以 3 轮中位数/范围、私有内存、DOM/监听器与微基准交叉验证",
+    "statFormat: [median, min, max]"
+  ],
+  "profile": {
+    "runs": 3,
+    "firstPaint": {
+      "hot": 96,
+      "cold": 2752
+    },
+    "derived": {
+      "hotGcMemoryMB": 226.7,
+      "hotGcAllMB": 395.8,
+      "idleGcMemoryMB": 284.4,
+      "idleGcAllMB": 476.8,
+      "idleReductionPercent": -2.2,
+      "idleAllReductionPercent": -1.2,
+      "switchGrowthMB": 12.3,
+      "switchAllGrowthMB": 17.2,
+      "drawerGrowthMB": 7.6,
+      "idleCpuPercent": 0.4,
+      "hotCpuPercent": 0.5
+    },
+    "stages": {
+      "hotStart": {
+        "ws": [
+          228.8,
+          228.3,
+          233.4
+        ],
+        "wsGc": [
+          226.7,
+          226.4,
+          231.2
+        ],
+        "private": [
+          108.3,
+          106.9,
+          110.5
+        ],
+        "privateGc": [
+          105.2,
+          103.9,
+          106.8
+        ],
+        "all": [
+          398,
+          396.6,
+          401.5
+        ],
+        "allGc": [
+          395.8,
+          394.5,
+          399.2
+        ],
+        "renderer": [
+          127.3,
+          127.1,
+          127.3
+        ],
+        "gpu": [
+          116.4,
+          116.1,
+          117.7
+        ],
+        "domNodes": [
+          1913,
+          1913,
+          1913
+        ],
+        "timelineNodes": [
+          16,
+          16,
+          16
+        ],
+        "listeners": [
+          844,
+          844,
+          844
+        ],
+        "heapUsedMB": [
+          1.8,
+          1.8,
+          1.8
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      },
+      "team10Loop": {
+        "ws": [
+          235,
+          234.4,
+          238.7
+        ],
+        "wsGc": [
+          237.4,
+          235.3,
+          238.8
+        ],
+        "private": [
+          110,
+          109.2,
+          111.3
+        ],
+        "privateGc": [
+          111.3,
+          110.1,
+          111.7
+        ],
+        "all": [
+          412.8,
+          409.3,
+          414.6
+        ],
+        "allGc": [
+          413.7,
+          413.3,
+          414.5
+        ],
+        "renderer": [
+          132.4,
+          132.2,
+          132.9
+        ],
+        "gpu": [
+          124.2,
+          123.3,
+          125.9
+        ],
+        "domNodes": [
+          2184,
+          2184,
+          2184
+        ],
+        "timelineNodes": [
+          117,
+          117,
+          117
+        ],
+        "listeners": [
+          910,
+          910,
+          910
+        ],
+        "heapUsedMB": [
+          2.1,
+          2.1,
+          2.1
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      },
+      "editUndoRedo": {
+        "ws": [
+          295.4,
+          254.7,
+          295.9
+        ],
+        "wsGc": [
+          273.6,
+          240.3,
+          275
+        ],
+        "private": [
+          160.4,
+          135.6,
+          161.2
+        ],
+        "privateGc": [
+          137.4,
+          118.2,
+          139.7
+        ],
+        "all": [
+          491.1,
+          437.5,
+          492.3
+        ],
+        "allGc": [
+          468.2,
+          423.1,
+          471.2
+        ],
+        "renderer": [
+          187.8,
+          154.4,
+          189.6
+        ],
+        "gpu": [
+          143.6,
+          130.8,
+          145.1
+        ],
+        "domNodes": [
+          2183,
+          2183,
+          2183
+        ],
+        "timelineNodes": [
+          117,
+          117,
+          117
+        ],
+        "listeners": [
+          910,
+          910,
+          910
+        ],
+        "heapUsedMB": [
+          2.9,
+          2.9,
+          2.9
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      },
+      "lanes200": {
+        "ws": [
+          274.7,
+          242.6,
+          276.2
+        ],
+        "wsGc": [
+          271.3,
+          239.9,
+          274
+        ],
+        "private": [
+          138.2,
+          120.9,
+          140.8
+        ],
+        "privateGc": [
+          134,
+          118.2,
+          138.1
+        ],
+        "all": [
+          469.5,
+          426.5,
+          473.3
+        ],
+        "allGc": [
+          466.1,
+          422.5,
+          471
+        ],
+        "renderer": [
+          168.4,
+          142.3,
+          168.6
+        ],
+        "gpu": [
+          143.2,
+          131.8,
+          145.3
+        ],
+        "domNodes": [
+          2250,
+          2250,
+          2250
+        ],
+        "timelineNodes": [
+          186,
+          186,
+          186
+        ],
+        "listeners": [
+          912,
+          912,
+          912
+        ],
+        "heapUsedMB": [
+          2.9,
+          2.9,
+          2.9
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      },
+      "keys200": {
+        "ws": [
+          271.2,
+          239.4,
+          274.3
+        ],
+        "wsGc": [
+          268.1,
+          237.6,
+          270.9
+        ],
+        "private": [
+          138.4,
+          117.6,
+          142.5
+        ],
+        "privateGc": [
+          135,
+          115.1,
+          139
+        ],
+        "all": [
+          460.5,
+          423.1,
+          467
+        ],
+        "allGc": [
+          457.4,
+          421.2,
+          463.6
+        ],
+        "renderer": [
+          164.8,
+          139.1,
+          166.6
+        ],
+        "gpu": [
+          137.7,
+          131.6,
+          141
+        ],
+        "domNodes": [
+          2267,
+          2267,
+          2267
+        ],
+        "timelineNodes": [
+          201,
+          201,
+          201
+        ],
+        "listeners": [
+          890,
+          890,
+          890
+        ],
+        "heapUsedMB": [
+          3,
+          3,
+          3
+        ],
+        "keysSteps": [
+          35,
+          35,
+          35
+        ]
+      },
+      "flat200": {
+        "ws": [
+          273.9,
+          243.6,
+          276.7
+        ],
+        "wsGc": [
+          null,
+          null,
+          null
+        ],
+        "private": [
+          139.1,
+          120,
+          143.2
+        ],
+        "privateGc": [
+          null,
+          null,
+          null
+        ],
+        "all": [
+          465.7,
+          429.5,
+          471
+        ],
+        "allGc": [
+          null,
+          null,
+          null
+        ],
+        "renderer": [
+          165.9,
+          141.8,
+          167.4
+        ],
+        "gpu": [
+          140.2,
+          133.9,
+          142.5
+        ],
+        "domNodes": [
+          2205,
+          2205,
+          2205
+        ],
+        "timelineNodes": [
+          139,
+          139,
+          139
+        ],
+        "listeners": [
+          null,
+          null,
+          null
+        ],
+        "heapUsedMB": [
+          3.1,
+          3.1,
+          3.1
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      },
+      "time200": {
+        "ws": [
+          274.8,
+          243.7,
+          277.5
+        ],
+        "wsGc": [
+          null,
+          null,
+          null
+        ],
+        "private": [
+          139.9,
+          119.8,
+          143.9
+        ],
+        "privateGc": [
+          null,
+          null,
+          null
+        ],
+        "all": [
+          468,
+          430.6,
+          472.6
+        ],
+        "allGc": [
+          null,
+          null,
+          null
+        ],
+        "renderer": [
+          166.8,
+          141.7,
+          168.3
+        ],
+        "gpu": [
+          141.6,
+          134.8,
+          143.4
+        ],
+        "domNodes": [
+          2412,
+          2412,
+          2412
+        ],
+        "timelineNodes": [
+          346,
+          346,
+          346
+        ],
+        "listeners": [
+          null,
+          null,
+          null
+        ],
+        "heapUsedMB": [
+          3.4,
+          3.4,
+          3.4
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      },
+      "switchViewsBefore": {
+        "ws": [
+          275.5,
+          245.7,
+          278.6
+        ],
+        "wsGc": [
+          null,
+          null,
+          null
+        ],
+        "private": [
+          140.4,
+          121.9,
+          144.6
+        ],
+        "privateGc": [
+          null,
+          null,
+          null
+        ],
+        "all": [
+          470.5,
+          431.5,
+          476.1
+        ],
+        "allGc": [
+          null,
+          null,
+          null
+        ],
+        "renderer": [
+          167.6,
+          143.8,
+          169.3
+        ],
+        "gpu": [
+          143.3,
+          133.8,
+          145.8
+        ],
+        "domNodes": [
+          2267,
+          2267,
+          2267
+        ],
+        "timelineNodes": [
+          201,
+          201,
+          201
+        ],
+        "listeners": [
+          null,
+          null,
+          null
+        ],
+        "heapUsedMB": [
+          3.6,
+          3.6,
+          3.6
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      },
+      "switchViews30": {
+        "ws": [
+          311.2,
+          262.3,
+          335.2
+        ],
+        "wsGc": [
+          287.8,
+          257.4,
+          296
+        ],
+        "private": [
+          176.6,
+          137.1,
+          199.9
+        ],
+        "privateGc": [
+          153.8,
+          131.6,
+          160.5
+        ],
+        "all": [
+          511.2,
+          463.4,
+          532.1
+        ],
+        "allGc": [
+          487.7,
+          456.5,
+          492.6
+        ],
+        "renderer": [
+          201.9,
+          159.2,
+          227.2
+        ],
+        "gpu": [
+          148.2,
+          145.2,
+          149.1
+        ],
+        "domNodes": [
+          2412,
+          2412,
+          2412
+        ],
+        "timelineNodes": [
+          346,
+          346,
+          346
+        ],
+        "listeners": [
+          899,
+          899,
+          908
+        ],
+        "heapUsedMB": [
+          3.4,
+          3.4,
+          3.4
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      },
+      "idle": {
+        "ws": [
+          288.3,
+          249.9,
+          296.2
+        ],
+        "wsGc": [
+          284.4,
+          249,
+          285
+        ],
+        "private": [
+          154.8,
+          125,
+          161.5
+        ],
+        "privateGc": [
+          150,
+          123.8,
+          150.7
+        ],
+        "all": [
+          484.4,
+          444.1,
+          488.3
+        ],
+        "allGc": [
+          476.8,
+          441.9,
+          479.7
+        ],
+        "renderer": [
+          179,
+          147.2,
+          188.2
+        ],
+        "gpu": [
+          142.1,
+          140.4,
+          144.3
+        ],
+        "domNodes": [
+          2267,
+          2267,
+          2267
+        ],
+        "timelineNodes": [
+          201,
+          201,
+          201
+        ],
+        "listeners": [
+          913,
+          913,
+          922
+        ],
+        "heapUsedMB": [
+          3.2,
+          3.2,
+          3.3
+        ],
+        "keysSteps": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "stageOrder": [
+      "hotStart",
+      "team10Loop",
+      "editUndoRedo",
+      "lanes200",
+      "keys200",
+      "flat200",
+      "time200",
+      "switchViewsBefore",
+      "switchViews30",
+      "idle"
+    ],
+    "statFormat": "[median, min, max]"
+  },
+  "perf": {
+    "rounds": [
+      {
+        "firstPaintMs": 84,
+        "lanesFps": 240.1,
+        "keysFps": 235.1,
+        "lanesMounted": 19,
+        "keysMounted": 40,
+        "keysMountedGroups": 8,
+        "keysTraversalOk": true,
+        "memoryMB": 242.3,
+        "memoryAllMB": 428.6,
+        "privateBrowserTabMB": 114.1,
+        "domNodes": 2290,
+        "timelineNodes": 223,
+        "heapMB": 9.5,
+        "stages": {
+          "initial": {
+            "memoryMB": 225.4,
+            "domNodes": 1913,
+            "timelineNodes": 16,
+            "heapMB": 9.5
+          },
+          "lanes": {
+            "memoryMB": 235.3,
+            "domNodes": 2325,
+            "timelineNodes": 260,
+            "heapMB": 9.5
+          },
+          "keys": {
+            "memoryMB": 247.5,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          },
+          "afterSwitch": {
+            "memoryMB": 242.3,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          }
+        },
+        "checksOk": true
+      },
+      {
+        "firstPaintMs": 120,
+        "lanesFps": 236.8,
+        "keysFps": 221.7,
+        "lanesMounted": 19,
+        "keysMounted": 40,
+        "keysMountedGroups": 8,
+        "keysTraversalOk": true,
+        "memoryMB": 190,
+        "memoryAllMB": 309.1,
+        "privateBrowserTabMB": 116.2,
+        "domNodes": 2290,
+        "timelineNodes": 223,
+        "heapMB": 9.5,
+        "stages": {
+          "initial": {
+            "memoryMB": 227.6,
+            "domNodes": 1913,
+            "timelineNodes": 16,
+            "heapMB": 9.5
+          },
+          "lanes": {
+            "memoryMB": 163.9,
+            "domNodes": 2325,
+            "timelineNodes": 260,
+            "heapMB": 9.5
+          },
+          "keys": {
+            "memoryMB": 195,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          },
+          "afterSwitch": {
+            "memoryMB": 190,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          }
+        },
+        "checksOk": true
+      },
+      {
+        "firstPaintMs": 108,
+        "lanesFps": 240.1,
+        "keysFps": 235.1,
+        "lanesMounted": 19,
+        "keysMounted": 40,
+        "keysMountedGroups": 8,
+        "keysTraversalOk": true,
+        "memoryMB": 237.2,
+        "memoryAllMB": 425.6,
+        "privateBrowserTabMB": 110.5,
+        "domNodes": 2290,
+        "timelineNodes": 223,
+        "heapMB": 9.5,
+        "stages": {
+          "initial": {
+            "memoryMB": 222.5,
+            "domNodes": 1913,
+            "timelineNodes": 16,
+            "heapMB": 9.5
+          },
+          "lanes": {
+            "memoryMB": 232.6,
+            "domNodes": 2325,
+            "timelineNodes": 260,
+            "heapMB": 9.5
+          },
+          "keys": {
+            "memoryMB": 242.7,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          },
+          "afterSwitch": {
+            "memoryMB": 237.2,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          }
+        },
+        "checksOk": true
+      },
+      {
+        "firstPaintMs": 100,
+        "lanesFps": 239.6,
+        "keysFps": 231.6,
+        "lanesMounted": 19,
+        "keysMounted": 40,
+        "keysMountedGroups": 8,
+        "keysTraversalOk": true,
+        "memoryMB": 189.4,
+        "memoryAllMB": 313.6,
+        "privateBrowserTabMB": 114.4,
+        "domNodes": 2290,
+        "timelineNodes": 223,
+        "heapMB": 9.5,
+        "stages": {
+          "initial": {
+            "memoryMB": 225.2,
+            "domNodes": 1913,
+            "timelineNodes": 16,
+            "heapMB": 9.5
+          },
+          "lanes": {
+            "memoryMB": 167,
+            "domNodes": 2325,
+            "timelineNodes": 260,
+            "heapMB": 9.5
+          },
+          "keys": {
+            "memoryMB": 194.9,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          },
+          "afterSwitch": {
+            "memoryMB": 189.4,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          }
+        },
+        "checksOk": true
+      },
+      {
+        "firstPaintMs": 96,
+        "lanesFps": 240.1,
+        "keysFps": 235.1,
+        "lanesMounted": 19,
+        "keysMounted": 40,
+        "keysMountedGroups": 8,
+        "keysTraversalOk": true,
+        "memoryMB": 236.6,
+        "memoryAllMB": 423.2,
+        "privateBrowserTabMB": 109.7,
+        "domNodes": 2290,
+        "timelineNodes": 223,
+        "heapMB": 9.5,
+        "stages": {
+          "initial": {
+            "memoryMB": 222.6,
+            "domNodes": 1913,
+            "timelineNodes": 16,
+            "heapMB": 9.5
+          },
+          "lanes": {
+            "memoryMB": 233.4,
+            "domNodes": 2325,
+            "timelineNodes": 260,
+            "heapMB": 9.5
+          },
+          "keys": {
+            "memoryMB": 242.7,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          },
+          "afterSwitch": {
+            "memoryMB": 236.6,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          }
+        },
+        "checksOk": true
+      },
+      {
+        "firstPaintMs": 100,
+        "lanesFps": 240.1,
+        "keysFps": 233.6,
+        "lanesMounted": 19,
+        "keysMounted": 40,
+        "keysMountedGroups": 8,
+        "keysTraversalOk": true,
+        "memoryMB": 237.8,
+        "memoryAllMB": 428.2,
+        "privateBrowserTabMB": 112.5,
+        "domNodes": 2290,
+        "timelineNodes": 223,
+        "heapMB": 9.5,
+        "stages": {
+          "initial": {
+            "memoryMB": 222.5,
+            "domNodes": 1913,
+            "timelineNodes": 16,
+            "heapMB": 9.5
+          },
+          "lanes": {
+            "memoryMB": 233.3,
+            "domNodes": 2325,
+            "timelineNodes": 260,
+            "heapMB": 9.5
+          },
+          "keys": {
+            "memoryMB": 242.6,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          },
+          "afterSwitch": {
+            "memoryMB": 237.8,
+            "domNodes": 2290,
+            "timelineNodes": 223,
+            "heapMB": 9.5
+          }
+        },
+        "checksOk": true
+      }
+    ],
+    "summary": {
+      "firstPaintMs": {
+        "values": [
+          84,
+          120,
+          108,
+          100,
+          96,
+          100
+        ],
+        "median": 100,
+        "min": 84,
+        "max": 120
+      },
+      "lanesFps": {
+        "values": [
+          240.1,
+          236.8,
+          240.1,
+          239.6,
+          240.1,
+          240.1
+        ],
+        "median": 240.1,
+        "min": 236.8,
+        "max": 240.1
+      },
+      "keysFps": {
+        "values": [
+          235.1,
+          221.7,
+          235.1,
+          231.6,
+          235.1,
+          233.6
+        ],
+        "median": 235.1,
+        "min": 221.7,
+        "max": 235.1
+      },
+      "memoryMB": {
+        "values": [
+          242.3,
+          190,
+          237.2,
+          189.4,
+          236.6,
+          237.8
+        ],
+        "median": 237.2,
+        "min": 189.4,
+        "max": 242.3
+      },
+      "memoryAllMB": {
+        "values": [
+          428.6,
+          309.1,
+          425.6,
+          313.6,
+          423.2,
+          428.2
+        ],
+        "median": 425.6,
+        "min": 309.1,
+        "max": 428.6
+      },
+      "privateBrowserTabMB": {
+        "values": [
+          114.1,
+          116.2,
+          110.5,
+          114.4,
+          109.7,
+          112.5
+        ],
+        "median": 114.1,
+        "min": 109.7,
+        "max": 116.2
+      },
+      "heapMB": {
+        "values": [
+          9.5,
+          9.5,
+          9.5,
+          9.5,
+          9.5,
+          9.5
+        ],
+        "median": 9.5,
+        "min": 9.5,
+        "max": 9.5
+      },
+      "domNodes": {
+        "values": [
+          2290,
+          2290,
+          2290,
+          2290,
+          2290,
+          2290
+        ],
+        "median": 2290,
+        "min": 2290,
+        "max": 2290
+      },
+      "timelineNodes": {
+        "values": [
+          223,
+          223,
+          223,
+          223,
+          223,
+          223
+        ],
+        "median": 223,
+        "min": 223,
+        "max": 223
+      },
+      "keysStageMemoryMB": {
+        "values": [
+          247.5,
+          195,
+          242.7,
+          194.9,
+          242.7,
+          242.6
+        ],
+        "median": 242.7,
+        "min": 194.9,
+        "max": 247.5
+      },
+      "keysStageTimelineNodes": {
+        "values": [
+          223,
+          223,
+          223,
+          223,
+          223,
+          223
+        ],
+        "median": 223,
+        "min": 223,
+        "max": 223
+      },
+      "lanesStageMemoryMB": {
+        "values": [
+          235.3,
+          163.9,
+          232.6,
+          167,
+          233.4,
+          233.3
+        ],
+        "median": 233.3,
+        "min": 163.9,
+        "max": 235.3
+      },
+      "afterSwitchMemoryMB": {
+        "values": [
+          242.3,
+          190,
+          237.2,
+          189.4,
+          236.6,
+          237.8
+        ],
+        "median": 237.2,
+        "min": 189.4,
+        "max": 242.3
+      },
+      "afterSwitchTimelineNodes": {
+        "values": [
+          223,
+          223,
+          223,
+          223,
+          223,
+          223
+        ],
+        "median": 223,
+        "min": 223,
+        "max": 223
+      }
+    },
+    "checksAllOk": true,
+    "summaryPrimary3": {
+      "firstPaintMs": {
+        "values": [
+          84,
+          120,
+          108
+        ],
+        "median": 108,
+        "min": 84,
+        "max": 120
+      },
+      "lanesFps": {
+        "values": [
+          240.1,
+          236.8,
+          240.1
+        ],
+        "median": 240.1,
+        "min": 236.8,
+        "max": 240.1
+      },
+      "keysFps": {
+        "values": [
+          235.1,
+          221.7,
+          235.1
+        ],
+        "median": 235.1,
+        "min": 221.7,
+        "max": 235.1
+      },
+      "memoryMB": {
+        "values": [
+          242.3,
+          190,
+          237.2
+        ],
+        "median": 237.2,
+        "min": 190,
+        "max": 242.3
+      },
+      "memoryAllMB": {
+        "values": [
+          428.6,
+          309.1,
+          425.6
+        ],
+        "median": 425.6,
+        "min": 309.1,
+        "max": 428.6
+      },
+      "privateBrowserTabMB": {
+        "values": [
+          114.1,
+          116.2,
+          110.5
+        ],
+        "median": 114.1,
+        "min": 110.5,
+        "max": 116.2
+      },
+      "heapMB": {
+        "values": [
+          9.5,
+          9.5,
+          9.5
+        ],
+        "median": 9.5,
+        "min": 9.5,
+        "max": 9.5
+      },
+      "domNodes": {
+        "values": [
+          2290,
+          2290,
+          2290
+        ],
+        "median": 2290,
+        "min": 2290,
+        "max": 2290
+      },
+      "timelineNodes": {
+        "values": [
+          223,
+          223,
+          223
+        ],
+        "median": 223,
+        "min": 223,
+        "max": 223
+      },
+      "keysStageMemoryMB": {
+        "values": [
+          247.5,
+          195,
+          242.7
+        ],
+        "median": 242.7,
+        "min": 195,
+        "max": 247.5
+      },
+      "keysStageTimelineNodes": {
+        "values": [
+          223,
+          223,
+          223
+        ],
+        "median": 223,
+        "min": 223,
+        "max": 223
+      },
+      "lanesStageMemoryMB": {
+        "values": [
+          235.3,
+          163.9,
+          232.6
+        ],
+        "median": 232.6,
+        "min": 163.9,
+        "max": 235.3
+      },
+      "afterSwitchMemoryMB": {
+        "values": [
+          242.3,
+          190,
+          237.2
+        ],
+        "median": 237.2,
+        "min": 190,
+        "max": 242.3
+      },
+      "afterSwitchTimelineNodes": {
+        "values": [
+          223,
+          223,
+          223
+        ],
+        "median": 223,
+        "min": 223,
+        "max": 223
+      }
+    }
+  },
+  "probe": {
+    "runs": 3,
+    "keys": {
+      "keysTypical": {
+        "gcPrivateMB": {
+          "values": [
+            109.4,
+            107.8,
+            105.9
+          ],
+          "median": 107.8,
+          "min": 105.9,
+          "max": 109.4
+        },
+        "gcWsMB": {
+          "values": [
+            235.3,
+            233.1,
+            212.8
+          ],
+          "median": 233.1,
+          "min": 212.8,
+          "max": 235.3
+        },
+        "gcDomNodes": {
+          "values": [
+            2271,
+            2271,
+            2271
+          ],
+          "median": 2271,
+          "min": 2271,
+          "max": 2271
+        },
+        "gcTimelineNodes": {
+          "values": [
+            204,
+            204,
+            204
+          ],
+          "median": 204,
+          "min": 204,
+          "max": 204
+        },
+        "gcListeners": {
+          "values": [
+            890,
+            890,
+            890
+          ],
+          "median": 890,
+          "min": 890,
+          "max": 890
+        }
+      },
+      "keysSingle": {
+        "gcPrivateMB": {
+          "values": [
+            110.7,
+            110.5,
+            107.5
+          ],
+          "median": 110.5,
+          "min": 107.5,
+          "max": 110.7
+        },
+        "gcWsMB": {
+          "values": [
+            237.4,
+            236.6,
+            215
+          ],
+          "median": 236.6,
+          "min": 215,
+          "max": 237.4
+        },
+        "gcDomNodes": {
+          "values": [
+            2679,
+            2679,
+            2679
+          ],
+          "median": 2679,
+          "min": 2679,
+          "max": 2679
+        },
+        "gcTimelineNodes": {
+          "values": [
+            614,
+            614,
+            614
+          ],
+          "median": 614,
+          "min": 614,
+          "max": 614
+        },
+        "gcListeners": {
+          "values": [
+            888,
+            888,
+            888
+          ],
+          "median": 888,
+          "min": 888,
+          "max": 888
+        }
+      },
+      "keysNotes": {
+        "gcPrivateMB": {
+          "values": [
+            113,
+            112.6,
+            109.3
+          ],
+          "median": 112.6,
+          "min": 109.3,
+          "max": 113
+        },
+        "gcWsMB": {
+          "values": [
+            239.7,
+            238.8,
+            217.3
+          ],
+          "median": 238.8,
+          "min": 217.3,
+          "max": 239.7
+        },
+        "gcDomNodes": {
+          "values": [
+            2698,
+            2698,
+            2698
+          ],
+          "median": 2698,
+          "min": 2698,
+          "max": 2698
+        },
+        "gcTimelineNodes": {
+          "values": [
+            620,
+            620,
+            620
+          ],
+          "median": 620,
+          "min": 620,
+          "max": 620
+        },
+        "gcListeners": {
+          "values": [
+            895,
+            895,
+            895
+          ],
+          "median": 895,
+          "min": 895,
+          "max": 895
+        }
+      }
+    },
+    "boundary": {
+      "single-79": {
+        "keysSteps": 79,
+        "keysGroups": 1,
+        "keysLogical": 79,
+        "virtual": false,
+        "keysMountedGroups": 1,
+        "timelineNodes": 251,
+        "domNodes": 2316,
+        "listeners": 901
+      },
+      "single-80": {
+        "keysSteps": 80,
+        "keysGroups": 1,
+        "keysLogical": 80,
+        "virtual": false,
+        "keysMountedGroups": 1,
+        "timelineNodes": 254,
+        "domNodes": 2319,
+        "listeners": 901
+      },
+      "single-81": {
+        "keysSteps": 81,
+        "keysGroups": 1,
+        "keysLogical": 81,
+        "virtual": false,
+        "keysMountedGroups": 1,
+        "timelineNodes": 257,
+        "domNodes": 2322,
+        "listeners": 901
+      },
+      "single-41": {
+        "keysSteps": 41,
+        "keysGroups": 1,
+        "keysLogical": 41,
+        "virtual": false,
+        "keysMountedGroups": 1,
+        "timelineNodes": 137,
+        "domNodes": 2202,
+        "listeners": 888
+      },
+      "single-40": {
+        "keysSteps": 40,
+        "keysGroups": 1,
+        "keysLogical": 40,
+        "virtual": false,
+        "keysMountedGroups": 1,
+        "timelineNodes": 134,
+        "domNodes": 2199,
+        "listeners": 888
+      },
+      "typical-200": {
+        "keysSteps": 35,
+        "keysGroups": 40,
+        "keysLogical": 200,
+        "virtual": true,
+        "keysMountedGroups": 7,
+        "timelineNodes": 201,
+        "domNodes": 2268,
+        "listeners": 896
+      }
+    },
+    "edit": {
+      "timeEdit": {
+        "growthPrivateMB": {
+          "values": [
+            -0.1,
+            0.8,
+            1.3
+          ],
+          "median": 0.8,
+          "min": -0.1,
+          "max": 1.3
+        },
+        "idlePrivateMB": {
+          "values": [
+            116.5,
+            118,
+            115.2
+          ],
+          "median": 116.5,
+          "min": 115.2,
+          "max": 118
+        },
+        "peakPrivateMB": {
+          "values": [
+            154.7,
+            154.8,
+            151.4
+          ],
+          "median": 154.7,
+          "min": 151.4,
+          "max": 154.8
+        },
+        "peakWsMB": {
+          "values": [
+            283.4,
+            283,
+            262.5
+          ],
+          "median": 283,
+          "min": 262.5,
+          "max": 283.4
+        },
+        "domDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "listenersDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "timeEditNotes": {
+        "growthPrivateMB": {
+          "values": [
+            5.6,
+            5.8,
+            8.7
+          ],
+          "median": 5.8,
+          "min": 5.6,
+          "max": 8.7
+        },
+        "idlePrivateMB": {
+          "values": [
+            134.1,
+            134.4,
+            133
+          ],
+          "median": 134.1,
+          "min": 133,
+          "max": 134.4
+        },
+        "peakPrivateMB": {
+          "values": [
+            164.7,
+            163.3,
+            156.6
+          ],
+          "median": 163.3,
+          "min": 156.6,
+          "max": 164.7
+        },
+        "peakWsMB": {
+          "values": [
+            295.1,
+            275,
+            269.4
+          ],
+          "median": 275,
+          "min": 269.4,
+          "max": 295.1
+        },
+        "domDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "listenersDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "timeEdit10": {
+        "growthPrivateMB": {
+          "values": [
+            2.9,
+            1.4,
+            2.1
+          ],
+          "median": 2.1,
+          "min": 1.4,
+          "max": 2.9
+        },
+        "idlePrivateMB": {
+          "values": [
+            132.2,
+            131.7,
+            129.1
+          ],
+          "median": 131.7,
+          "min": 129.1,
+          "max": 132.2
+        },
+        "peakPrivateMB": {
+          "values": [
+            147.2,
+            148.5,
+            143.7
+          ],
+          "median": 147.2,
+          "min": 143.7,
+          "max": 148.5
+        },
+        "peakWsMB": {
+          "values": [
+            276.9,
+            256.5,
+            199.3
+          ],
+          "median": 256.5,
+          "min": 199.3,
+          "max": 276.9
+        },
+        "domDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "listenersDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "lanesEdit200": {
+        "growthPrivateMB": {
+          "values": [
+            5,
+            4.5,
+            5.6
+          ],
+          "median": 5,
+          "min": 4.5,
+          "max": 5.6
+        },
+        "idlePrivateMB": {
+          "values": [
+            135.6,
+            135.7,
+            133.1
+          ],
+          "median": 135.6,
+          "min": 133.1,
+          "max": 135.7
+        },
+        "peakPrivateMB": {
+          "values": [
+            163.4,
+            162.7,
+            159.3
+          ],
+          "median": 162.7,
+          "min": 159.3,
+          "max": 163.4
+        },
+        "peakWsMB": {
+          "values": [
+            293.6,
+            261.1,
+            227.7
+          ],
+          "median": 261.1,
+          "min": 227.7,
+          "max": 293.6
+        },
+        "domDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "listenersDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "flatEdit200": {
+        "growthPrivateMB": {
+          "values": [
+            4.2,
+            4.1,
+            5.7
+          ],
+          "median": 4.2,
+          "min": 4.1,
+          "max": 5.7
+        },
+        "idlePrivateMB": {
+          "values": [
+            136.5,
+            137.2,
+            135.3
+          ],
+          "median": 136.5,
+          "min": 135.3,
+          "max": 137.2
+        },
+        "peakPrivateMB": {
+          "values": [
+            181.6,
+            181.2,
+            178.8
+          ],
+          "median": 181.2,
+          "min": 178.8,
+          "max": 181.6
+        },
+        "peakWsMB": {
+          "values": [
+            311.8,
+            275,
+            248
+          ],
+          "median": 275,
+          "min": 248,
+          "max": 311.8
+        },
+        "domDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "listenersDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      },
+      "keysEdit200": {
+        "growthPrivateMB": {
+          "values": [
+            5.8,
+            5.1,
+            5
+          ],
+          "median": 5.1,
+          "min": 5,
+          "max": 5.8
+        },
+        "idlePrivateMB": {
+          "values": [
+            120.1,
+            120.1,
+            116.9
+          ],
+          "median": 120.1,
+          "min": 116.9,
+          "max": 120.1
+        },
+        "peakPrivateMB": {
+          "values": [
+            130.6,
+            130.8,
+            128.6
+          ],
+          "median": 130.6,
+          "min": 128.6,
+          "max": 130.8
+        },
+        "peakWsMB": {
+          "values": [
+            259.8,
+            259.3,
+            239.2
+          ],
+          "median": 259.3,
+          "min": 239.2,
+          "max": 259.8
+        },
+        "domDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "listenersDelta": {
+          "values": [
+            0,
+            0,
+            0
+          ],
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      }
+    },
+    "scroll": {
+      "scrollKeysTypical": {
+        "values": [
+          240,
+          236,
+          240
+        ],
+        "median": 240,
+        "min": 236,
+        "max": 240
+      },
+      "scrollKeysSingle": {
+        "values": [
+          240,
+          240.1,
+          240
+        ],
+        "median": 240,
+        "min": 240,
+        "max": 240.1
+      },
+      "scrollKeysNotes": {
+        "values": [
+          240,
+          240,
+          240
+        ],
+        "median": 240,
+        "min": 240,
+        "max": 240
+      },
+      "scrollTime200": {
+        "values": [
+          235.5,
+          230.2,
+          221.1
+        ],
+        "median": 230.2,
+        "min": 221.1,
+        "max": 235.5
+      },
+      "scrollFlat200": {
+        "values": [
+          237,
+          235.5,
+          233.1
+        ],
+        "median": 235.5,
+        "min": 233.1,
+        "max": 237
+      },
+      "scrollLanes200": {
+        "values": [
+          240,
+          240,
+          237.5
+        ],
+        "median": 240,
+        "min": 237.5,
+        "max": 240
+      }
+    },
+    "renderCounts": {
+      "time200": {
+        "cards": 0,
+        "renders": 1,
+        "analyze": 2,
+        "timeLayout": 2,
+        "timeRuler": 0
+      },
+      "time10": {
+        "cards": 0,
+        "renders": 1,
+        "analyze": 2,
+        "timeLayout": 2,
+        "timeRuler": 0
+      },
+      "lanes200": {
+        "cards": 0,
+        "renders": 1,
+        "analyze": 2,
+        "timeLayout": 0,
+        "timeRuler": 0
+      },
+      "flat200": {
+        "cards": 0,
+        "renders": 1,
+        "analyze": 2,
+        "timeLayout": 0,
+        "timeRuler": 0
+      }
+    }
+  },
+  "lifecycle": {
+    "stress": {
+      "switchViews": {
+        "rounds": 30,
+        "beforeToIdle": {
+          "memoryMB": 19.8,
+          "memoryAllMB": 28.4,
+          "privateMB": 17.8,
+          "jsHeapUsedMB": 0.4,
+          "domNodes": 145,
+          "listeners": -13,
+          "imagesLoaded": -3
+        },
+        "warmToEnd": {
+          "memoryMB": 26,
+          "privateMB": 24.9,
+          "jsHeapUsedMB": -0.3,
+          "domNodes": 0,
+          "listeners": 181
+        }
+      },
+      "drawer": {
+        "rounds": 30,
+        "beforeToIdle": {
+          "memoryMB": 7.6,
+          "memoryAllMB": 9.1,
+          "privateMB": 7.7,
+          "jsHeapUsedMB": 0.1,
+          "domNodes": 0,
+          "listeners": 0,
+          "imagesLoaded": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 9.5,
+          "privateMB": 10.1,
+          "jsHeapUsedMB": -0.2,
+          "domNodes": -725,
+          "listeners": 0
+        }
+      },
+      "charDetail": {
+        "rounds": 30,
+        "beforeToIdle": {
+          "memoryMB": 2.7,
+          "memoryAllMB": 6.3,
+          "privateMB": 2.1,
+          "jsHeapUsedMB": 0,
+          "domNodes": 0,
+          "listeners": 0,
+          "imagesLoaded": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 3.7,
+          "privateMB": 3.8,
+          "jsHeapUsedMB": -0.2,
+          "domNodes": 0,
+          "listeners": -55
+        }
+      },
+      "practice": {
+        "rounds": 30,
+        "beforeToIdle": {
+          "memoryMB": 5.7,
+          "memoryAllMB": 10.5,
+          "privateMB": 5,
+          "jsHeapUsedMB": 0.1,
+          "domNodes": -1,
+          "listeners": 0,
+          "imagesLoaded": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 22.6,
+          "privateMB": 23.6,
+          "jsHeapUsedMB": 0.2,
+          "domNodes": 0,
+          "listeners": 0
+        }
+      },
+      "teamSwitch": {
+        "rounds": 20,
+        "beforeToIdle": {
+          "memoryMB": 0.5,
+          "memoryAllMB": 3.6,
+          "privateMB": -0.1,
+          "jsHeapUsedMB": 0.1,
+          "domNodes": 0,
+          "listeners": 0,
+          "imagesLoaded": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 5.4,
+          "privateMB": 6,
+          "jsHeapUsedMB": 0.5,
+          "domNodes": 4,
+          "listeners": 1088
+        }
+      },
+      "editUndoRedo": {
+        "rounds": 40,
+        "beforeToIdle": {
+          "memoryMB": 4.9,
+          "memoryAllMB": 4.4,
+          "privateMB": 5.5,
+          "jsHeapUsedMB": 0.1,
+          "domNodes": 0,
+          "listeners": 0,
+          "imagesLoaded": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 24,
+          "privateMB": 24,
+          "jsHeapUsedMB": 0.7,
+          "domNodes": 0,
+          "listeners": 18
+        }
+      }
+    },
+    "overlay": {
+      "recycleMs": 300,
+      "count": 10,
+      "recycled": 10,
+      "residualRendererPids": [],
+      "growthMemoryMB": 16.8,
+      "growthPrivateMB": 42.3,
+      "growthAllMB": 40.4,
+      "growthPrivateMainMB": 41.5,
+      "growthPrivateRendererMB": 0.8,
+      "settingsSaves": 0
+    },
+    "overlayDefault": {
+      "recycleMs": 30000,
+      "checks": {
+        "hidden": true,
+        "reuse": true,
+        "expiry": true
+      },
+      "afterHide": {
+        "windowStillExists": true,
+        "visible": false
+      },
+      "reuse": {
+        "rounds": 10,
+        "sameWindowRounds": 10,
+        "sameRendererRounds": 10,
+        "elapsedMs": 4365
+      },
+      "expiry": {
+        "recycled": true,
+        "elapsedMs": 30104
+      }
+    },
+    "dual": {
+      "minutes": 5,
+      "checks": {
+        "mainOnly": true,
+        "dualVisible": true,
+        "minimized": true,
+        "restored": true,
+        "recycle": true,
+        "secondPractice": true
+      },
+      "playback": {
+        "elapsedMs": 300010,
+        "advances": 327
+      },
+      "curve": {
+        "points": 31,
+        "wsRangeMB": [
+          124.3,
+          424.2
+        ],
+        "privateRangeMB": [
+          220.8,
+          248
+        ]
+      },
+      "rawKeys": [
+        "minutes",
+        "recycleOverrideMs",
+        "battery",
+        "screen",
+        "firstOpen",
+        "curve",
+        "scenarios",
+        "cleanup",
+        "at",
+        "playback",
+        "checks"
+      ]
+    }
+  },
+  "interactions": {
+    "runs": 1,
+    "items": {
+      "switchViews30": {
+        "rounds": 30,
+        "beforeToFirst": {
+          "memoryMB": 10.8,
+          "domNodes": 149,
+          "listeners": -2,
+          "saves": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 22.9,
+          "privateMB": 22,
+          "domNodes": 0,
+          "listeners": 153,
+          "cdpNodes": 4708,
+          "saves": 0
+        },
+        "beforeToIdle": {
+          "memoryMB": 17.9,
+          "privateMB": 15,
+          "domNodes": 149,
+          "timelineNodes": 149,
+          "listeners": -13,
+          "cdpNodes": 595,
+          "heapMB": 0.4,
+          "saves": 0,
+          "selectionEvents": 0,
+          "timers": 0,
+          "intervals": 0,
+          "rafs": 0,
+          "observers": {
+            "io": 0,
+            "ro": 0,
+            "mo": 0
+          },
+          "captures": 0,
+          "marqueeBoxes": 0,
+          "marqueeHits": 0,
+          "ghosts": 0,
+          "menuOpen": false,
+          "modalOpen": 0
+        }
+      },
+      "editTime200x40": {
+        "rounds": 40,
+        "beforeToFirst": {
+          "memoryMB": 3.8,
+          "domNodes": -1,
+          "listeners": 36,
+          "saves": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 27.7,
+          "privateMB": 27.5,
+          "domNodes": 0,
+          "listeners": 0,
+          "cdpNodes": 469,
+          "saves": 0
+        },
+        "beforeToIdle": {
+          "memoryMB": 12,
+          "privateMB": 9.7,
+          "domNodes": 0,
+          "timelineNodes": 0,
+          "listeners": 0,
+          "cdpNodes": -18,
+          "heapMB": 0.9,
+          "saves": 1,
+          "selectionEvents": 0,
+          "timers": 0,
+          "intervals": 0,
+          "rafs": 0,
+          "observers": {
+            "io": 0,
+            "ro": 0,
+            "mo": 0
+          },
+          "captures": 0,
+          "marqueeBoxes": 0,
+          "marqueeHits": 0,
+          "ghosts": 0,
+          "menuOpen": false,
+          "modalOpen": 0
+        }
+      },
+      "marquee50": {
+        "rounds": 50,
+        "beforeToFirst": {
+          "memoryMB": 0.3,
+          "domNodes": 0,
+          "listeners": 12,
+          "saves": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 1.6,
+          "privateMB": 1.9,
+          "domNodes": 0,
+          "listeners": 108,
+          "cdpNodes": 192,
+          "saves": 0
+        },
+        "beforeToIdle": {
+          "memoryMB": 0.1,
+          "privateMB": 0.3,
+          "domNodes": 0,
+          "timelineNodes": 0,
+          "listeners": 0,
+          "cdpNodes": -9,
+          "heapMB": 0.1,
+          "saves": 0,
+          "selectionEvents": 50,
+          "timers": 0,
+          "intervals": 0,
+          "rafs": 0,
+          "observers": {
+            "io": 0,
+            "ro": 0,
+            "mo": 0
+          },
+          "captures": 0,
+          "marqueeBoxes": 0,
+          "marqueeHits": 0,
+          "ghosts": 0,
+          "menuOpen": false,
+          "modalOpen": 0
+        }
+      },
+      "modalSwitch20": {
+        "rounds": 20,
+        "beforeToFirst": {
+          "memoryMB": 0.3,
+          "domNodes": 1,
+          "listeners": 58,
+          "saves": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 8.7,
+          "privateMB": 9.3,
+          "domNodes": -1,
+          "listeners": 870,
+          "cdpNodes": 5919,
+          "saves": 0
+        },
+        "beforeToIdle": {
+          "memoryMB": 1.9,
+          "privateMB": 1.9,
+          "domNodes": 0,
+          "timelineNodes": 0,
+          "listeners": 0,
+          "cdpNodes": -9,
+          "heapMB": 0.1,
+          "saves": 1,
+          "selectionEvents": 0,
+          "timers": 0,
+          "intervals": 0,
+          "rafs": 0,
+          "observers": {
+            "io": 0,
+            "ro": 0,
+            "mo": 0
+          },
+          "captures": 0,
+          "marqueeBoxes": 0,
+          "marqueeHits": 0,
+          "ghosts": 0,
+          "menuOpen": false,
+          "modalOpen": 0
+        }
+      },
+      "avatarDrag20": {
+        "rounds": 20,
+        "beforeToFirst": {
+          "memoryMB": 0.2,
+          "domNodes": 0,
+          "listeners": 4,
+          "saves": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 1.4,
+          "privateMB": 1.6,
+          "domNodes": 0,
+          "listeners": 86,
+          "cdpNodes": 536,
+          "saves": 7
+        },
+        "beforeToIdle": {
+          "memoryMB": -0.5,
+          "privateMB": -0.5,
+          "domNodes": 0,
+          "timelineNodes": 0,
+          "listeners": 0,
+          "cdpNodes": -8,
+          "heapMB": 0.1,
+          "saves": 10,
+          "selectionEvents": 0,
+          "timers": 0,
+          "intervals": 0,
+          "rafs": 0,
+          "observers": {
+            "io": 0,
+            "ro": 0,
+            "mo": 0
+          },
+          "captures": 0,
+          "marqueeBoxes": 0,
+          "marqueeHits": 0,
+          "ghosts": 0,
+          "menuOpen": false,
+          "modalOpen": 0
+        }
+      },
+      "batchMenu20": {
+        "rounds": 20,
+        "beforeToFirst": {
+          "memoryMB": 0.1,
+          "domNodes": 8,
+          "listeners": 2,
+          "saves": 0
+        },
+        "warmToEnd": {
+          "memoryMB": 0.2,
+          "privateMB": 0,
+          "domNodes": 0,
+          "listeners": 0,
+          "cdpNodes": 240,
+          "saves": 0
+        },
+        "beforeToIdle": {
+          "memoryMB": -9.2,
+          "privateMB": 0.1,
+          "domNodes": 8,
+          "timelineNodes": 0,
+          "listeners": 2,
+          "cdpNodes": 25,
+          "heapMB": 0,
+          "saves": 0,
+          "selectionEvents": 0,
+          "timers": 0,
+          "intervals": 0,
+          "rafs": 0,
+          "observers": {
+            "io": 0,
+            "ro": 0,
+            "mo": 0
+          },
+          "captures": 0,
+          "marqueeBoxes": 0,
+          "marqueeHits": 0,
+          "ghosts": 0,
+          "menuOpen": false,
+          "modalOpen": 0
+        }
+      }
+    },
+    "notes": "beforeToIdle 含 GC；warmToEnd 为不 GC 的同轮次对照；batchMenu 首次打开会创建并保留一份隐藏菜单缓存（+8 节点 / +2 监听器），warmToEnd 为 0"
+  },
+  "delta": null
+}

@@ -19,6 +19,8 @@ const AppTeamBar = (function () {
   // 长按拖拽状态（同一时刻只允许一个槽位处于拖拽）
   let slotDrag = null;
   let slotDragEndedAt = 0;
+  let replaceCharId = '';
+  let replaceBound = false;
 
   const DRAG_HOLD_MS = 260;
   const CLICK_SUPPRESS_MS = 350;
@@ -269,6 +271,32 @@ const AppTeamBar = (function () {
     return target && target.dataset.slot != null ? Number(target.dataset.slot) : -1;
   }
 
+  // 把角色放入指定槽位：已占用时直接替换（不改变队伍人数），空槽时追加
+  function replaceSlot(charId, index) {
+    const char = getChar(charId);
+    if (!char || index < 0 || index > 2) return false;
+    const list = team().slice();
+    const existing = list.indexOf(charId);
+    if (existing === index) return false;
+    if (existing >= 0) {
+      if (index < list.length) {
+        list[existing] = list[index];
+        list[index] = charId;
+      } else {
+        list.splice(existing, 1);
+        list.push(charId);
+      }
+    } else if (index < list.length) {
+      list[index] = charId;
+    } else {
+      list.push(charId);
+    }
+    ctx.setTeam(list.slice(0, 3));
+    ctx.onTeamChanged();
+    ctx.toast(`已把 ${char.name} 放到 ${ctx.getTeam().indexOf(charId) + 1} 号位`);
+    return true;
+  }
+
   // 交换两个槽位的角色; 目标为空时提示
   function swapSlots(from, to) {
     if (from === to || from < 0 || to < 0) return;
@@ -287,6 +315,124 @@ const AppTeamBar = (function () {
     ctx.toast(`已交换 ${from + 1} / ${to + 1} 号位`);
   }
 
+  /* ---------- 满员替换角色弹窗 ---------- */
+
+  function isReplacePickerOpen() {
+    const el = ctx && ctx.els ? ctx.els.modalTeamReplace : null;
+    return !!(el && el.classList.contains('on'));
+  }
+
+  function closeReplacePicker() {
+    const el = ctx && ctx.els ? ctx.els.modalTeamReplace : null;
+    replaceCharId = '';
+    if (!el) return;
+    if (typeof ctx.closeModal === 'function') ctx.closeModal(el);
+    else if (typeof AppShell !== 'undefined' && AppShell.closeModal) AppShell.closeModal(el);
+    else el.classList.remove('on');
+  }
+
+  function renderReplacePicker(charId) {
+    const els = ctx.els;
+    const char = getChar(charId);
+    if (!char || !els.modalTeamReplace || !els.teamReplaceList) return false;
+    replaceCharId = charId;
+    if (els.teamReplaceDesc) {
+      els.teamReplaceDesc.textContent = I18n.t('队伍已满 3 人，选择要替换为「{name}」的角色：', {
+        name: char.name
+      });
+    }
+    els.teamReplaceList.innerHTML = '';
+    team().slice(0, 3).forEach((id, index) => {
+      const member = getChar(id);
+      const memberName = member ? member.name : (id || '—');
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'team-replace-item';
+      item.dataset.slot = String(index);
+      item.dataset.charId = id || '';
+      item.setAttribute('aria-label', I18n.t('用 {name} 替换 {slot} 号位 {member}', {
+        name: char.name, slot: index + 1, member: memberName
+      }));
+      const key = document.createElement('b');
+      key.className = 'team-replace-key';
+      key.textContent = String(index + 1);
+      const avatar = document.createElement('span');
+      avatar.className = 'team-replace-avatar';
+      if (member && id) {
+        const img = document.createElement('img');
+        img.src = getAvatarPath(id);
+        img.alt = '';
+        img.draggable = false;
+        avatar.appendChild(img);
+      } else {
+        avatar.textContent = '?';
+      }
+      const info = document.createElement('span');
+      info.className = 'team-replace-info';
+      const name = document.createElement('b');
+      name.className = 'team-replace-name';
+      name.textContent = memberName;
+      const meta = document.createElement('small');
+      meta.textContent = I18n.t('{slot} 号位 · 点击替换', { slot: index + 1 });
+      info.append(name, meta);
+      const hint = document.createElement('span');
+      hint.className = 'team-replace-hint';
+      hint.textContent = I18n.t('替换');
+      item.append(key, avatar, info, hint);
+      if (index === 0) item.setAttribute('autofocus', '');
+      els.teamReplaceList.appendChild(item);
+    });
+    return true;
+  }
+
+  function openReplacePicker(charId) {
+    const char = getChar(charId);
+    if (!char) return false;
+    const list = team();
+    if (list.includes(charId)) {
+      ctx.toast(`${char.name} 已经在队伍里`);
+      return false;
+    }
+    if (list.length < 3) {
+      appendChar(charId);
+      return true;
+    }
+    if (!renderReplacePicker(charId)) return false;
+    const el = ctx.els.modalTeamReplace;
+    if (typeof ctx.openModal === 'function') ctx.openModal(el);
+    else if (typeof AppShell !== 'undefined' && AppShell.openModal) AppShell.openModal(el);
+    else el.classList.add('on');
+    return true;
+  }
+
+  function bindReplacePicker() {
+    if (replaceBound) return;
+    const els = ctx.els;
+    if (!els.modalTeamReplace) return;
+    replaceBound = true;
+    if (els.teamReplaceList) {
+      els.teamReplaceList.addEventListener('click', e => {
+        const item = e.target && e.target.closest ? e.target.closest('.team-replace-item') : null;
+        if (!item || !replaceCharId) return;
+        const slot = Number(item.dataset.slot);
+        const next = replaceCharId;
+        closeReplacePicker();
+        replaceSlot(next, slot);
+      });
+    }
+    if (els.teamReplaceClose) els.teamReplaceClose.addEventListener('click', closeReplacePicker);
+    if (els.teamReplaceCancel) els.teamReplaceCancel.addEventListener('click', closeReplacePicker);
+    els.modalTeamReplace.addEventListener('click', e => {
+      if (e.target === els.modalTeamReplace) closeReplacePicker();
+    });
+    document.addEventListener('ww:team-changed', () => {
+      if (isReplacePickerOpen()) closeReplacePicker();
+    });
+    document.addEventListener('ww:language-changed', () => {
+      if (isReplacePickerOpen() && replaceCharId) renderReplacePicker(replaceCharId);
+    });
+  }
+
   /* ---------- 点击 / 清空 ---------- */
 
   function onSlotClick(e) {
@@ -294,8 +440,15 @@ const AppTeamBar = (function () {
     const slot = e.target.closest('.team-slot');
     if (!slot) return;
     const id = slot.dataset.charId;
+    const index = Number(slot.dataset.slot);
+    // 统一工作区：点击槽位打开角色抽屉（空槽选人 / 已选角色进入可取消的更换）
+    if (typeof AppEditorLayout !== 'undefined' && AppEditorLayout.isStudio() &&
+        typeof AppCharacterDrawer !== 'undefined' &&
+        AppCharacterDrawer.openForSlot(index, id || '')) {
+      return;
+    }
     if (id) ctx.toggleChar(id);
-    else openRecommend(Number(slot.dataset.slot));
+    else openRecommend(index);
   }
 
   // 点击空槽位：打开配队推荐，并按当前队伍补位到该槽
@@ -327,6 +480,7 @@ const AppTeamBar = (function () {
     const els = ctx.els;
     if (els.teamSlots) els.teamSlots.addEventListener('click', onSlotClick);
     bindBarDrop();
+    bindReplacePicker();
   }
 
   return {
@@ -335,6 +489,10 @@ const AppTeamBar = (function () {
     render,
     clear,
     appendChar,
-    dropToSlot
+    dropToSlot,
+    replaceSlot,
+    swapSlots,
+    openReplacePicker,
+    closeReplacePicker
   };
 })();

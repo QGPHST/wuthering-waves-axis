@@ -90,7 +90,8 @@ const AppOverlay = (function () {
   function syncOverlayButton() {
     const els = ctx.els;
     if (!els.btnOverlay) return;
-    els.btnOverlay.innerHTML = `<span class="ui-ico" data-ui="overlay"></span>${overlayVisible ? '隐藏悬浮窗' : '显示悬浮窗'}`;
+    const show = AppEditorLayout.isStudio() ? '悬浮跟练' : '显示悬浮窗';
+    els.btnOverlay.innerHTML = `<span class="ui-ico" data-ui="overlay"></span>${overlayVisible ? '隐藏悬浮窗' : show}`;
     els.btnOverlay.title = overlayVisible
       ? '隐藏桌面透明悬浮窗（回到游戏可继续操作）'
       : '把当前轴（启动轴 + 循环轴）显示到桌面透明悬浮窗';
@@ -117,6 +118,18 @@ const AppOverlay = (function () {
     } catch (err) { /* 浏览器模式 / 主进程未响应时忽略 */ }
   }
 
+  async function openCurrentAxis(fromTray = false) {
+    if (Timeline.getAllSteps().length === 0) {
+      if (fromTray) await window.wwDesktop.restoreWindow();
+      AppShell.alertDialog('当前轴是空的\n\n请先排几步再打开悬浮窗；\n如果只想调整位置/透明度，请点「悬浮设置」。');
+      return;
+    }
+    overlayVisible = await pushAxisToOverlay(null);
+    if (overlayVisible) maybeFullscreenHint();
+    else if (fromTray) await window.wwDesktop.restoreWindow();
+    syncOverlayButton();
+  }
+
   async function toggleOverlayFromMain() {
     if (!window.wwDesktop) {
       AppShell.alertDialog('透明悬浮窗只在桌面程序中可用\n\n请用 npm start 启动，或运行打包后的 exe。');
@@ -127,16 +140,10 @@ const AppOverlay = (function () {
       if (overlayVisible) {
         await window.wwDesktop.hideOverlay();
         overlayVisible = false;
+        syncOverlayButton();
       } else {
-        if (Timeline.getAllSteps().length === 0) {
-          AppShell.alertDialog('当前轴是空的\n\n请先排几步再打开悬浮窗；\n如果只想调整位置/透明度，请点「悬浮设置」。');
-          return;
-        }
-        const ok = await pushAxisToOverlay(null);
-        overlayVisible = !!ok;
-        if (ok) maybeFullscreenHint();
+        await openCurrentAxis();
       }
-      syncOverlayButton();
     } catch (err) {
       AppShell.alertDialog('悬浮窗操作失败: ' + err.message);
     }
@@ -188,6 +195,9 @@ const AppOverlay = (function () {
 
     box.querySelectorAll('[data-play-mode]').forEach(btn => {
       const isInput = btn.dataset.playMode === 'input';
+      const pad = isInput && status?.gamepad && status.gamepad.source !== 'keyboard';
+      const label = isInput && btn.querySelector('.pm-text');
+      if (label) label.textContent = pad ? (status.gamepad.source === 'gamepad' ? '识别手柄' : '识别输入') : '识别键鼠';
       btn.classList.toggle('on', isInput ? inputOn : !inputOn);
       btn.disabled = !desktop || (isInput && !available);
       if (!desktop) {
@@ -196,7 +206,7 @@ const AppOverlay = (function () {
         btn.title = '原生监听不可用（' + ((status && status.error) || '未安装 uiohook-napi') + '），只能计时';
       } else {
         btn.title = isInput
-          ? '只读识别键鼠，按游戏操作推进'
+          ? (pad ? '只读识别输入，按游戏操作推进' : '只读识别键鼠，按游戏操作推进')
           : '不注册全局钩子，按步骤时长自动推进';
       }
     });
@@ -230,17 +240,78 @@ const AppOverlay = (function () {
       if (enabled && inputFollowState && !inputFollowState.available) {
         ctx.toast('原生监听不可用，已退回安全计时模式');
       } else {
-        ctx.toast(enabled ? '已切换到识别键鼠模式（只读，不拦截按键）' : '已切换到安全计时模式');
+        ctx.toast(enabled ? '已切换到输入跟随模式（只读，不拦截按键）' : '已切换到安全计时模式');
       }
     } catch (err) {
       ctx.toast('切换失败: ' + err.message);
     }
   }
 
+  /* ---------- 顶栏输入设备快捷切换 ---------- */
+
+  function initPadSource() {
+    const wrap = document.getElementById('pad-source');
+    const select = document.getElementById('pad-source-select');
+    if (!wrap || !select) return;
+    const api = window.wwDesktop && window.wwDesktop.gamepad;
+    if (!api || typeof api.getDisplayState !== 'function' || typeof api.save !== 'function') {
+      wrap.hidden = true;
+      return;
+    }
+    let current = select.value || 'keyboard';
+
+    // 只读显示状态。getState 会扫描设备并再次推送状态。
+    async function refresh(snapshot) {
+      try {
+        const state = snapshot?.settings ? snapshot : await api.getDisplayState();
+        if (!state || state.browser || state.available === false) {
+          wrap.hidden = true;
+          return;
+        }
+        wrap.hidden = false;
+        const source = state.settings && state.settings.source;
+        if (['keyboard', 'gamepad', 'auto', 'mixed'].includes(source)) {
+          current = source;
+          if (select.value !== source) select.value = source;
+        }
+      } catch (err) {
+        wrap.hidden = true;
+      }
+    }
+
+    select.addEventListener('change', async () => {
+      const next = select.value;
+      select.disabled = true;
+      try {
+        const saved = await api.save({ source: next });
+        await refresh(saved);
+        await refreshPlayMode();
+        ctx.toast(next === 'keyboard' ? '输入设备已切换为键盘与鼠标' : next === 'gamepad' ? '输入设备已切换为手柄' : next === 'auto' ? '输入设备已切换为自动识别' : '输入设备已切换为键鼠与手柄混合');
+      } catch (err) {
+        select.value = current;
+        ctx.toast('切换输入设备失败: ' + err.message);
+      } finally {
+        select.disabled = false;
+      }
+    });
+
+    refresh();
+    if (typeof api.subscribe === 'function') {
+      try { api.subscribe(state => { if (state?.settings) refresh(state); }); } catch (err) { /* 订阅失败不影响切换 */ }
+    }
+    window.addEventListener('focus', refresh);
+  }
+
   /* ---------- 事件绑定 ---------- */
 
   function bindEvents() {
     const els = ctx.els;
+
+    initPadSource();
+
+    if (window.wwDesktop?.onTrayOpenOverlay) {
+      window.wwDesktop.onTrayOpenOverlay(() => openCurrentAxis(true));
+    }
 
     if (els.btnOverlay) els.btnOverlay.addEventListener('click', toggleOverlayFromMain);
     if (els.btnOverlayEdit) els.btnOverlayEdit.addEventListener('click', editOverlayFromMain);

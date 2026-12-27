@@ -28,7 +28,8 @@ const AppExport = (function () {
       return { text: `${num}. 💬 ${step.text || '---'}`, prev: prevChar };
     }
     const char = getChar(step.charId);
-    const action = ACTION_LABEL[step.action] || step.action;
+    const action = (typeof stepActionLabel === 'function' ? stepActionLabel(step) : '') ||
+      ACTION_LABEL[step.action] || step.action;
     const mark = shifted ? '🔄' : '  ';
     return {
       text: `${num}. ${mark} ${char ? char.name : step.charId} · ${action}`,
@@ -173,7 +174,8 @@ const AppExport = (function () {
       // 技能
       ctx.fillStyle = '#9095b0';
       ctx.font = '12px "Microsoft YaHei", sans-serif';
-      ctx.fillText(ACTION_LABEL[step.action] || step.action, x + 24, y + 50);
+      ctx.fillText((typeof stepActionLabel === 'function' ? stepActionLabel(step) : '') ||
+        ACTION_LABEL[step.action] || step.action, x + 24, y + 50);
 
       // 元素
       ctx.fillStyle = color;
@@ -214,7 +216,7 @@ const AppExport = (function () {
     const teamIds = data.team || [];
     if (!steps.length) { AppShell.alertDialog('当前轴是空的'); return; }
 
-    const sim = Simulator.simulate(steps, teamIds);
+    const sim = Simulator.simulate(steps, teamIds, CharacterModes.current());
 
     const PAD = 32;
     const BLOCK_W = 132;

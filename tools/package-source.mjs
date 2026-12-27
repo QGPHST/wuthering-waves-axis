@@ -21,18 +21,21 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-const OUT_DIR = path.join(ROOT, 'dist');
-const OUT = path.join(OUT_DIR, `WWAxis-${PKG.version}-source.zip`);
-const PREFIX = `WWAxis-${PKG.version}-source/`;
 const HEAD_ONLY = process.argv.includes('--head');
 
-// 被跟踪也不允许进入源码包的生成物
+// 被跟踪也不允许进入源码包的生成物、个人数据与凭据
 const FORBIDDEN = [
-  /^(node_modules|coverage|dist|\.git)\//,
+  /^(node_modules|coverage|dist|\.git|\.trae-html-share-packages|\.screenshots)\//,
+  /(^|\/)(node_modules|\.wrangler|\.dev\.vars(?:\..*)?)(\/|$)/,
+  /\.(sqlite3?|db)(-wal|-shm|-journal)?$/i,
   /^test-output-.*\.txt$/,
   /^tests\/perf\/report\.json$/,
-  /\.log$/
+  /\.log$/,
+  /^examples\/axes\//,
+  /^server\/data\//,
+  /(^|\/)\.env(\..*)?$/,
+  /(^|\/)id_(rsa|ed25519|ecdsa)(\.pub)?$/,
+  /\.(pem|key|p12|pfx)$/
 ];
 
 function git(args, options = {}) {
@@ -57,14 +60,45 @@ try {
   fail('当前目录不是 Git 仓库，无法生成源码包');
 }
 
+// 文件名 / 前缀 / 内容统一使用目标提交（--head）的版本，避免混用工作区 package.json
+let PKG;
+if (HEAD_ONLY) {
+  let raw;
+  try {
+    raw = git(['show', 'HEAD:package.json']);
+  } catch {
+    fail('无法从 HEAD 读取 package.json，--head 需要有效的目标提交');
+  }
+  try {
+    PKG = JSON.parse(raw);
+  } catch {
+    fail('HEAD 的 package.json 不是合法 JSON');
+  }
+} else {
+  try {
+    PKG = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  } catch {
+    fail('工作区 package.json 无法读取或不是合法 JSON');
+  }
+}
+if (!PKG || typeof PKG.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(PKG.version)) {
+  fail('package.json 的 version 不是合法的 x.y.z 版本号');
+}
+const OUT_DIR = path.join(ROOT, 'dist');
+const OUT = path.join(OUT_DIR, `WWAxis-${PKG.version}-source.zip`);
+const PREFIX = `WWAxis-${PKG.version}-source/`;
+
 let treeish = 'HEAD';
 if (!HEAD_ONLY) {
   // 临时 index: read-tree HEAD + add -A（自动遵守 .gitignore）
+  // 个人轴样例与后端运行时数据即使未被 .gitignore 排除，也按路径显式跳过
   const tempIndex = path.join(os.tmpdir(), `wwaxis-source-index-${process.pid}-${Date.now()}`);
   const env = Object.assign({}, process.env, { GIT_INDEX_FILE: tempIndex });
   try {
     git(['read-tree', 'HEAD'], { env });
-    git(['add', '-A'], { env });
+    // Git 2.55 会把以已忽略目录开头的排除式也当作显式添加请求。
+    // 从通配目录开始匹配，保持独立索引、不强制加入任何已忽略文件。
+    git(['add', '-A', '--', '.', ':(exclude,glob)**/examples/axes/**', ':(exclude,glob)**/server/data/**'], { env });
     const tree = git(['write-tree'], { env }).trim();
     treeish = git([
       '-c', 'user.name=WWAxis',

@@ -1,0 +1,43 @@
+{
+  "name": "合成 · 双键与换图",
+  "team": [
+    "yinlin"
+  ],
+  "startupSteps": [],
+  "loopSteps": [
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "inputs": [
+        "KeyQ",
+        "KeyE"
+      ],
+      "hint": "双键"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "input": "Ctrl+KeyR",
+      "variant": "enhanced-normal1",
+      "hint": "右键换图"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "dodge",
+      "input": "Mouse2"
+    },
+    {
+      "type": "note",
+      "text": "组合键注释",
+      "inputs": [
+        "ShiftLeft",
+        "KeyE"
+      ]
+    }
+  ],
+  "iconStyle": "action",
+  "loop": true
+}

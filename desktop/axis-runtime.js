@@ -252,11 +252,18 @@ class AxisRuntime extends EventEmitter {
 
   /* ----- 输入匹配 ----- */
 
+  resetInputs() {
+    this._held.clear();
+    this._heldAt.clear();
+    this._clearHold();
+    this._recent = [];
+  }
+
   feed(event) {
     if (!event || !event.code) return false;
 
-    const isDown = event.type === 'keydown' || event.type === 'mousedown';
-    const isUp = event.type === 'keyup' || event.type === 'mouseup';
+    const isDown = event.type === 'pad-down' || event.type === 'keydown' || event.type === 'mousedown';
+    const isUp = event.type === 'pad-up' || event.type === 'keyup' || event.type === 'mouseup';
     if (!isDown && !isUp) return false;
 
     // 按住不重复: 必须松开再按才算下一次
@@ -280,11 +287,15 @@ class AxisRuntime extends EventEmitter {
     const expected = expectedInputs(step);
     if (!expected.length) return false;
 
-    if (matchesInput(expected, event)) {
+    if (this._matches(step, event)) {
       // P3 重击长按判定: 命中后需持续按住阈值时间
       const holdMs = step.holdMs > 0 ? step.holdMs : this.heavyHoldMs;
       if (step.action === 'heavy' && holdMs > 0) {
-        this._armHold(step, event.code, holdMs);
+        if (event.padBinding && event.padElapsed >= holdMs) {
+          this._advance(true);
+          return true;
+        }
+        this._armHold(step, event.code, Math.max(1, holdMs - (event.padElapsed || 0)));
         return false;
       }
       this._advance(true);
@@ -378,6 +389,7 @@ class AxisRuntime extends EventEmitter {
         action: step.action,
         duration: step.duration,
         holdMs: step.holdMs,
+        ...(this.padHint?.(step) ? { pad: this.padHint(step) } : {}),
         hint: step.hint
       } : null
     };

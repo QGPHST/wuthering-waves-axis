@@ -5,17 +5,23 @@
  * 也可在 Node 下直接单测:
  *
  *   Recorder.start({ team, keymap, startSlot, heavyHoldMs,
- *                    now, onState, onDone })
- *   Recorder.feed(event)     键鼠事件（keydown/keyup/mousedown/mouseup）
- *   Recorder.stop(reason)    结束并回调 onDone（返回录到的步骤）
- *   Recorder.cancel()        放弃本次录制
- *   Recorder.status()        当前快照（悬浮窗显示用）
+ *                    gamepadHeavyShared, now, onState, onDone })
+ *   Recorder.feed(event)       键鼠事件（keydown/keyup/mousedown/mouseup）
+ *   Recorder.feedAction(event) CSP-5 已解析动作事件:
+ *                              {type:'down'|'up'|'cancel', action, slot?, at, pressId}
+ *   Recorder.stop(reason)      结束并回调 onDone（返回录到的步骤）
+ *   Recorder.cancel()          放弃本次录制
+ *   Recorder.status()          当前快照（悬浮窗显示用）
+ *   Recorder.getSessionId()    当前录制会话令牌（无会话为 0）
  *
  * 规则:
  *   - 起始角色：显式 1/2/3 号位，或等待玩家第一次按切人键（该次不记步骤）
  *   - 切人键 → 记一条 switch，后续技能归到新角色
  *   - E / Q / R / 鼠标左键 / Shift / 鼠标右键 → 对应技能步骤
  *   - 普攻与重击共用一键时，按住超过 heavyHoldMs 记为重击
+ *   - 手柄动作来自 CSP-5（已解析 / 已去重），本模块不采样 SDL、不识别组合键
+ *   - 手柄 normal 仅当 gamepadHeavyShared 为真（普攻/重击同键）时可改判 heavy
+ *   - 断连 / cancel 只清理未确认的普攻长按按压；已确认步骤保留并修复前一步时长
  *   - 每一步的时长 = 距下一次有效输入的间隔（切人固定 0.5s）
  * ============================================================ */
 
@@ -31,8 +37,12 @@ const DEFAULT_HEAVY_HOLD = 300;
 const RECENT_LIMIT = 8;
 // 游戏里不方便点悬浮窗时, 用 F9 直接停止并生成轴
 const STOP_KEY = 'F9';
+const PAD_SKILL_ACTIONS = new Set([
+  'normal', 'heavy', 'resonance', 'ultimate', 'echo', 'dodge', 'jump'
+]);
 
 let session = null;
+let sessionSerial = 0;
 
 /* ---------- 小工具 ---------- */
 
@@ -101,7 +111,7 @@ function status() {
   const list = session.steps;
   return {
     recording: !session.closed,
-    startedAt: session.startedAt,
+    startedAt: session.displayStart,
     elapsedMs: Math.max(0, session.now() - session.startedAt),
     slot: session.slot,
     charId: session.slot ? session.team[session.slot - 1] || '' : '',
@@ -126,31 +136,36 @@ function emit() {
 function closeStep(now) {
   const last = session.steps[session.steps.length - 1];
   if (!last || last.duration != null) return;
-  last.duration = clampDuration((now - session.lastAt) / 1000);
+  const startAt = Number.isFinite(last._at) ? last._at : session.lastAt;
+  last.duration = clampDuration((now - startAt) / 1000);
 }
 
-function pushSkill(action, now) {
+function pushSkill(action, now, source) {
   if (!session.slot) {
     session.hint = '先按 1 / 2 / 3 选择起始角色';
-    return;
+    return null;
   }
   const charId = session.team[session.slot - 1];
   if (!charId) {
     session.hint = `第 ${session.slot} 号位没有角色`;
-    return;
+    return null;
   }
 
   closeStep(now);
-  const step = { type: 'skill', charId, action, duration: null };
+  const step = { type: 'skill', charId, action, duration: null, _at: now };
   session.steps.push(step);
   session.lastAt = now;
   session.hint = '';
 
-  // 普攻 / 重击共用一键：先记普攻，松开时按按住时长改判重击
-  if (action === 'normal' && session.keymap.heavy === session.keymap.normal) {
+  // 键鼠普攻 / 重击共用一键：先记普攻，松开时按按住时长改判重击
+  if (source !== 'pad' && action === 'normal' && session.keymap.heavy === session.keymap.normal) {
     session.pending = { code: session.keymap.normal, step, downAt: now };
   }
-  if (session.steps.length >= MAX_STEPS) finish('limit');
+  if (session.steps.length >= MAX_STEPS) {
+    finish('limit');
+    return step;
+  }
+  return step;
 }
 
 function pushSwitch(slot, now) {
@@ -171,14 +186,14 @@ function pushSwitch(slot, now) {
 
   closeStep(now);
   // 切人步骤也按「到下一次输入」的间隔计时，保证总时长贴近真实操作
-  session.steps.push({ type: 'switch', to: charId, duration: null });
+  session.steps.push({ type: 'switch', to: charId, duration: null, _at: now });
   session.slot = slot;
   session.lastAt = now;
   session.hint = '';
   if (session.steps.length >= MAX_STEPS) finish('limit');
 }
 
-/* ---------- 输入 ---------- */
+/* ---------- 键鼠输入 ---------- */
 
 function onDown(event) {
   const code = event.code;
@@ -192,14 +207,15 @@ function onDown(event) {
 
   const slot = session.slotByCode.get(code);
   if (slot) {
+    if (session.duplicateKeyboard?.('switch' + slot)) return;
     pushSwitch(slot, now);
     return;
   }
   if (code === session.keymap.note) return; // 记录期间不把 F10 当步骤
 
   const action = session.actionByCode.get(code);
-  if (!action) return;
-  pushSkill(action, now);
+  if (!action || session.duplicateKeyboard?.(action)) return;
+  pushSkill(action, now, 'keyboard');
 }
 
 function onUp(event) {
@@ -208,8 +224,121 @@ function onUp(event) {
   const pending = session.pending;
   if (!pending || pending.code !== code) return;
   const heldMs = session.now() - pending.downAt;
-  if (heldMs >= session.heavyHoldMs) pending.step.action = 'heavy';
+  if (pending.step.action === 'normal' && heldMs >= session.heavyHoldMs) pending.step.action = 'heavy';
   session.pending = null;
+}
+
+/* ---------- 手柄解析动作（CSP-5） ---------- */
+
+function pressKeyOf(event) {
+  return event && event.pressId != null && String(event.pressId) ? String(event.pressId) : '';
+}
+
+function actionDown(event, at) {
+  let action = typeof event.action === 'string' ? event.action : '';
+  let slot = Number.isInteger(event.slot) ? event.slot : 0;
+  const switchMatch = /^switch([1-3])$/.exec(action);
+  if (switchMatch) {
+    slot = Number(switchMatch[1]);
+    action = 'switch';
+  }
+
+  const rawKey = pressKeyOf(event);
+  let key = rawKey;
+  if (!key) {
+    session.padSerial += 1;
+    key = 'anon:' + session.padSerial;
+  }
+  if (rawKey && session.padPresses.has(key)) return;
+
+  const entry = { action, slot, step: null, downAt: at, holdPending: false, anon: !rawKey };
+  session.padPresses.set(key, entry);
+
+  if (action === 'switch') {
+    if (slot < 1 || slot > 3) {
+      session.padPresses.delete(key);
+      return;
+    }
+    const before = session.steps.length;
+    pushSwitch(slot, at);
+    if (entry && session && session.steps.length > before) entry.step = session.steps[session.steps.length - 1];
+    return;
+  }
+
+  // note / assist / 未知动作不写进录制轴
+  if (!PAD_SKILL_ACTIONS.has(action)) {
+    session.padPresses.delete(key);
+    return;
+  }
+
+  const step = pushSkill(action, at, 'pad');
+  if (!session) return; // 达到上限已结束
+  if (!step) {
+    session.padPresses.delete(key);
+    return;
+  }
+  entry.step = step;
+  entry.holdPending = action === 'normal' && session.gamepadHeavyShared && step.action === 'normal';
+}
+
+function actionUp(event, at) {
+  let key = pressKeyOf(event);
+  if (!key) {
+    for (const [candidate, entry] of session.padPresses) {
+      if (!candidate.startsWith('anon:')) continue;
+      if (!event.action || event.action === entry.action || (event.action === 'switch' && entry.action === 'switch')) key = candidate;
+    }
+  }
+  if (!key) return;
+  const entry = session.padPresses.get(key);
+  if (!entry) return;
+  session.padPresses.delete(key);
+  if (!entry.holdPending || !entry.step) return;
+  if (session.steps.indexOf(entry.step) === -1 || entry.step.action !== 'normal') return;
+  if (at - entry.downAt >= session.heavyHoldMs) entry.step.action = 'heavy';
+}
+
+function actionCancel(event, at) {
+  const rawKey = pressKeyOf(event);
+  const entries = rawKey
+    ? (session.padPresses.has(rawKey) ? [[rawKey, session.padPresses.get(rawKey)]] : [])
+    : [...session.padPresses.entries()];
+
+  entries.forEach(([key, entry]) => {
+    session.padPresses.delete(key);
+    if (!entry.holdPending || !entry.step) return;
+    const idx = session.steps.indexOf(entry.step);
+    if (idx === -1 || entry.step.action !== 'normal') return;
+
+    if (idx === session.steps.length - 1) {
+      // 未松开的普攻长按按压尚未确认：丢弃该步，恢复前一步未闭合时长
+      session.steps.pop();
+      const prev = session.steps[session.steps.length - 1];
+      if (prev) {
+        prev.duration = null;
+        session.lastAt = Number.isFinite(prev._at) ? prev._at : at;
+      } else {
+        session.lastAt = at;
+      }
+      session.hint = '';
+      return;
+    }
+    // 已被后续确认步骤关闭的普攻，按实际按住时长定格 normal / heavy
+    if (at - entry.downAt >= session.heavyHoldMs) entry.step.action = 'heavy';
+  });
+}
+
+function feedAction(event) {
+  if (!session || session.closed || !event || typeof event !== 'object') return null;
+  const type = event.type;
+  if (type !== 'down' && type !== 'up' && type !== 'cancel') return status();
+  const at = Number.isFinite(event.at) ? event.at : session.now();
+  if (type === 'down') actionDown(event, at);
+  else if (type === 'up') actionUp(event, at);
+  else actionCancel(event, at);
+  if (!session) return null;
+  if (!session.closed) emit();
+  return status();
 }
 
 /* ---------- 生命周期 ---------- */
@@ -232,19 +361,26 @@ function start(options) {
   const keymap = normalizeKeymap(opt.keymap);
   const now = typeof opt.now === 'function' ? opt.now : Date.now;
   const stamp = now();
+  const sessionId = ++sessionSerial;
 
   session = {
+    id: sessionId,
     team,
     keymap,
     slot: startSlot,
     steps: [],
     startedAt: stamp,
+    displayStart: opt.displayStart ?? stamp,
+    duplicateKeyboard: opt.duplicateKeyboard,
     lastAt: stamp,
     now,
     closed: false,
     hint: startSlot ? '' : '在游戏里按 1 / 2 / 3 选择起始角色',
     held: new Set(),
     pending: null,
+    padPresses: new Map(),
+    padSerial: 0,
+    gamepadHeavyShared: opt.gamepadHeavyShared !== false,
     actionByCode: buildActionMap(keymap),
     slotByCode: buildSlotMap(keymap),
     heavyHoldMs: Number.isFinite(opt.heavyHoldMs) && opt.heavyHoldMs >= 0
@@ -255,7 +391,7 @@ function start(options) {
   };
 
   emit();
-  return { ok: true, status: status() };
+  return { ok: true, status: status(), sessionId };
 }
 
 function feed(event) {
@@ -280,10 +416,18 @@ function finish(reason) {
 
   // 结束时仍在按住普攻：按实际按住时长补判重击
   const pending = session.pending;
-  if (pending && now - pending.downAt >= session.heavyHoldMs) {
+  if (pending && pending.step && pending.step.action === 'normal' &&
+      now - pending.downAt >= session.heavyHoldMs) {
     pending.step.action = 'heavy';
   }
   session.pending = null;
+  for (const entry of session.padPresses.values()) {
+    if (entry.holdPending && entry.step && entry.step.action === 'normal' &&
+        now - entry.downAt >= session.heavyHoldMs) {
+      entry.step.action = 'heavy';
+    }
+  }
+  session.padPresses.clear();
 
   const last = session.steps[session.steps.length - 1];
   if (last && last.duration != null) {
@@ -326,13 +470,19 @@ function cancel() {
   return { ok: true };
 }
 
+function getSessionId() {
+  return session && !session.closed ? session.id : 0;
+}
+
 module.exports = {
   MAX_STEPS,
   DEFAULT_HEAVY_HOLD,
   STOP_KEY,
   start,
   feed,
+  feedAction,
   stop,
   cancel,
-  status
+  status,
+  getSessionId
 };

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>WWAxis S4 云端分享 / 导入界面 · 独立测试页</title>
+<link rel="stylesheet" href="../../css/style.css">
+<link rel="stylesheet" href="../../css/cloud-share.css">
+<style>
+  /* 仅测试页使用的背景装饰，模拟主编辑器布局；不属于产品样式 */
+  .s4-mock-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 18px 16px; overflow: hidden; }
+  .s4-mock-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .s4-mock-grow { flex: 1; }
+  .s4-mock-panel { flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card); padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .s4-mock-lane { display: flex; align-items: center; gap: 8px; min-height: 34px; }
+  .s4-mock-lane b { width: 56px; font-size: 11px; color: var(--ink-dim); font-weight: 700; }
+  .s4-mock-chip { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg-panel); font-size: 11px; color: var(--ink-dim); white-space: nowrap; }
+  .s4-mock-chip.on { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-hi); font-weight: 700; }
+  .s4-mock-grid { flex: 1; min-height: 0; border: 1px dashed var(--border); border-radius: 8px; background: repeating-linear-gradient(90deg, transparent 0 47px, var(--border) 47px 48px); opacity: 0.65; }
+</style>
+</head>
+<body>
+<div class="app" aria-hidden="true">
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="../../assets/brand/logo-transparent.svg" width="28" height="28" alt="">
+      <span class="brand-text">鸣潮 <b>可视化排轴器</b></span>
+    </div>
+    <div class="axis-title"><input value="合成示例轴 · 守岸人循环" readonly tabindex="-1"></div>
+    <div class="topbar-actions">
+      <span class="backend-status offline">● 本地模式</span>
+    </div>
+  </header>
+  <nav class="nav-rail">
+    <button class="nav-item" type="button"><span class="ui-ico" data-ui="home"></span>主页</button>
+    <button class="nav-item active" type="button"><span class="ui-ico" data-ui="panel"></span>编辑轴</button>
+    <button class="nav-item" type="button"><span class="ui-ico" data-ui="folder"></span>轴文件管理</button>
+    <button class="nav-item" type="button"><span class="ui-ico" data-ui="gear"></span>设置</button>
+    <button class="nav-item" type="button"><span class="ui-ico" data-ui="info"></span>关于</button>
+  </nav>
+  <div class="pages">
+    <section class="page page-editor active">
+      <div class="s4-mock-editor">
+        <div class="action-bar s4-mock-bar">
+          <button class="btn primary" type="button"><span class="ui-ico" data-ui="save"></span>保存</button>
+          <button class="btn" type="button"><span class="ui-ico" data-ui="folder"></span>轴库</button>
+          <button class="btn" type="button"><span class="ui-ico" data-ui="import"></span>导入</button>
+          <button class="btn" id="s4-mock-share-btn" type="button"><span class="ui-ico" data-ui="share"></span>分享</button>
+          <span class="s4-mock-grow"></span>
+          <span class="cs-pill">合成数据 · 非用户存档</span>
+        </div>
+        <div class="team-bar">
+          <div class="team-bar-title">当前队伍</div>
+          <div class="team-slots">
+            <div class="team-slot"><img src="../../assets/avatars/zani.png" alt=""><span class="slot-key">1</span></div>
+            <div class="team-slot"><img src="../../assets/avatars/sanhua.png" alt=""><span class="slot-key">2</span></div>
+            <div class="team-slot"><img src="../../assets/avatars/shorekeeper.png" alt=""><span class="slot-key">3</span></div>
+          </div>
+          <span class="team-bar-hint">合成队伍：赞妮 / 散华 / 守岸人</span>
+        </div>
+        <div class="s4-mock-panel">
+          <div class="s4-mock-lane">
+            <b>启动轴</b>
+            <span class="s4-mock-chip on">E 共鸣技能</span>
+            <span class="s4-mock-chip on">2 切人</span>
+          </div>
+          <div class="s4-mock-lane">
+            <b>循环轴</b>
+            <span class="s4-mock-chip on">E 守岸人领域</span>
+            <span class="s4-mock-chip on">2 切人</span>
+            <span class="s4-mock-chip on">N 合成循环说明</span>
+          </div>
+          <div class="s4-mock-grid"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <footer class="statusbar"><span>就绪 · WWAxis 1.1.0 · S4 独立测试页</span></footer>
+</div>
+
+<!-- 与 index.html 同构的原始弹窗（模块打开时会替换 .modal-body 内容） -->
+<div class="modal-overlay" id="modal-import">
+  <div class="modal">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="import"></span>导入轴</h2>
+      <button class="modal-close" id="modal-import-close" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="import-drop" id="import-drop">
+        <div class="import-drop-icon"><span class="ui-ico" data-ui="file-text"></span></div>
+        <div>把 <b>.wwaxis</b> 文件拖到这里</div>
+        <div class="import-drop-or">或</div>
+        <button class="btn" id="import-file-btn" type="button">选择轴文件</button>
+        <input type="file" id="import-file-input" accept=".wwaxis,.json" hidden>
+      </div>
+      <div class="import-divider"><span>或粘贴分享链接 / JSON</span></div>
+      <textarea id="import-input" rows="4" placeholder="wuthering-axis:...... / 6 位分享码 / .wwaxis 的 JSON 文本"></textarea>
+      <div style="margin-top:12px;text-align:right">
+        <button class="btn primary" id="import-confirm" type="button">解析导入</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-share">
+  <div class="modal" style="width:560px">
+    <div class="modal-header">
+      <h2><span class="ui-ico" data-ui="share"></span>分享当前轴</h2>
+      <button class="modal-close" id="modal-share-close" type="button">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="share-status" id="share-status">选择一种分享方式</div>
+      <textarea id="share-output" rows="4" readonly placeholder="生成后显示分享链接或分享码"></textarea>
+      <div class="share-actions">
+        <button class="btn primary" id="share-link" type="button">生成哈希链接</button>
+        <button class="btn" id="share-code" type="button">生成 6 位分享码</button>
+        <button class="btn ghost" id="share-copy" type="button">复制结果</button>
+      </div>
+      <div class="settings-hint">哈希链接离线可用；6 位分享码需要本地后端在线。</div>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/theme.js"></script>
+<script src="../../data/constants.js"></script>
+<script src="../../data/mechanics.js"></script>
+<script src="../../data/characters.js"></script>
+<script src="../../data/character-kits.js"></script>
+<script src="../../data/i18n-en.js"></script>
+<script src="../../data/character-index.js"></script>
+<script src="../../data/teams.js"></script>
+<script src="../../data/i18n-en-base.js"></script>
+<script src="../../js/axis-v4.js"></script>
+<script src="../../js/step-model.js"></script>
+<script src="../../js/axis-file.js"></script>
+<script src="../../js/i18n.js"></script>
+<script src="../../js/share.js"></script>
+<script src="../../js/api.js"></script>
+<script src="../../js/app-dialogs.js"></script>
+<script src="../../js/app-cloud-share.js"></script>
+<script>
+/* 独立测试桥 / 假桌面桥：仅内存合成数据，不触碰真实存档、localStorage 或网络 */
+window.S4Harness = (function () {
+  'use strict';
+  var els = {
+    modalShare: document.getElementById('modal-share'),
+    modalShareClose: document.getElementById('modal-share-close'),
+    modalImport: document.getElementById('modal-import'),
+    modalImportClose: document.getElementById('modal-import-close')
+  };
+  var state = {
+    toasts: [], copied: [], execCopied: [], exported: [], applyCalls: [],
+    backendCalls: [], iconStyle: 'game', team: ['zani', 'sanhua', 'shorekeeper'],
+    draft: { name: '合成草稿', startup: 2, loop: 3 }, applied: null
+  };
+  var calls = { status: 0, create: 0, get: 0, apiCheck: 0, apiCreate: 0, apiGet: 0 };
+  var behavior = { applyResult: true, applyError: '', applyPending: false, resolveApply: null };
+  function future(days) { return new Date(Date.now() + (days || 30) * 86400000).toISOString(); }
+  var bridge = {
+    configured: true,
+    statusImpl: null,
+    createImpl: null,
+    getImpl: null,
+    shares: {},
+    getStatus: function () {
+      calls.status += 1;
+      if (this.statusImpl) return this.statusImpl();
+      return Promise.resolve({ configured: this.configured });
+    },
+    create: function (payload) {
+      calls.create += 1;
+      if (this.createImpl) return this.createImpl(payload);
+      return Promise.resolve({ ok: true, code: 'ABC234', expiresAt: future(30) });
+    },
+    get: function (code) {
+      calls.get += 1;
+      if (this.getImpl) return this.getImpl(code);
+      var item = this.shares[code];
+      if (!item) return Promise.resolve({ ok: false, error: 'NOT_FOUND' });
+      return Promise.resolve({ ok: true, code: code, payload: item.payload, expiresAt: item.expiresAt || future(30) });
+    }
+  };
+  window.wwDesktop = { cloudShare: bridge };
+
+  var api = {
+    online: true,
+    createCode: 'DEF567',
+    getData: null,
+    getError: '',
+    checkImpl: null,
+    createImpl: null,
+    getImpl: null
+  };
+  Api.check = function () {
+    calls.apiCheck += 1;
+    if (api.checkImpl) return api.checkImpl();
+    return Promise.resolve(api.online);
+  };
+  Api.createShare = function (data) {
+    calls.apiCreate += 1;
+    if (api.createImpl) return api.createImpl(data);
+    return Promise.resolve(api.createCode);
+  };
+  Api.getShare = function (code) {
+    calls.apiGet += 1;
+    if (api.getImpl) return api.getImpl(code);
+    if (api.getError) return Promise.reject(new Error(api.getError));
+    return Promise.resolve(api.getData);
+  };
+
+  function applyImportedData(data, options) {
+    var copy = JSON.parse(JSON.stringify(data));
+    state.applyCalls.push({ data: copy, options: options || null });
+    if (behavior.applyError) return Promise.reject(new Error(behavior.applyError));
+    if (behavior.applyResult === false) return Promise.resolve(false);
+    var finish = function () {
+      state.applied = copy;
+      state.team = Array.isArray(data.team) ? data.team.slice() : state.team;
+      if (data.iconStyle === 'game' || data.iconStyle === 'action') state.iconStyle = data.iconStyle;
+      state.draft = { name: data.name || '分享轴', startup: (data.startupSteps || []).length, loop: (data.loopSteps || []).length };
+      AppDialogs.closeModal(els.modalImport);
+      return true;
+    };
+    if (behavior.applyPending) return new Promise(function (resolve) { behavior.resolveApply = function () { resolve(finish()); }; });
+    return Promise.resolve().then(finish);
+  }
+
+  function sampleRaw(team, missing) {
+    var axis = {
+      name: missing ? '含缺角色包的合成轴' : '合成测试轴 · 守岸人循环',
+      team: team || ['zani', 'sanhua', 'shorekeeper'],
+      startupSteps: [
+        { type: 'skill', charId: 'zani', action: 'resonance', input: 'KeyE', hint: '开场共鸣', duration: 1.2 },
+        { type: 'switch', to: 'shorekeeper', input: 'Digit2', duration: 0.5 }
+      ],
+      loopSteps: [
+        { type: 'skill', charId: 'shorekeeper', action: 'resonance', input: 'KeyE', hint: '守岸人领域', duration: 1.5 },
+        { type: 'switch', to: 'zani', input: 'Digit2', duration: 0.5 },
+        { type: 'note', text: '合成循环说明：等待冷却后重复', advance: 'auto', duration: 0.5 }
+      ],
+      settings: { timeoutSec: 12, ignoreMismatch: false, advanceOnMismatch: true },
+      loop: true, variables: { loopTag: 's4' }, conditions: [], loopCount: 3,
+      iconStyle: 'action', created: '2026-12-27T00:00:00.000Z'
+    };
+    return missing ? axis : AxisFile.create(axis);
+  }
+
+  function sampleAxis() { return sampleRaw(null, false); }
+  function sampleMissingAxis() { return sampleRaw(['zani', 'ghosthero', 'shorekeeper'], true); }
+  function sampleSharePayload() {
+    var raw = sampleMissingAxis();
+    return Share.encodeAxis({ team: raw.team, startupSteps: raw.startupSteps, loopSteps: raw.loopSteps, settings: raw.settings, variables: raw.variables, conditions: raw.conditions, loopCount: raw.loopCount, loop: raw.loop, iconStyle: 'game' });
+  }
+  function sampleFileText() {
+    var axis = sampleAxis();
+    axis.name = '合成 .wwaxis 文件轴';
+    return AxisFile.serialize(axis);
+  }
+
+  var ctx = {
+    els: els,
+    openModal: AppDialogs.openModal,
+    closeModal: AppDialogs.closeModal,
+    toast: function (msg) { state.toasts.push(String(msg)); },
+    getIconStyle: function () { return state.iconStyle; },
+    exportAxisFile: function (axis) { state.exported.push(axis); return Promise.resolve(true); },
+    applyImportedData: applyImportedData,
+    updateBackendStatus: function (online) { state.backendCalls.push(!!online); },
+    avatarBase: '../../assets/avatars/'
+  };
+
+  AppDialogs.init({ els: {} });
+  I18n.init();
+  Theme.apply({ preset: 'mist' });
+  window.getIconStyle = function () { return state.iconStyle; };
+  window.setIconStyle = function (style) { state.iconStyle = style; };
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: function (text) { state.copied.push(String(text)); return Promise.resolve(); } }
+  });
+  document.execCommand = function (cmd) {
+    if (cmd !== 'copy') return false;
+    var active = document.activeElement;
+    state.execCopied.push(active && 'value' in active ? String(active.value) : '');
+    return true;
+  };
+  AppCloudShare.init(ctx);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    [els.modalShare, els.modalImport].forEach(function (m) {
+      if (m.classList.contains('on')) AppDialogs.closeModal(m);
+    });
+  });
+
+  function openShare(axis) {
+    closeAll();
+    return AppCloudShare.openShare(axis || sampleAxis());
+  }
+  function openImport() {
+    closeAll();
+    return AppCloudShare.openImport();
+  }
+  function closeAll() {
+    [els.modalShare, els.modalImport].forEach(function (m) {
+      if (m.classList.contains('on')) AppDialogs.closeModal(m);
+    });
+  }
+  function resetCounters() {
+    Object.keys(calls).forEach(function (k) { calls[k] = 0; });
+    state.toasts.length = 0;
+    state.copied.length = 0;
+    state.execCopied.length = 0;
+    state.exported.length = 0;
+    state.applyCalls.length = 0;
+    state.backendCalls.length = 0;
+    state.applied = null;
+  }
+  function setBridge(patch) { Object.assign(bridge, patch || {}); }
+  function freshBridge() {
+    bridge.configured = true; bridge.statusImpl = null; bridge.createImpl = null; bridge.getImpl = null; bridge.shares = {};
+    window.wwDesktop = { cloudShare: bridge };
+  }
+  function hideBridge() { window.wwDesktop = {}; }
+  function restoreBridge() { window.wwDesktop = { cloudShare: bridge }; }
+  function nestedPending() { return AppCloudShare._debug(); }
+
+  return {
+    els: els, ctx: ctx, state: state, calls: calls, bridge: bridge, api: api, behavior: behavior,
+    future: future, sampleAxis: sampleAxis, sampleMissingAxis: sampleMissingAxis,
+    sampleSharePayload: sampleSharePayload, sampleFileText: sampleFileText,
+    openShare: openShare, openImport: openImport, closeAll: closeAll, resetCounters: resetCounters,
+    setBridge: setBridge, freshBridge: freshBridge, hideBridge: hideBridge, restoreBridge: restoreBridge,
+    debug: nestedPending
+  };
+})();
+</script>
+</body>
+</html>

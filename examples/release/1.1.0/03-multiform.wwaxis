@@ -1,0 +1,249 @@
+{
+  "format": "wwaxis",
+  "version": 4,
+  "name": "教学 03 · 多形态与多模态",
+  "team": [
+    "aemeath",
+    "mornye",
+    "anna"
+  ],
+  "startupSteps": [
+    {
+      "type": "note",
+      "text": "教学 03：多形态演示；形态切换后技能图标会变化。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    },
+    {
+      "type": "skill",
+      "charId": "aemeath",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "form-switch1",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "aemeath",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "form-switch2",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "aemeath",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "combo-thrust-fusion",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "aemeath",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-heavy1",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "aemeath",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-heavy2",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "aemeath",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "ultimate2",
+      "input": "KeyR"
+    },
+    {
+      "type": "switch",
+      "to": "mornye",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "mornye",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyE"
+    },
+    {
+      "type": "switch",
+      "to": "anna",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit3"
+    },
+    {
+      "type": "skill",
+      "charId": "anna",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "form-switch",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "anna",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "anna",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "normal4",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "anna",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "ultimate2",
+      "input": "KeyR"
+    },
+    {
+      "type": "note",
+      "text": "启动段结束。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "switch",
+      "to": "aemeath",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit1"
+    },
+    {
+      "type": "skill",
+      "charId": "aemeath",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "combo-thrust-fusion",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "aemeath",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-heavy1",
+      "input": "Mouse0"
+    },
+    {
+      "type": "switch",
+      "to": "anna",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit3"
+    },
+    {
+      "type": "skill",
+      "charId": "anna",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "second-normal",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "anna",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "ultimate2",
+      "input": "KeyR"
+    },
+    {
+      "type": "switch",
+      "to": "mornye",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "mornye",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-heavy1",
+      "input": "Mouse0"
+    },
+    {
+      "type": "note",
+      "text": "循环结束；注意形态与模态不是同一概念。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    }
+  ],
+  "loop": true,
+  "variables": {},
+  "conditions": [],
+  "loopCount": 1,
+  "settings": {
+    "pointerRatio": 0.3,
+    "scale": 1,
+    "timeoutSec": null,
+    "ignoreMismatch": null,
+    "advanceOnMismatch": null,
+    "characterModes": {
+      "aemeath": "fusion",
+      "anna": "hengxie"
+    }
+  },
+  "created": 1798329600000,
+  "author": "WWAxis 教学示例"
+}

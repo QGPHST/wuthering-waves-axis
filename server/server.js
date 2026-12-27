@@ -55,6 +55,8 @@ const CSP = [
 
 let store = { axes: [], shares: {} };
 let persistTimer = null;
+let dirty = false;
+let writesFrozen = false;
 
 function loadStore() {
   try {
@@ -72,6 +74,7 @@ function loadStore() {
 }
 
 function persistStore() {
+  dirty = true;
   clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     persistTimer = null;
@@ -87,6 +90,7 @@ function writeStoreNow() {
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
     fs.renameSync(tmp, file);   // 原子替换
+    dirty = false;
     return true;
   } catch (e) {
     console.warn('[server] 写入数据失败:', e.message);
@@ -96,7 +100,7 @@ function writeStoreNow() {
 
 // 退出前立即落盘，避免 150ms 防抖内的最后一次修改丢失
 function flushStore() {
-  if (!persistTimer) return false;
+  if (!dirty) return false;
   clearTimeout(persistTimer);
   persistTimer = null;
   return writeStoreNow();
@@ -266,6 +270,8 @@ function normalizeAxisPayload(body) {
     startupSteps,
     loopSteps,
     loop: body.loop !== false,
+    // 分享链接展示口径: 图标风格随分享保存，导入方按同一套图标渲染
+    iconStyle: body.iconStyle === 'action' ? 'action' : body.iconStyle === 'game' ? 'game' : '',
     variables: AxisV4.normalizeVariables(body.variables),
     conditions: AxisV4.normalizeConditions(body.conditions),
     loopCount: AxisV4.normalizeLoopCount(body.loopCount),
@@ -280,7 +286,7 @@ function normalizeAxisPayload(body) {
 
 // 静态托管只暴露前端运行所需目录；根目录文档 / server / tests / .git 等一律不可访问
 const STATIC_FILES = new Set(['/index.html', '/favicon.ico']);
-const STATIC_PREFIXES = ['/js/', '/css/', '/assets/', '/data/', '/overlay/'];
+const STATIC_PREFIXES = ['/js/', '/css/', '/assets/', '/data/', '/overlay/', '/guide/'];
 
 function isStaticPath(urlPath) {
   if (STATIC_FILES.has(urlPath)) return true;
@@ -338,6 +344,7 @@ function serveStatic(req, res, urlPath) {
 /* ---------- 路由 ---------- */
 
 async function handleApi(req, res, pathname) {
+  if (writesFrozen && req.method !== 'GET') return sendJson(res, 503, { error: 'Update in progress' });
   // 健康检查
   if (pathname === '/api/health' && req.method === 'GET') {
     return sendJson(res, 200, {
@@ -358,6 +365,7 @@ async function handleApi(req, res, pathname) {
     let body;
     try {
       body = await readBody(req);
+      if (writesFrozen) return sendJson(res, 503, { error: 'Update in progress' });
     } catch (e) {
       return sendJson(res, 400, { error: e.message });
     }
@@ -388,6 +396,7 @@ async function handleApi(req, res, pathname) {
     let body;
     try {
       body = await readBody(req);
+      if (writesFrozen) return sendJson(res, 503, { error: 'Update in progress' });
     } catch (e) {
       return sendJson(res, 400, { error: e.message });
     }
@@ -401,6 +410,7 @@ async function handleApi(req, res, pathname) {
       startupSteps: data.startupSteps,
       loopSteps: data.loopSteps,
       loop: data.loop,
+      iconStyle: data.iconStyle,
       variables: data.variables,
       conditions: data.conditions,
       loopCount: data.loopCount,
@@ -482,7 +492,11 @@ function createAppServer(opts = {}) {
         flushStore();
         return new Promise(done => server.close(done));
       };
-      resolve({ server, port, flush: flushStore, close });
+      resolve({
+        server, port, flush: flushStore, close, storeDir: dataDir(),
+        freezeWrites: value => { writesFrozen = value; },
+        flushChecked: () => !dirty || flushStore()
+      });
     });
   });
 }

@@ -8,6 +8,8 @@
 | 组件 | 版本 | 许可证 | 用途 |
 |------|------|--------|------|
 | Electron | 45.7.0 | MIT | 桌面窗口与主进程 |
+| SDL3 | 3.4.22 | zlib | Windows x64 手柄读取，许可见 `gamepad/SDL3-LICENSE.txt` |
+| Koffi 与 @koromix/koffi-win32-x64 | 3.5.1 | MIT | SDL3 原生调用，许可见 `gamepad/Koffi-LICENSE.txt` |
 | Chromium | 随 Electron | BSD-3-Clause 等 | 渲染引擎（完整许可证见 Electron 附带的 `LICENSES.chromium.html`） |
 | Node.js | 随 Electron | MIT | 主进程运行时 |
 | electron-updater | 6.8.11 | MIT | 自动更新（可选依赖） |

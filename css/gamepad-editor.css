@@ -1,0 +1,95 @@
+/* ============================================================
+ * 编辑器手柄键帽提示样式（1.1.0 CSP-7）
+ * 配合 js/gamepad-editor.js 与 css/gamepad-glyphs.css。
+ * 仅对带 .gp-step-decorated 的步骤卡隐藏原键鼠键帽；
+ * 空绑定 / 协奏 / 自动推进注释等无手柄提示的步骤保持原样。
+ * ============================================================ */
+
+.gp-step-decorated > .step-keycap,
+.gp-step-decorated > .keys-keycap,
+.gp-step-decorated > .keys-keycaps,
+.gp-step-decorated > .keys-or,
+.gp-step-decorated > .lane-key,
+.gp-step-decorated > .lane-number,
+.gp-step-decorated .time-keycap {
+  display: none !important;
+}
+
+.gp-step-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  max-width: 100%;
+  line-height: 0;
+  vertical-align: middle;
+  user-select: none;
+}
+.gp-step-hint .gp-glyph { pointer-events: none; }
+.gp-step-hint--flat { --gp-size: calc(20px * var(--fs-scale, 1)); }
+.gp-step-hint--keys { --gp-size: calc(21px * var(--fs-scale, 1)); }
+.gp-step-hint--time { --gp-size: calc(15px * var(--fs-scale, 1)); }
+.gp-step-hint--detail,
+.gp-step-hint--skill { --gp-size: calc(20px * var(--fs-scale, 1)); }
+
+/* 分轨圆形步卡：沿用原 .lane-key 的右下角位置，留一点底板避免线与相邻卡片干扰 */
+.gp-step-hint--lane {
+  position: absolute;
+  right: -10px;
+  bottom: -8px;
+  z-index: 2;
+  padding: 1px 2px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-card, #121826) 88%, transparent);
+  box-shadow: 0 1px 3px rgba(10, 16, 30, 0.28);
+  --gp-size: calc(14px * var(--fs-scale, 1));
+}
+
+/* 时间轴卡片窄底行：紧凑键帽接在原键帽位置，不改变卡片高度 */
+.time-block .gp-step-hint--time { min-width: 0; }
+.time-block .gp-step-hint--time .gp-editor-raw {
+  max-width: 3.6em;
+  font-size: 8px;
+  padding: 1px 3px;
+}
+.time-block .time-main.wide-key .gp-step-hint--time {
+  grid-area: 3 / 1 / 4 / 3;
+  justify-self: start;
+  align-self: center;
+}
+
+/* 扁平视图长条步骤：紧邻耗时徽章 */
+.tl-step:not(.time-block):not(.keys-step):not(.lane-step) .gp-step-hint--flat { margin-left: 1px; }
+
+/* 按键谱步骤：替代原按键帽，位于动作文字之前 */
+.keys-step .gp-step-hint--keys { padding: 0; }
+.keys-step .gp-step-hint--keys .gp-editor-raw { font-size: 9px; }
+
+/* 自定义键鼠原键位：小尺寸可读徽标，完整值在 title / aria-label / data-tip */
+.gp-editor-raw {
+  display: inline-flex;
+  align-items: center;
+  max-width: 5.5em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border-hi, rgba(255, 255, 255, 0.2));
+  background: var(--bg, rgba(10, 14, 24, 0.6));
+  color: var(--ink-dim, #c8d0dd);
+  font: 700 9px/1.2 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* 技能栏 / 步骤详情挂载容器辅助：主 Agent 可给 host 加 hidden 或自定义布局 */
+.gp-step-hint--detail,
+.gp-step-hint--skill { line-height: 1; }
+.gp-step-hint--skill { margin-left: 4px; }
+
+@media (max-width: 900px) {
+  .gp-step-hint--flat { --gp-size: calc(18px * var(--fs-scale, 1)); }
+  .gp-step-hint--keys { --gp-size: calc(19px * var(--fs-scale, 1)); }
+  .lane-step .gp-step-hint--lane { right: -8px; bottom: -7px; }
+}

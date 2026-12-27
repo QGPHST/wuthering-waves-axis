@@ -1,0 +1,170 @@
+{
+  "format": "wwaxis",
+  "version": 4,
+  "name": "教学 05 · 长按与组合键",
+  "team": [
+    "changli",
+    "yinlin",
+    "verina"
+  ],
+  "startupSteps": [
+    {
+      "type": "note",
+      "text": "教学 05：长按与组合键；仅演示输入，不代表实战循环。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 600,
+      "hint": "长按重击 600ms",
+      "input": "Mouse0"
+    },
+    {
+      "type": "switch",
+      "to": "yinlin",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "组合键 Ctrl+E",
+      "input": "Ctrl+KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "双键任一",
+      "inputs": [
+        "KeyQ",
+        "KeyE"
+      ]
+    },
+    {
+      "type": "switch",
+      "to": "verina",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit3"
+    },
+    {
+      "type": "skill",
+      "charId": "verina",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "verina",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyR"
+    },
+    {
+      "type": "note",
+      "text": "启动段结束。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "switch",
+      "to": "changli",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit1"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 600,
+      "hint": "",
+      "input": "Mouse0"
+    },
+    {
+      "type": "switch",
+      "to": "yinlin",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "input": "Ctrl+KeyE"
+    },
+    {
+      "type": "switch",
+      "to": "verina",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit3"
+    },
+    {
+      "type": "skill",
+      "charId": "verina",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyQ"
+    },
+    {
+      "type": "note",
+      "text": "循环结束；手柄用户可在设置中绑定同一动作。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    }
+  ],
+  "loop": true,
+  "variables": {},
+  "conditions": [],
+  "loopCount": 1,
+  "settings": {
+    "pointerRatio": 0.3,
+    "scale": 1,
+    "timeoutSec": null,
+    "ignoreMismatch": null,
+    "advanceOnMismatch": null
+  },
+  "created": 1798329600000,
+  "author": "WWAxis 教学示例"
+}

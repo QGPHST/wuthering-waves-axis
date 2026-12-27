@@ -145,6 +145,18 @@ eq('步骤条件保留', v3.loopSteps[0].condition, 'c1');
 eq('设置变量保留', v3.loopSteps[0].setVar, [{ name: 'x', value: 1 }]);
 eq('缩放设置保留', v3.settings.scale, 0.5);
 eq('指针比例设置保留', v3.settings.pointerRatio, 0.3);
+const outside = S.decodeAxis(S.encodeAxis({
+  team: ['yinlin', 'custom-test', 'jiyan'],
+  startupSteps: [{ type: 'skill', action: 'echo', charId: 'other-pack', hint: '队外' }],
+  loopSteps: [{ type: 'switch', to: 'custom-test' },
+    { type: 'skill', action: 'resonance', charId: 'other-pack', duration: 1.2 }]
+}));
+eq('队外缺包角色 ID 与提示在启动段保持对齐', outside.startupSteps[0],
+  { type: 'skill', charId: 'other-pack', action: 'echo', hint: '队外' });
+eq('循环段队外技能保留原始 ID，队内切人仍使用原槽位', outside.loopSteps, [
+  { type: 'switch', to: 'custom-test' },
+  { type: 'skill', charId: 'other-pack', action: 'resonance', duration: 1.2 }
+]);
 
 const v2Json = JSON.stringify({ v: 2, t: ['yinlin'], u: [], s: [['K', 0, 'E']] });
 const v2 = S.decodeAxis(btoa(unescape(encodeURIComponent(v2Json))));
@@ -167,6 +179,43 @@ eq('旧链接步骤数量', oldDecoded.loopSteps.length, 2);
 eq('旧链接启动轴为空', oldDecoded.startupSteps.length, 0);
 eq('旧链接没有 hint', oldDecoded.loopSteps[0].hint, undefined);
 eq('旧链接没有轴级设置', oldDecoded.settings, {});
+
+/* ---------- 2.5 专属招式 variant ---------- */
+
+section('同按键多图标 variant 编解码');
+const variantAxis = {
+  team: ['zani', 'sanhua', 'shorekeeper'],
+  startupSteps: [],
+  loopSteps: [
+    { type: 'skill', charId: 'zani', action: 'normal', variant: 'enhanced-normal1' },
+    { type: 'skill', charId: 'zani', action: 'ultimate', variant: 'ultimate2', hint: '开大二段' }
+  ]
+};
+const variantDecoded = S.decodeAxis(S.encodeAxis(variantAxis));
+check('variants 解码成功', !!variantDecoded);
+eq('variant 往返保留', variantDecoded.loopSteps[0].variant, 'enhanced-normal1');
+eq('第二个 variant 往返保留', variantDecoded.loopSteps[1].variant, 'ultimate2');
+eq('variant 与 hint 同时保留', variantDecoded.loopSteps[1].hint, '开大二段');
+
+// 图标风格随链接保存；紧凑步骤下标 4 的形态键作为附加字段被丢弃时的兜底
+const styled = S.decodeAxis(S.encodeAxis({
+  team: ['yinlin'], startupSteps: [], loopSteps: [], iconStyle: 'action'
+}));
+eq('图标风格 action 往返保留', styled.iconStyle, 'action');
+const plainStyle = S.decodeAxis(S.encodeAxis({ team: ['yinlin'], startupSteps: [], loopSteps: [] }));
+eq('未指定图标风格时不写入字段', plainStyle.iconStyle, undefined);
+const badStylePayload = btoa(JSON.stringify({ v: 3, t: [], u: [], s: [], i: 'weird' }));
+eq('非法图标风格被忽略', S.decodeAxis(badStylePayload).iconStyle, undefined);
+
+const inlineVariant = S.decodeAxis(btoa(JSON.stringify({
+  v: 3, t: ['zani'], u: [], s: [['K', 0, 'n', null, 'enhanced-normal1']]
+})));
+eq('附加字段缺失时从紧凑步骤恢复 variant', inlineVariant.loopSteps[0].variant, 'enhanced-normal1');
+const inlineWithKey = S.decodeAxis(btoa(JSON.stringify({
+  v: 3, t: ['zani'], u: [], s: [['K', 0, 'n', 'KeyE', 'enhanced-normal1']]
+})));
+eq('紧凑步骤同时保留输入键与 variant',
+  [inlineWithKey.loopSteps[0].input, inlineWithKey.loopSteps[0].variant], ['KeyE', 'enhanced-normal1']);
 
 /* ---------- 3. 异常输入 ---------- */
 

@@ -133,8 +133,39 @@ check('脚本顺序正确（data 在前、关键依赖先后、无重复）', ()
   };
   assert(before('js/timeline-virtual.js', 'js/timeline-render.js'),
     'timeline-virtual.js 必须在 timeline-render.js 之前');
+  assert(before('js/timeline-time-view.js', 'js/timeline-render.js'),
+    'timeline-time-view.js 必须在 timeline-render.js 之前');
+  assert(before('js/axis-v4.js', 'js/practice.js') && before('js/practice.js', 'js/app-practice.js') &&
+    before('js/app-practice.js', 'js/main.js'), '跟练预览依赖加载顺序错误');
+  assert(before('js/timeline.js', 'js/app-step-edit.js') &&
+    before('js/app-step-edit.js', 'js/app-step-panel.js'), '单步编辑条加载顺序错误');
+  assert(before('js/timeline-virtual.js', 'js/timeline-lane-patch.js') &&
+    before('js/timeline-lane-patch.js', 'js/timeline-lane-view.js') &&
+    before('js/timeline-time-view.js', 'js/timeline-time-patch.js') &&
+    before('js/timeline-time-patch.js', 'js/timeline-render.js') &&
+    before('js/timeline-virtual.js', 'js/timeline-lane-view.js') &&
+    before('js/timeline-lane-view.js', 'js/timeline-render.js') &&
+    before('js/timeline-lane-marquee.js', 'js/timeline-lane-view.js') &&
+    before('js/skills-panel-model.js', 'js/app-skills-panel.js') &&
+    before('js/skills-panel-model.js', 'js/skills-branches.js') &&
+    before('js/skills-branches.js', 'js/app-skills-panel.js'), '分轨绘制与技能栏脚本加载顺序错误');
+  const laneViewSrc = fs.readFileSync(path.join(ROOT, 'js/timeline-lane-view.js'), 'utf8');
+  assert(/TimelineLaneMarquee\./.test(laneViewSrc), 'timeline-lane-view.js 未调用 TimelineLaneMarquee');
+  assert(before('js/step-model.js', 'js/step-variant.js') &&
+    before('js/skills-panel-model.js', 'js/step-variant.js') &&
+    before('js/step-variant.js', 'js/step-variant-menu.js') &&
+    before('js/step-variant-menu.js', 'js/step-batch-menu.js') &&
+    before('js/step-batch-menu.js', 'js/app-axis-editor-tools.js'),
+    '技能形态原地替换脚本加载顺序错误');
+  const editorToolsSrc = fs.readFileSync(path.join(ROOT, 'js/app-axis-editor-tools.js'), 'utf8');
+  assert(/StepBatchMenu\./.test(editorToolsSrc), 'app-axis-editor-tools.js 未调用 StepBatchMenu');
+  assert(before('js/simulator.js', 'js/timeline-lanes.js') &&
+    before('js/timeline-lanes.js', 'js/timeline.js'),
+    '分轨模块必须在 simulator.js 之后、timeline.js 之前加载');
   assert(before('js/app-roster-tooltip.js', 'js/app-roster.js'),
     'app-roster-tooltip.js 必须在 app-roster.js 之前');
+  assert(before('js/app-timeline-tooltip.js', 'js/app-axis-editor.js'),
+    'app-timeline-tooltip.js 必须在 app-axis-editor.js 之前');
   assert(before('js/image-fallback.js', 'js/main.js'),
     'image-fallback.js 必须在 main.js 之前');
 
@@ -383,6 +414,31 @@ check('escape.js 提供全局 esc() 且先于业务脚本加载', () => {
   assert(typeof esc === 'function', 'window.esc 未定义');
   assert(esc('<img src=x onerror="a\'b&">') === '&lt;img src=x onerror=&quot;a&#39;b&amp;&quot;&gt;', 'esc() 转义结果不正确');
   assert(esc(null) === '' && esc(undefined) === '', 'esc() 空值处理不正确');
+});
+
+/* ---------- 12. 主窗口透明品牌图标契约 ---------- */
+
+check('主窗口左上角使用透明矢量品牌图标，其他入口保留完整背景版本', () => {
+  const brandImgs = [...html.matchAll(/<img class="brand-mark" src="([^"]+)"[^>]*>/g)];
+  assert(brandImgs.length === 2, '左上角品牌图标引用数量异常: ' + brandImgs.length);
+  assert(brandImgs.every(m => m[1] === 'assets/brand/logo-transparent.svg'),
+    '左上角应引用透明品牌图标: ' + brandImgs.map(m => m[1]).join(', '));
+  assert(/<link rel="icon" href="assets\/brand\/favicon\.ico">/.test(html),
+    'favicon 应继续使用完整背景版本');
+  const svgPath = path.join(ROOT, 'assets/brand/logo-transparent.svg');
+  assert(fs.existsSync(svgPath), '缺少 assets/brand/logo-transparent.svg');
+  const svg = fs.readFileSync(svgPath, 'utf8');
+  assert(/viewBox="[^"]+"/.test(svg) && /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/.test(svg),
+    '透明品牌图标应为合法 SVG');
+  const drawn = svg.replace(/<defs>[\s\S]*?<\/defs>/g, '');
+  assert(!/<rect\b/i.test(drawn), '透明品牌图标不应绘制不透明底板或背景矩形');
+  assert(!/url\(#(?:graphite|sheen)\)/.test(svg) && !/id="(?:graphite|sheen)"/.test(svg),
+    '透明品牌图标不应包含原深色背景渐变 / 光照层');
+  assert(!/<script\b|<image\b|(?:xlink:)?href\s*=|@import|url\(\s*['"]?https?:/i.test(svg),
+    '透明品牌图标不应依赖脚本、外部图片或网络资源');
+  for (const id of ['resonance', 'wwaxis', 'left-w', 'right-w', 'playhead']) {
+    assert(svg.includes('id="' + id + '"'), '透明品牌图标缺少原有核心元素: ' + id);
+  }
 });
 
 /* ---------- 汇总 ---------- */

@@ -1,77 +1,377 @@
 name: Windows release
 
-on:
-  workflow_dispatch:
-  push:
-    tags: ['v1.0.3']
-    branches: [main]
-    paths: ['.github/workflows/release.yml']
+# 设计要点：
+#  1. 版本号全部来自 package.json / 锁定版本 / 实际标签，不写死任何发布版本。
+#  2. verify 任务严格校验：事件必须是推送 vX.Y.Z 稳定标签（不含预发布 / 构建元数据 / 前导零），
+#     标签提交、检出 SHA、package.json、package-lock.json 根版本、.github/release-notes/<版本>.md 必须一致。
+#     手动触发只做验证构建，publish=false；删除标签、分支推送直接拒绝。
+#  3. 同一 SHA 先通过完整测试门禁（lint / 单元覆盖率 / Electron 集成 / 性能预算），再构建。
+#  4. electron-builder 只构建（--publish never），凭据不进入构建任务；
+#     发布只由 publish 任务使用 GITHUB_TOKEN 完成：先建草稿并上传全部制品，核对草稿资产后
+#     再通过 REST API 公开并设为 latest。失败时保持草稿不可见，不覆盖已发布版本。
+#  5. 所有产物在构建后、上传前、公开前由 tools/verify-update-artifacts.mjs 离线复核。
 
-env:
-  RELEASE_TAG: v1.0.3
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: windows-release-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build:
-    # Rebuild the original tag after a workflow-only fix without moving it.
-    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || contains(github.event.head_commit.message, '[release v1.0.3]')
-    runs-on: windows-latest
-    timeout-minutes: 30
+  verify:
+    name: Verify release ref and version metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.ref.outputs.version }}
+      tag: ${{ steps.ref.outputs.tag }}
+      publish: ${{ steps.ref.outputs.publish }}
+      sha: ${{ steps.ref.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the triggering commit with tags
+        uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify stable tag, commit, version, lockfile and release notes
+        id: ref
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_DELETED: ${{ github.event.deleted }}
+          REF: ${{ github.ref }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: node tools/verify-update-artifacts.mjs ref --root . --output "$GITHUB_OUTPUT"
+
+  test:
+    name: Same-SHA test gates
+    needs: verify
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out the verified commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Check tag and release notes
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Installer checks
+        run: npm run test:installer
+      - name: Unit coverage thresholds
+        run: npm run test:coverage
+      - name: Unit and Electron integration tests
+        run: npm test
+      - name: Performance budget
+        run: npm run test:perf
+
+  build:
+    name: Build and verify Windows release artifacts
+    needs: [verify, test]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      TAG: ${{ needs.verify.outputs.tag }}
+      SHA: ${{ needs.verify.outputs.sha }}
+    steps:
+      - name: Check out the verified commit with tags
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Stage release notes for the artifact set
         shell: pwsh
         run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ("v$version" -ne $env:RELEASE_TAG) { throw 'Tag and package version differ' }
-          git log -1 --format="%H %s"
+          $ErrorActionPreference = 'Stop'
+          $notes = ".github/release-notes/$env:VERSION.md"
+          if (-not (Test-Path -LiteralPath $notes -PathType Leaf)) { throw "Missing release notes: $notes" }
           New-Item -ItemType Directory -Path dist -Force | Out-Null
-          Copy-Item -LiteralPath ".github/release-notes/$version.md" -Destination dist/release-notes.md -ErrorAction Stop
-      - run: npm ci
+          Copy-Item -LiteralPath $notes -Destination dist/release-notes.md -Force
+      - name: Install dependencies
+        run: npm ci
       - name: Resolve Electron binary on a clean runner
         run: node -e "const exe = require('electron'); require('node:fs').accessSync(exe); console.log(exe)"
-      - name: Build Windows x64 portable and installer
-        run: npx --no-install electron-builder --win portable nsis --x64 --publish never --config.electronDist=node_modules/electron/dist
+      - name: Build Windows x64 portable and installer without publishing
+        env:
+          WWAXIS_CLOUD_ORIGIN: ${{ vars.WWAXIS_CLOUD_ORIGIN }}
+        run: npx --no-install electron-builder --win portable nsis --x64 --publish never --config tools/cloud-share-build.cjs --config.electronDist=node_modules/electron/dist
       - name: Archive the tagged source
         run: npm run dist:source -- --head
-      - uses: actions/upload-artifact@v4
+      - name: Verify source archive prefix, version and exclusions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = $env:VERSION
+          $zipPath = (Resolve-Path -LiteralPath "dist/WWAxis-$version-source.zip").Path
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $prefix = "WWAxis-$version-source/"
+            foreach ($entry in $zip.Entries) {
+              $name = $entry.FullName
+              if (-not $name.StartsWith($prefix, [System.StringComparison]::Ordinal)) {
+                throw "Source archive entry outside prefix ${prefix}: $name"
+              }
+              if ($name -match '(^|/)(examples/axes|server/data|node_modules|coverage|dist)/' -or
+                  $name -match '(^|/)\.env(\..*)?$' -or
+                  $name -match '(^|/)id_(rsa|ed25519|ecdsa)(\.pub)?$' -or
+                  $name -match '\.(log|pem|key|p12|pfx)$' -or
+                  $name -match '(^|/)test-output-.*\.txt$' -or
+                  $name -eq ($prefix + 'tests/perf/report.json')) {
+                throw "Source archive contains forbidden path: $name"
+              }
+            }
+            $pkgEntry = $zip.Entries | Where-Object { $_.FullName -eq ($prefix + 'package.json') } | Select-Object -First 1
+            if (-not $pkgEntry) { throw "Source archive is missing ${prefix}package.json" }
+            $reader = New-Object System.IO.StreamReader($pkgEntry.Open())
+            try { $sourcePkg = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+            if ($sourcePkg.version -ne $version) {
+              throw "Source archive version '$($sourcePkg.version)' does not match '$version'"
+            }
+            $notesEntry = $zip.Entries | Where-Object { $_.FullName -eq ($prefix + ".github/release-notes/$version.md") } | Select-Object -First 1
+            if (-not $notesEntry) { throw "Source archive is missing ${prefix}.github/release-notes/$version.md" }
+            Write-Host "Source archive verified: prefix, version and exclusions"
+          } finally {
+            $zip.Dispose()
+          }
+      - name: Verify artifacts, latest.yml, blockmap, update source and runtime modules
+        run: node tools/verify-update-artifacts.mjs artifacts --dist dist --version "${{ env.VERSION }}" --tag "${{ env.TAG }}" --commit "${{ env.SHA }}" --unpacked dist/win-unpacked --notes-source ".github/release-notes/${{ env.VERSION }}.md" --summary "$env:GITHUB_STEP_SUMMARY"
+      - name: Upload verified release files
+        uses: actions/upload-artifact@v4
         with:
           name: release-files
           path: |
-            dist/WWAxis-*-portable.exe
-            dist/WWAxis-*-setup.exe
-            dist/WWAxis-*-source.zip
+            dist/WWAxis-${{ needs.verify.outputs.version }}-setup.exe
+            dist/WWAxis-${{ needs.verify.outputs.version }}-setup.exe.blockmap
+            dist/WWAxis-${{ needs.verify.outputs.version }}-portable.exe
+            dist/WWAxis-${{ needs.verify.outputs.version }}-source.zip
+            dist/latest.yml
             dist/release-notes.md
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
 
   publish:
-    needs: build
+    name: Draft, verify and publish GitHub release
+    needs: [verify, build]
+    if: >-
+      github.event_name == 'push' &&
+      github.event.deleted != true &&
+      github.ref_type == 'tag' &&
+      github.ref == format('refs/tags/{0}', needs.verify.outputs.tag) &&
+      needs.verify.outputs.publish == 'true' &&
+      needs.build.result == 'success' &&
+      github.repository == 'QGPHST/wuthering-waves-axis'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      TAG: ${{ needs.verify.outputs.tag }}
+      SHA: ${{ needs.verify.outputs.sha }}
+      REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-files
-      - name: Publish release with all three downloads
+      - name: Refuse to modify any existing release for this tag
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${RELEASE_TAG#v}"
-          files=("WWAxis-$version-setup.exe" "WWAxis-$version-portable.exe" "WWAxis-$version-source.zip")
-          for file in "${files[@]}" release-notes.md; do test -s "$file"; done
-          sha256sum "${files[@]}"
-          gh release create "$RELEASE_TAG" "${files[@]}" --verify-tag --latest \
-            --repo "$GITHUB_REPOSITORY" --title "鸣潮可视化排轴器 $RELEASE_TAG" --notes-file release-notes.md
+          set -euo pipefail
+          existing="$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)"
+          if [ -n "$existing" ]; then
+            echo "::error::A release for $TAG already exists (id=$existing); refusing to overwrite published or draft releases"
+            exit 1
+          fi
+      - name: Check out the verified commit with tags
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install offline verification dependencies
+        run: npm ci --ignore-scripts --omit=optional
+      - name: Re-verify checked-out commit and remote tag target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::Checked-out commit $head does not match verified SHA $SHA"
+            exit 1
+          fi
+          tag_sha="$(gh api "repos/$REPO/commits/$TAG" --jq .sha)"
+          if [ "$tag_sha" != "$SHA" ]; then
+            echo "::error::Remote tag $TAG points to $tag_sha, expected $SHA"
+            exit 1
+          fi
+      - name: Download verified release files artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-files
+          path: release
+      - name: Re-verify downloaded artifacts before upload
+        run: node tools/verify-update-artifacts.mjs artifacts --dist release --version "$VERSION" --tag "$TAG" --commit "$SHA" --notes-source ".github/release-notes/$VERSION.md" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Create draft release and upload all assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release_json="$(gh api --method POST "repos/$REPO/releases" \
+            -f tag_name="$TAG" \
+            -f target_commitish="$SHA" \
+            -f name="鸣潮可视化排轴器 $TAG" \
+            -f body="$(cat release/release-notes.md)" \
+            -F draft=true -F prerelease=false)"
+          release_id="$(printf '%s' "$release_json" | node -e '
+            let raw = "";
+            process.stdin.on("data", chunk => { raw += chunk; });
+            process.stdin.on("end", () => {
+              const release = JSON.parse(raw);
+              const tag = process.argv[1];
+              if (release.draft !== true || release.tag_name !== tag || !Number.isInteger(release.id)) {
+                console.error("Draft release response validation failed");
+                process.exit(1);
+              }
+              process.stdout.write(String(release.id));
+            });
+          ' "$TAG")"
+          if ! printf '%s' "$release_id" | grep -Eq '^[0-9]+$'; then
+            echo "::error::Could not determine draft release id"
+            exit 1
+          fi
+          echo "RELEASE_ID=$release_id" >> "$GITHUB_ENV"
+          assets=(
+            "WWAxis-$VERSION-setup.exe"
+            "WWAxis-$VERSION-setup.exe.blockmap"
+            "WWAxis-$VERSION-portable.exe"
+            "WWAxis-$VERSION-source.zip"
+            "latest.yml"
+          )
+          for name in "${assets[@]}"; do
+            curl --fail-with-body --silent --show-error \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@release/$name" \
+              "https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$name" >/dev/null
+            echo "Uploaded $name to draft release $release_id"
+          done
+      - name: Verify uploaded draft assets before making the release public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases/$RELEASE_ID" > draft-release.json
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const version = process.env.VERSION;
+          const tag = process.env.TAG;
+          const repo = process.env.REPO;
+          const release = JSON.parse(fs.readFileSync('draft-release.json', 'utf8'));
+          const expected = [
+            `WWAxis-${version}-setup.exe`,
+            `WWAxis-${version}-setup.exe.blockmap`,
+            `WWAxis-${version}-portable.exe`,
+            `WWAxis-${version}-source.zip`,
+            'latest.yml'
+          ];
+          const errors = [];
+          if (release.draft !== true) errors.push('release is not a draft');
+          if (release.prerelease !== false) errors.push('release must not be a prerelease');
+          if (release.tag_name !== tag) errors.push(`tag_name ${release.tag_name} != ${tag}`);
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          const names = assets.map(asset => asset.name).sort();
+          const expectedSorted = expected.slice().sort();
+          if (JSON.stringify(names) !== JSON.stringify(expectedSorted)) {
+            errors.push(`asset list mismatch: [${names.join(', ')}]`);
+          }
+          for (const name of expected) {
+            const asset = assets.find(item => item.name === name);
+            if (!asset) continue;
+            if (asset.state !== 'uploaded') errors.push(`${name} state is ${asset.state}`);
+            const local = fs.readFileSync(`release/${name}`);
+            if (asset.size !== local.length) {
+              errors.push(`${name} remote size ${asset.size} != local size ${local.length}`);
+            }
+            const localDigest = 'sha256:' + crypto.createHash('sha256').update(local).digest('hex');
+            if (asset.digest !== localDigest) errors.push(`${name} missing or incorrect digest`);
+            const downloadUrl = typeof asset.browser_download_url === 'string' ? asset.browser_download_url : '';
+            if (!downloadUrl.startsWith(`https://github.com/${repo}/releases/download/`)) {
+              errors.push(`${name} unexpected download host: ${downloadUrl}`);
+            }
+          }
+          if (errors.length) {
+            for (const message of errors) console.error(`::error::${message}`);
+            console.error('Draft verification failed; the release stays invisible as a draft');
+            process.exit(1);
+          }
+          console.log(`Draft release ${release.id} verified: ${expected.length} assets match local sizes${assets.every(a => a.digest) ? ' and SHA-256 digests' : ''}`);
+          NODE
+      - name: Publish verified draft as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method PATCH "repos/$REPO/releases/$RELEASE_ID" \
+            -F draft=false -F prerelease=false -f make_latest=true > publish-response.json
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const tag = process.env.TAG;
+          const repo = process.env.REPO;
+          const release = JSON.parse(fs.readFileSync('publish-response.json', 'utf8'));
+          const errors = [];
+          if (release.draft !== false) errors.push('release is still draft');
+          if (release.prerelease !== false) errors.push('release is prerelease');
+          if (release.tag_name !== tag) errors.push(`tag_name ${release.tag_name} != ${tag}`);
+          const expectedUrl = `https://github.com/${repo}/releases/tag/${tag}`;
+          if (release.html_url !== expectedUrl) errors.push(`html_url ${release.html_url} != ${expectedUrl}`);
+          if (release.assets && release.assets.length !== 5) errors.push(`asset count ${release.assets.length} != 5`);
+          if (errors.length) {
+            for (const message of errors) console.error(`::error::${message}`);
+            process.exit(1);
+          }
+          console.log(`Published ${release.html_url}`);
+          NODE
+          latest_tag="$(gh api "repos/$REPO/releases/latest" --jq .tag_name)"
+          if [ "$latest_tag" != "$TAG" ]; then
+            echo "::error::Latest release is $latest_tag, expected $TAG"
+            exit 1
+          fi
+          echo "Release $TAG is public and marked latest"

@@ -92,12 +92,14 @@
   // 轴 / 轨道重建后只翻译会变化的节点; 中文模式直接跳过, 不再整树扫描 document.body
   function applyCurrentText() {
     if (typeof I18n === 'undefined' || I18n.getLang() !== 'en') return;
-    [els.track, els.pointerLabel, els.compactKey, els.phaseChip, els.playStatus, els.emptyHint, els.axisName]
+    [els.track, els.pointerLabel, els.compactKey, els.phaseChip, els.playStatus, els.emptyHint,
+      els.axisName, els.headChar, els.headAction, els.headNext, document.getElementById('adjust-panel')]
       .forEach(el => { if (el) I18n.apply(el); });
   }
 
   async function boot() {
     if (typeof I18n !== 'undefined') I18n.init();
+    if (typeof OverlayRoleMotion !== 'undefined') OverlayRoleMotion.init();
     OverlayCore.applyUiScale();
     OverlayEditBar.bindControls();
     OverlayEditBar.updateSoundButton();
@@ -117,6 +119,9 @@
       if (typeof window.overlayAPI.onLanguage === 'function') {
         window.overlayAPI.onLanguage(lang => {
           I18n.setLang(lang);
+          if (typeof OverlayRender !== 'undefined' && OverlayRender.updateHead) OverlayRender.updateHead();
+          if (typeof OverlayPlay !== 'undefined' && OverlayPlay.updateChrome) OverlayPlay.updateChrome();
+          if (typeof OverlayPlay !== 'undefined' && OverlayPlay.updateStatusPill) OverlayPlay.updateStatusPill();
         });
       }
       if (typeof window.overlayAPI.onIconStyle === 'function') {

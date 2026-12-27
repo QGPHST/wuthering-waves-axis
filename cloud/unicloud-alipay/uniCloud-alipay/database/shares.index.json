@@ -1,0 +1,28 @@
+[
+  {
+    "IndexName": "uniq_code",
+    "MgoKeySchema": {
+      "MgoIndexKeys": [
+        {
+          "Name": "code",
+          "Direction": "1",
+          "Type": "varchar"
+        }
+      ],
+      "MgoIsUnique": true
+    }
+  },
+  {
+    "IndexName": "idx_expires_at",
+    "MgoKeySchema": {
+      "MgoIndexKeys": [
+        {
+          "Name": "expires_at",
+          "Direction": "1",
+          "Type": "long"
+        }
+      ],
+      "MgoIsUnique": false
+    }
+  }
+]

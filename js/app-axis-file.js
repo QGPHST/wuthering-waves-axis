@@ -45,7 +45,7 @@ const AppAxisFile = (function () {
   }
 
   function importAxisFromText(text, source) {
-    const result = AxisFile.parse(text);
+    const result = AxisFile.parse(text, { allowMissing: true });
     if (!result.ok) {
       AppShell.alertDialog(`导入失败（${source}）\n\n` + result.errors.join('\n'));
       return false;
@@ -56,6 +56,7 @@ const AppAxisFile = (function () {
     ctx.closeModal(ctx.els.modalImport);
 
     const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+    if (result.missing.length) warnings.push(I18n.t('缺少角色包，已保留原槽位和步骤：{ids}', { ids: result.missing.join(', ') }));
     AppShell.alertDialog(`已导入「${axis.name}」${result.migrated ? '（旧版已升级到 v4）' : ''}\n` +
       `${axis.team.length} 人 · 启动 ${axis.startupSteps.length} 步 ×1 · 循环 ${axis.loopSteps.length} 步 ↻` +
       (warnings.length ? '\n\n' + warnings.join('\n') : ''));
@@ -84,6 +85,7 @@ const AppAxisFile = (function () {
 
   function loadAxisIntoEditor(axisData) {
     const axis = AxisFile.create({
+      version: axisData.version,
       name: axisData.name,
       team: axisData.team,
       startupSteps: axisData.startupSteps,
@@ -103,7 +105,7 @@ const AppAxisFile = (function () {
 
   async function saveAxisFile(axisFile, options) {
     const opts = options && typeof options === 'object' ? options : {};
-    const check = AxisFile.validate(axisFile);
+    const check = AxisFile.validate(axisFile, { allowMissing: true });
     if (!check.ok) {
       AppShell.alertDialog('这条轴暂时无法导出:\n\n' + check.errors.join('\n'));
       return false;
@@ -166,6 +168,7 @@ const AppAxisFile = (function () {
 
   async function exportAxisData(axisData) {
     const axis = AxisFile.create({
+      version: axisData.version,
       name: axisData.name,
       team: axisData.team,
       startupSteps: axisData.startupSteps,

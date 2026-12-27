@@ -1,0 +1,83 @@
+[
+  {
+    "mode": "virtual",
+    "electron": "45.7.0",
+    "checks": [
+      "ASAR native module + SDL3 3.4.22",
+      "background hint active",
+      "two virtual devices enumerated",
+      "inactive window and second pad isolated",
+      "direction + skill, no repeat while held",
+      "LB + west consumes one action even when LB released first",
+      "analog trigger hysteresis",
+      "short tap cannot complete a heavy attack",
+      "held west completes only the heavy attack",
+      "hidden window still advances AxisRuntime",
+      "disconnect pauses at same step",
+      "reconnect baseline ignores already held key",
+      "virtual devices released"
+    ],
+    "initialDevices": 0,
+    "timer": {
+      "samples": 125,
+      "requestedMs": 8,
+      "actualHz": 118,
+      "p95GapMs": 9.11
+    },
+    "privateDeltaMB": 9.48
+  },
+  {
+    "mode": "virtual",
+    "electron": "45.7.0",
+    "checks": [
+      "ASAR native module + SDL3 3.4.22",
+      "background hint active",
+      "two virtual devices enumerated",
+      "inactive window and second pad isolated",
+      "direction + skill, no repeat while held",
+      "LB + west consumes one action even when LB released first",
+      "analog trigger hysteresis",
+      "short tap cannot complete a heavy attack",
+      "held west completes only the heavy attack",
+      "hidden window still advances AxisRuntime",
+      "disconnect pauses at same step",
+      "reconnect baseline ignores already held key",
+      "virtual devices released"
+    ],
+    "initialDevices": 0,
+    "timer": {
+      "samples": 125,
+      "requestedMs": 8,
+      "actualHz": 119,
+      "p95GapMs": 9.08
+    },
+    "privateDeltaMB": 9.31
+  },
+  {
+    "mode": "virtual",
+    "electron": "45.7.0",
+    "checks": [
+      "ASAR native module + SDL3 3.4.22",
+      "background hint active",
+      "two virtual devices enumerated",
+      "inactive window and second pad isolated",
+      "direction + skill, no repeat while held",
+      "LB + west consumes one action even when LB released first",
+      "analog trigger hysteresis",
+      "short tap cannot complete a heavy attack",
+      "held west completes only the heavy attack",
+      "hidden window still advances AxisRuntime",
+      "disconnect pauses at same step",
+      "reconnect baseline ignores already held key",
+      "virtual devices released"
+    ],
+    "initialDevices": 0,
+    "timer": {
+      "samples": 125,
+      "requestedMs": 8,
+      "actualHz": 118,
+      "p95GapMs": 9.19
+    },
+    "privateDeltaMB": 9.17
+  }
+]

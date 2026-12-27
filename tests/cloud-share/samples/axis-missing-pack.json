@@ -1,0 +1,27 @@
+{
+  "name": "合成 · 缺包",
+  "team": [
+    "yinlin"
+  ],
+  "startupSteps": [
+    {
+      "type": "switch",
+      "to": "yinlin"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance"
+    },
+    {
+      "type": "skill",
+      "charId": "custom-pack-x",
+      "action": "normal",
+      "hint": "未安装角色"
+    }
+  ],
+  "iconStyle": "game",
+  "loop": true
+}

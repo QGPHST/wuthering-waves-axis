@@ -1,0 +1,21 @@
+{
+  "name": "wwaxis-share",
+  "version": "1.0.0",
+  "description": "WWAxis 1.1.0 支付宝云分享接口",
+  "main": "index.js",
+  "private": true,
+  "cloudfunction-config": {
+    "concurrency": 1,
+    "memorySize": 512,
+    "timeout": 20,
+    "runtime": "Nodejs18",
+    "path": "/v1/shares",
+    "triggers": [
+      {
+        "name": "shareCleanup",
+        "type": "timer",
+        "config": "0 17 */6 * * * *"
+      }
+    ]
+  }
+}

@@ -2,10 +2,10 @@
  * 鸣潮可视化排轴器 · 操作录制入口（主窗口）
  *
  * 流程:
- *   轴编辑面板「记录操作」→ 确认当前配队并选择起始角色
+ *   工作区「记录操作」→ 确认当前配队并选择起始角色
  *   → 主进程打开悬浮窗并启动只读监听
  *   → 玩家在游戏中操作，悬浮窗实时显示当前角色与最近步骤
- *   → 停止后主窗口用录到的步骤生成轴，并打开轴编辑面板继续完善
+ *   → 停止后主窗口用录到的步骤生成轴，并进入工作区继续完善
  *
  * 依赖: window.wwDesktop（recordStart / recordStop / onRecordDone）、
  *       Timeline（判断当前轴是否为空）、AppShell 弹窗与 Toast
@@ -96,8 +96,8 @@ const AppRecorder = (function () {
     btn.classList.toggle('recording', running);
     btn.innerHTML = `<span class="ui-ico" data-ui="${running ? 'pause' : 'target'}"></span>${running ? '停止记录' : '记录操作'}`;
     btn.title = running
-      ? '停止记录并生成轴'
-      : '打开悬浮窗记录游戏中的按键并生成轴';
+      ? '停止记录并生成轴（也可按 F9 或点击悬浮窗停止）'
+      : '打开悬浮窗记录游戏中的按键（支持键鼠与手柄）并生成轴';
   }
 
   async function start() {
@@ -143,8 +143,8 @@ const AppRecorder = (function () {
 
     setRecording(true);
     ctx.toast(startSlot
-      ? `已开始记录：从 ${startSlot} 号位角色开始`
-      : '已开始记录：先在游戏里按 1 / 2 / 3 选择起始角色');
+      ? `已开始记录：从 ${startSlot} 号位角色开始；F9 或悬浮窗「停止记录」结束`
+      : '已开始记录：先按键鼠 1 / 2 / 3 或手柄切人键选择起始角色；F9 或悬浮窗「停止记录」结束');
   }
 
   async function stop() {
@@ -167,7 +167,7 @@ const AppRecorder = (function () {
       return;
     }
     ctx.applyRecordedSteps(result.steps);
-    ctx.toast(`已生成 ${result.steps.length} 步：可在轴编辑面板修改，右键步骤可「从该步拆分」`);
+    ctx.toast(`已生成 ${result.steps.length} 步：可在工作区继续调整，右键步骤可「从该步拆分」`);
   }
 
   // 悬浮窗被关闭 / 取消录制时主窗口收不到 record:done，用状态查询兜底

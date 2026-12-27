@@ -1,0 +1,47 @@
+{
+  "version": "1.1.0",
+  "environment": "host + Win11-Codex, isolated filesystem transport to local workerd/D1",
+  "runs": [
+    {
+      "mode": "out",
+      "vm": false,
+      "started": true,
+      "bridged": true,
+      "stage": "share-cloud-confirm",
+      "created": true,
+      "status": "ok"
+    },
+    {
+      "mode": "guest",
+      "vm": true,
+      "started": true,
+      "bridged": true,
+      "stage": "import-confirm",
+      "created": true,
+      "draft": true,
+      "steps": 200,
+      "fields": true,
+      "status": "ok"
+    },
+    {
+      "mode": "back",
+      "vm": false,
+      "started": true,
+      "bridged": true,
+      "stage": "import-confirm",
+      "draft": true,
+      "steps": 1,
+      "fields": true,
+      "status": "ok"
+    }
+  ],
+  "requests": [
+    "POST 201",
+    "POST 201",
+    "GET 200",
+    "GET 200",
+    "GET 200",
+    "GET 200"
+  ],
+  "publicHttps": "timeout"
+}

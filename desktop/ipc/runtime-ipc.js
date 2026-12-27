@@ -9,6 +9,21 @@ module.exports = function registerRuntimeIpc(ctx) {
     saveMouseSwitch, currentMouseSwitch
   } = ctx;
 
+  ipcMain.handle('gamepad:request', (event, action, value) => {
+    const main = Windows.getMainWindow()?.webContents;
+    if (!main || event.sender !== main || event.senderFrame !== main.mainFrame) throw new Error('仅允许主窗口设置手柄');
+    switch (action) {
+      case 'getState': return ctx.pad.rescan();
+      case 'getDisplayState': return ctx.pad.displayState();
+      case 'selectDevice': return ctx.pad.selectDevice(value);
+      case 'save': return ctx.pad.save(value);
+      case 'startTest': return ctx.pad.startTest();
+      case 'stopTest': return ctx.pad.stopTest();
+      case 'closePanel': return ctx.pad.closePanel();
+      default: throw new Error('不支持的手柄操作');
+    }
+  });
+
   ipcMain.handle('runtime:control', (_event, action, value) => handleRuntimeControl(action, value));
 
   ipcMain.handle('runtime:status', () => Object.assign({}, runtime.snapshot(), {

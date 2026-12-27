@@ -161,6 +161,11 @@ async function main() {
     const malformed = await request(port, { path: '/%E0%A4%A' });
     check('非法 URL 返回 400', malformed.status === 400, 'status=' + malformed.status);
 
+    for (const file of ['index.html', 'guide.css', 'guide.js']) {
+      const page = await request(port, { path: '/guide/' + file });
+      check('离线文档静态服务 ' + file, page.status === 200 && page.body.length > 100);
+    }
+
     console.log('\n版本与 v4 分享字段');
 
     const pkgVersion = require(path.join(ROOT, 'package.json')).version;
@@ -169,10 +174,11 @@ async function main() {
       healthBody.version + ' != ' + pkgVersion);
 
     const postBody = JSON.stringify({
+      iconStyle: 'action',
       name: 'v4-test',
-      team: ['a', 'b'],
+      team: ['zani', 'sanhua', 'shorekeeper'],
       startupSteps: [],
-      loopSteps: [],
+      loopSteps: [{ type: 'skill', charId: 'zani', action: 'normal', variant: 'enhanced-normal1' }],
       settings: { timeoutSec: 5 },
       variables: { s: 3 },
       conditions: [{ name: 'c', var: 's', op: 'eq', value: 3 }],
@@ -190,6 +196,8 @@ async function main() {
       check('分享码为 6 位大写字母数字', /^[A-Z0-9]{6}$/.test(share.code || ''), String(share.code));
       const got = await request(port, { path: '/api/shares/' + share.code });
       const data = JSON.parse(got.body).data || {};
+      check('六位分享码保留形态', data.loopSteps?.[0]?.variant === 'enhanced-normal1', got.body);
+      check('六位分享码保留图标风格', data.iconStyle === 'action', got.body);
       check('分享保留 v4 字段',
         JSON.stringify(data.variables) === JSON.stringify({ s: 3 }) &&
         Array.isArray(data.conditions) && data.conditions.length === 1 &&

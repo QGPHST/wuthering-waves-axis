@@ -22,6 +22,18 @@ const AppAxisIO = (function () {
       getTeam: ctx.getTeam,
       getAxisData: currentAxisData
     });
+    if (typeof AppCloudShare !== 'undefined') {
+      AppCloudShare.init({
+        els: ctx.els,
+        openModal: ctx.openModal,
+        closeModal: ctx.closeModal,
+        toast: ctx.toast,
+        getIconStyle: () => (typeof getIconStyle === 'function' ? getIconStyle() : ''),
+        exportAxisFile: axis => exportAxisData(axis),
+        applyImportedData,
+        updateBackendStatus: ctx.updateBackendStatus
+      });
+    }
   }
 
   // 当前编辑器内容 → .wwaxis 数据（启动轴 + 循环轴 + v4 元数据）
@@ -124,7 +136,14 @@ const AppAxisIO = (function () {
 
     sharePayload = currentAxisData();
     if (!sharePayload) return;
+    const check = AxisFile.validate(sharePayload, { allowMissing: true });
+    if (!check.ok) {
+      sharePayload = null;
+      AppShell.alertDialog('轴数据校验失败: ' + check.errors.slice(0, 3).join('；'));
+      return;
+    }
 
+    if (typeof AppCloudShare !== 'undefined' && AppCloudShare.openShare(sharePayload)) return;
     ctx.els.shareOutput.value = '';
     ctx.els.shareStatus.textContent = '选择一种分享方式（启动轴 + 循环轴一起分享）';
     ctx.openModal(ctx.els.modalShare);
@@ -140,7 +159,8 @@ const AppAxisIO = (function () {
       variables: sharePayload.variables,
       conditions: sharePayload.conditions,
       loopCount: sharePayload.loopCount,
-      loop: sharePayload.loop
+      loop: sharePayload.loop,
+      iconStyle: typeof getIconStyle === 'function' ? getIconStyle() : ''
     });
     ctx.els.shareOutput.value = url;
     ctx.els.shareStatus.textContent = '哈希链接已生成（离线可用，包含双段轴）';
@@ -157,7 +177,10 @@ const AppAxisIO = (function () {
     }
 
     try {
-      const code = await Api.createShare(sharePayload);
+      const code = await Api.createShare({
+        ...sharePayload,
+        iconStyle: typeof getIconStyle === 'function' ? getIconStyle() : ''
+      });
       ctx.els.shareOutput.value = code;
       ctx.els.shareStatus.textContent = '6 位分享码已生成（需要同一后端环境）';
     } catch (err) {
@@ -289,6 +312,7 @@ const AppAxisIO = (function () {
   /* ---------- 导入：链接 / 分享码 / 轴文件 ---------- */
 
   function openImportDialog() {
+    if (typeof AppCloudShare !== 'undefined' && AppCloudShare.openImport()) return;
     ctx.els.modalImportInput.value = '';
     if (ctx.els.importFileInput) ctx.els.importFileInput.value = '';
     ctx.openModal(ctx.els.modalImport);
@@ -296,7 +320,8 @@ const AppAxisIO = (function () {
   }
 
   async function doImport() {
-    const raw = ctx.els.modalImportInput.value.trim();
+    const liveInput = document.getElementById('import-input');
+    const raw = String((liveInput ? liveInput.value : ctx.els.modalImportInput.value) || '').trim();
     if (!raw) return;
 
     // 分支 1: JSON 文本（.wwaxis 文件内容）
@@ -326,10 +351,25 @@ const AppAxisIO = (function () {
     // 分支 3: 哈希链接 / base64
     const marked = raw.match(/wuthering-axis:([A-Za-z0-9+/=]+)/);
     const b64 = marked ? marked[1] : raw.replace(/\s+/g, '');
-    applyImportedData(Share.decodeAxis(b64));
+    return applyImportedData(Share.decodeAxis(b64));
   }
 
-  async function applyImportedData(data) {
+  // 分享链接携带发送时的图标风格；导入时同步，保证同一按键显示同一套图标
+  function applySharedIconStyle(data) {
+    const style = data && data.iconStyle;
+    if ((style !== 'game' && style !== 'action') ||
+        typeof getIconStyle !== 'function' || typeof setIconStyle !== 'function') return false;
+    if (getIconStyle() === style) return false;
+    setIconStyle(style);
+    const select = document.getElementById('set-icon-style');
+    if (select) select.value = style;
+    if (window.wwDesktop && typeof window.wwDesktop.setIconStyle === 'function') {
+      window.wwDesktop.setIconStyle(style).catch(() => {});
+    }
+    return true;
+  }
+
+  async function applyImportedData(data, options) {
     if (!data) {
       AppShell.alertDialog('链接解析失败,请检查格式是否正确');
       return false;
@@ -341,50 +381,25 @@ const AppAxisIO = (function () {
       return false;
     }
 
-    // 旧分享数据 → 补默认键位与耗时（steps 视为循环轴）
-    const axis = AxisFile.migrateShare(data);
-    const check = AxisFile.validate(axis);
+    // 先检查原始字段，再补默认值，避免被规范化掩盖无效动作、队员或切人目标。
+    const check = AxisFile.validate({
+      ...data, format: AxisFile.FORMAT, version: AxisFile.VERSION, name: data.name || '分享轴'
+    }, { allowMissing: true, legacyKeys: data.shareVersion < 3 });
     if (!check.ok) {
-      const onlyUnknownChars = check.errors.every(e => /未知角色|角色不存在|切人目标/.test(e));
-      if (!onlyUnknownChars) {
-        AppShell.alertDialog('轴数据校验失败: ' + check.errors.slice(0, 3).join('；'));
-        return false;
-      }
-    }
-
-    // 校验角色是否存在
-    const missing = axis.team.filter(id => !getChar(id));
-    const validTeam = axis.team.filter(id => getChar(id));
-
-    if (missing.length) {
-      const ok = await AppShell.confirmDialog(`有 ${missing.length} 个角色数据未找到,是否仍要导入?`, {
-        title: '导入轴',
-        okText: '仍要导入'
-      });
-      if (!ok) return false;
-      // 缺角色时移除引用它们的步骤，避免导入一份无法播放的轴
-      const prune = list => (Array.isArray(list) ? list : []).filter(step => {
-        if (!step || typeof step !== 'object') return false;
-        if (step.type === 'switch') return !!getChar(step.to);
-        if (step.type === 'skill') return !!getChar(step.charId);
-        return true;
-      });
-      axis.startupSteps = prune(axis.startupSteps);
-      axis.loopSteps = prune(axis.loopSteps);
-      if (!axis.startupSteps.length && !axis.loopSteps.length) {
-        AppShell.alertDialog('移除未知角色后的步骤后没有可导入的内容');
-        return false;
-      }
-    }
-
-    if (validTeam.length === 0) {
-      AppShell.alertDialog('链接中没有可识别的角色');
+      AppShell.alertDialog('轴数据校验失败: ' + check.errors.slice(0, 3).join('；'));
       return false;
     }
 
-    axis.team = validTeam;
-    ctx.applyAxis(axis);
+    if (check.missing.length && !(options && options.confirmedMissing)) {
+      const message = I18n.t('缺少角色包：{ids}。是否保留原槽位和全部步骤导入？', { ids: check.missing.join(', ') });
+      const ok = await AppShell.confirmDialog(message, { title: '导入轴', okText: '仍要导入' });
+      if (!ok) return false;
+    }
+
+    const styleChanged = applySharedIconStyle(data);
+    ctx.applyAxis(check.axis);
     ctx.closeModal(ctx.els.modalImport);
+    if (styleChanged) ctx.toast(I18n.t('已按分享者的图标风格显示'));
     return true;
   }
 
@@ -426,6 +441,7 @@ const AppAxisIO = (function () {
 
   function bindEvents() {
     const els = ctx.els;
+    if (typeof AppCloudShare !== 'undefined') AppCloudShare.bindEvents();
 
     els.btnSave.addEventListener('click', openSaveDialog);
     els.btnLib.addEventListener('click', openAxisLib);
@@ -511,6 +527,7 @@ const AppAxisIO = (function () {
     openAxisLib,
     openImportDialog,
     doImport,
+    applyImportedData,
     importFileObject,
     importAxisFromText,
     loadAxisIntoEditor,

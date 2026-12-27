@@ -1,0 +1,202 @@
+/* ============================================================
+ * 鸣潮可视化排轴器 · 悬浮窗角色色框 / 金色交接（O7）
+ *
+ * 结构:
+ *   .role-frames / .role-frame   完整模式角色分段色框、极简底部色条
+ *   .gold-handoff                滑动期间键帽金色连续交接（不改变角色色框）
+ *   mini-history                 极简模式左侧历史操作
+ *
+ * 颜色来自 data/constants.js 的属性色与角色代表色，只做轻量描边与低透明度底，
+ * 不使用大面积实色、霓虹外发光或彩虹渐变。
+ * ============================================================ */
+
+/* ---------- 角色分段装饰层（pointer-events: none） ---------- */
+
+.role-frames {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--overlay-content-alpha, 0.9);
+}
+
+.role-frames[hidden] { display: none !important; }
+
+.role-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 1.4px solid color-mix(in srgb, var(--role-ink, #9090a0) 62%, transparent);
+  border-radius: 15px;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--role-ink, #9090a0) 8%, transparent),
+      color-mix(in srgb, var(--role-ink, #9090a0) 3%, transparent));
+  box-shadow: inset 0 0 14px color-mix(in srgb, var(--role-ink, #9090a0) 5%, transparent);
+}
+
+.role-frame.is-current {
+  border-color: color-mix(in srgb, var(--role-ink, #9090a0) 88%, #ffffff 6%);
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--role-ink, #9090a0) 11%, transparent),
+      color-mix(in srgb, var(--role-ink, #9090a0) 4%, transparent));
+}
+
+.role-frame.is-history { filter: saturate(0.85) brightness(0.92); }
+
+/* 注释使用独立中性提示，不与角色操作合并 */
+.role-frame.is-note {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--role-ink, #9090a0) 42%, transparent);
+  background: color-mix(in srgb, var(--role-ink, #9090a0) 3%, transparent);
+}
+
+#overlay-root.gold-handoff .role-frame {
+  will-change: transform, width, opacity;
+}
+
+/* ---------- 滑动期间: 键帽金色在旧 / 新当前步之间连续交接 ---------- */
+
+#overlay-root.gold-handoff .step .keycap,
+#overlay-root.gold-handoff .step-ghost .keycap {
+  background-color: var(--ov-keycap-bg, rgba(10, 14, 24, 0.82));
+  background-image:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--gold-strong, #ffe6b9) var(--hot-pct, 0%), transparent),
+      color-mix(in srgb, var(--gold, #ffda93) var(--hot-pct, 0%), transparent));
+  border-color: color-mix(in srgb, #fff8e6 var(--hot-pct, 0%),
+    var(--ov-keycap-line, rgba(255, 255, 255, 0.12)));
+  box-shadow:
+    0 calc(6px * var(--hot, 0)) calc(14px * var(--hot, 0)) calc(-7px * var(--hot, 0))
+      rgba(232, 207, 155, calc(0.65 * var(--hot, 0)));
+  color: var(--ov-keycap-color, #eef1f6);
+}
+
+#overlay-root.gold-handoff .keycap.hot-ink {
+  color: var(--gold-ink, #1a1610);
+}
+
+/* 金色背景下把键帽图标让给文字，普通背景仍用原图标 */
+#overlay-root.gold-handoff .keycap.hot-ink:has(.keycap-ico) .keycap-ico { display: none; }
+#overlay-root.gold-handoff .keycap.hot-ink:has(.keycap-ico) .keycap-text { display: inline; }
+
+/* 重击: 金色画在整块「鼠标 + 长按」键帽组上，与普通键帽同时同速交接 */
+#overlay-root.gold-handoff[data-layout="track"] .heavy .step-key {
+  background-color: var(--ov-keycap-bg, rgba(10, 14, 24, 0.82));
+  background-image:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--gold-strong, #ffe6b9) var(--hot-pct, 0%), transparent),
+      color-mix(in srgb, var(--gold, #ffda93) var(--hot-pct, 0%), transparent));
+  color: var(--ov-keycap-color, #eef1f6);
+  border-radius: var(--ov-keycap-radius, 8px);
+}
+
+#overlay-root.gold-handoff[data-layout="track"] .heavy.hot-ink .step-key {
+  color: var(--gold-ink, #1a1610);
+}
+
+/* 手柄键帽: 整块（含组合键）按同一热值渐变，不拆成两个步骤 */
+#overlay-root.gold-handoff .keycap .gp-glyph {
+  color: var(--ov-keycap-color, var(--ink, #eef1f6));
+  --gp-key-bg: color-mix(in srgb, var(--gold-strong, #ffe6b9) var(--hot-pct, 0%),
+    var(--ov-keycap-bg, rgba(10, 14, 24, 0.82)));
+  --gp-key-line: color-mix(in srgb, #fff8e6 var(--hot-pct, 0%),
+    var(--ov-keycap-line, rgba(255, 255, 255, 0.16)));
+  --gp-ink: currentColor;
+  --gp-ink-dim: color-mix(in srgb, currentColor 48%, transparent);
+  --gp-a: color-mix(in srgb, currentColor var(--hot-pct, 0%), #6fd36a);
+  --gp-b: color-mix(in srgb, currentColor var(--hot-pct, 0%), #ff5c5c);
+  --gp-x: color-mix(in srgb, currentColor var(--hot-pct, 0%), #4ea8ff);
+  --gp-y: color-mix(in srgb, currentColor var(--hot-pct, 0%), #ffd23f);
+  --gp-tri: color-mix(in srgb, currentColor var(--hot-pct, 0%), #45d6a0);
+  --gp-cir: color-mix(in srgb, currentColor var(--hot-pct, 0%), #ff5f73);
+  --gp-cross: color-mix(in srgb, currentColor var(--hot-pct, 0%), #5fb0ff);
+  --gp-sq: color-mix(in srgb, currentColor var(--hot-pct, 0%), #ff7fd0);
+  --gp-hold-bg: color-mix(in srgb, var(--gold-ink, #1a1610) var(--hot-pct, 0%),
+    var(--gold, #ffda93));
+  --gp-hold-ink: color-mix(in srgb, var(--gold-strong, #ffe6b9) var(--hot-pct, 0%),
+    var(--gold-ink, #1a1610));
+}
+
+#overlay-root.gold-handoff .keycap.hot-ink .gp-glyph {
+  color: var(--gold-ink, #1a1610);
+}
+
+/* ---------- 极简模式: 底部 2–3px 角色色条 ---------- */
+
+/* 极简锁定态轨道会铺一层暗色底板，色条需在其上、步骤之下显示 */
+#overlay-root[data-layout="mini"] .role-frames {
+  z-index: 2;
+}
+
+#overlay-root[data-layout="mini"] .role-frame {
+  border: 0;
+  border-radius: 2px;
+  background: var(--role-ink, #9090a0);
+  box-shadow: none;
+}
+
+#overlay-root[data-layout="mini"] .role-frame.is-current {
+  background: color-mix(in srgb, var(--role-ink, #9090a0) 86%, #ffffff 14%);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--role-ink, #9090a0) 32%, transparent);
+}
+
+#overlay-root[data-layout="mini"] .role-frame.is-history {
+  background: color-mix(in srgb, var(--role-ink, #9090a0) 55%, transparent);
+}
+
+/* ---------- 极简模式: 左侧历史操作 ---------- */
+
+#overlay-root[data-layout="mini"] .step.mini-history {
+  opacity: 0.52;
+}
+
+#overlay-root[data-layout="mini"] .step.mini-history .keycap {
+  min-width: 24px;
+  max-width: 56px;
+  height: 22px;
+  padding: 0 5px;
+  font-size: calc(14px * var(--fs-scale));
+  border-radius: 6px;
+  background: var(--ov-keycap-bg, rgba(10, 14, 24, 0.82));
+  border-color: var(--ov-keycap-line, rgba(255, 255, 255, 0.12));
+  color: var(--ov-keycap-color, #eef1f6);
+}
+
+#overlay-root[data-layout="mini"] .step.mini-history .keycap-ico {
+  height: 15px;
+}
+
+#overlay-root[data-layout="mini"] .step.mini-history .step-art {
+  display: flex;
+  width: 19px;
+  height: 19px;
+  font-size: 9px;
+}
+
+#overlay-root[data-layout="mini"] .step.mini-history .art-face { display: block; }
+#overlay-root[data-layout="mini"] .step.mini-history.switch .art-face { display: block; }
+#overlay-root[data-layout="mini"] .step.mini-history .step-hold { font-size: 8px; }
+
+/* 极简当前步的角色头像保留属性色，历史头像弱化 */
+#overlay-root[data-layout="mini"] .step.mini-history .step-art {
+  border-color: color-mix(in srgb, var(--step-color, #8b7cf6) 45%, transparent);
+}
+
+/* ---------- 聚焦: 当前卡片保留香槟金键帽，同时带上角色属性色 ---------- */
+
+#overlay-root[data-layout="focus"] .step.locked,
+#overlay-root[data-layout="focus"] .step-ghost.arriving {
+  border-color: color-mix(in srgb, var(--step-glow, var(--gold, #ffda93)) 46%,
+    rgba(232, 207, 155, 0.78));
+}
+
+/* ---------- 临时隐藏 ---------- */
+
+#overlay-root.peek .role-frames {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}

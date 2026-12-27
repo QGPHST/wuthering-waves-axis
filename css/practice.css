@@ -1,0 +1,89 @@
+/* 工作区预览。保持模式按钮及分轨可见，底栏只在试播期间占位。 */
+#studio-follow > [hidden], #practice-strip[hidden],
+.app.pr-playing :is(.studio-history, .topbar-actions, #btn-overlay, #btn-overlay-edit),
+.app.pr-playing .page-editor :is(#step-edit, #skills-panel, #ae-selection-bar, #btn-add-note,
+  #btn-add-switch, .ae-search, [data-editor-panel], .tail-hint) { display: none !important; }
+#studio-follow [id^="practice-"] { -webkit-app-region: no-drag; }
+#practice-start span:first-child { color: var(--accent-hi); font-size: 11px; }
+.app.pr-playing .page-editor[data-layout="studio"] { --details-size: 0px; --roster-size: 0px; }
+.app.pr-playing .page-editor :is(.inspector, .sidebar) { display: none; }
+.app.pr-playing #practice-stop { background: #192737; border-color: #192737; color: white; }
+.app.pr-playing #practice-toggle { color: var(--accent-hi); }
+.app.pr-playing #timeline-container .tl-step { opacity: 1; }
+.app.pr-playing .pr-current { outline: 3px solid var(--pointer); outline-offset: 1px; }
+.app.pr-playing .timeline-container { scroll-behavior: auto; }
+#practice-strip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 15px;
+  padding: 16px 20px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #192737;
+  color: #f7fbff;
+  box-shadow: inset 0 0 0 1px #ffffff14;
+  container-type: inline-size;
+}
+.pr-info { flex: 1; display: grid; min-width: 0; gap: 3px; }
+.pr-info > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-info strong { font-size: 17px; }
+.pr-status, .pr-next { color: #bdd2e7; font-size: 12px; font-weight: 600; }
+.pr-status { font-variant-numeric: tabular-nums; }
+.pr-hint { color: #ffdb9d; font-size: 13px; }
+.pr-hint:empty { display: none; }
+.pr-now { max-width: 34%; }
+.pr-next, .pr-chip { display: flex; align-items: center; gap: 10px; }
+.pr-next { max-width: 46%; white-space: nowrap; }
+.pr-chip { min-width: 0; color: #fff; }
+.pr-chip img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+.pr-chip kbd {
+  line-height: 1.25;
+  font-family: inherit;
+  font-size: 21px;
+  font-weight: 750;
+  min-width: 42px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 8px 10px;
+  color: #182737;
+  background: #fff;
+  border-radius: 8px;
+  text-align: center;
+}
+.pr-next .pr-chip { gap: 6px; border: 1px solid #ffffff45; border-radius: 7px; padding: 6px 9px; }
+.pr-next img { width: 28px; height: 28px; }
+.pr-next kbd { min-width: 0; font-size: 14px; background: none; padding: 0; color: inherit; }
+.pr-meter { position: absolute; inset: auto 0 0; height: 4px; background: #ffffff21; }
+.pr-meter > div { height: 100%; background: #72e4d5; transform-origin: left; animation: pr-time linear both; }
+.pr-paused .pr-meter > div { animation-play-state: paused; }
+.pr-paused .pr-status { color: #ffdb9d; }
+@keyframes pr-time { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@container (max-width: 840px) {
+  .pr-now img { width: 39px; height: 39px; }
+  .pr-now kbd { font-size: 16px; }
+  .pr-info strong { font-size: 14px; }
+  .pr-next { gap: 6px; }
+  .pr-next .pr-chip { padding: 5px; }
+  .pr-next img { width: 22px; height: 22px; }
+}
+@container (max-width: 660px) {
+  .pr-next { font-size: 0; gap: 4px; }
+  .pr-chip img { display: none; }
+  .pr-next kbd { font-size: 11px; }
+  .pr-now kbd { font-size: 13px; }
+  .pr-status { font-size: 10px; }
+}
+@media (max-width: 980px) {
+  .app:has(.page-editor.active[data-layout="studio"]) .team-bar-name-input {
+    width: 96px;
+    padding-inline: 5px;
+    font-size: 15px;
+  }
+  .app.pr-playing #studio-name .team-bar-name-input { width: 24vw; }
+  #studio-follow #practice-start { padding-inline: 6px; }
+  #practice-start span:first-child { display: none; }
+  #practice-strip { padding: 12px; gap: 10px; }
+}

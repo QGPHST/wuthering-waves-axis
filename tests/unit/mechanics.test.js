@@ -54,7 +54,7 @@ const api = vm.runInContext(`({
   CHARACTERS, ANOMALY_APPLIERS, ANOMALY_EFFECTS, RESONANCE_BRANCHES,
   CONCERT_SYSTEM, HACK_SYSTEM, ANOMALY_AFTER_ULTIMATE,
   teamMechanics, charAnomalyEffect, charHasMark, charHasNote,
-  anomalyRequiresUltimate, getChar, Simulator
+  anomalyRequiresUltimate, getChar, Simulator, CharacterModes
 })`, sandbox);
 
 const { CHARACTERS, ANOMALY_APPLIERS, ANOMALY_EFFECTS, ANOMALY_AFTER_ULTIMATE,
@@ -153,6 +153,23 @@ const covered = new Set();
 CHARACTERS.forEach(c => { if (charAnomalyEffect(c)) covered.add(c.id); });
 eq('可施加异常的角色数与白名单一致', covered.size, applierIds.size);
 
+/* ---------- 锁暝不带电磁效应 ---------- */
+
+console.log('\n锁暝异常效应');
+const suoming = getChar('suoming');
+eq('锁暝标记 noAnomaly', suoming.noAnomaly, true);
+eq('锁暝 effects 为空', suoming.effects.length, 0);
+eq('锁暝不在电磁施加者白名单', ANOMALY_APPLIERS.electro.includes('suoming'), false);
+eq('锁暝不计入电磁异常持有者', names(holdersOf(['lili', 'xin', 'suoming'], 'electro')).join(), '心');
+const suomingSim = Simulator.simulate([
+  { type: 'skill', charId: 'suoming', action: 'resonance' },
+  { type: 'skill', charId: 'suoming', action: 'normal' },
+  { type: 'skill', charId: 'suoming', action: 'ultimate' }
+], ['lili', 'xin', 'suoming']);
+check('锁暝技能不叠电磁层数且无异常徽章',
+  suomingSim.snapshots.every(s => !s.effect && s.stacks.electro === undefined) &&
+  Object.keys(suomingSim.stacks).length === 0, JSON.stringify(suomingSim.stacks));
+
 /* ---------- 开大门槛（千咲 / 夏空） ---------- */
 
 console.log('\n异常效应开大门槛');
@@ -183,7 +200,54 @@ check('anomalyRequiresUltimate 只匹配千咲 / 夏空',
   !anomalyRequiresUltimate(getChar('cartethyia')),
   '判定与名单不一致');
 
-/* ---------- 汇总 ---------- */
+/* ---------- 轴级共鸣模态 ---------- */
+
+const modes = api.CharacterModes;
+const dual = ['xin', 'luosela', 'buling'];
+const defaults = modes.normalize({ xin: 'invalid', fake: 'echo' }, dual);
+eq('模态默认值按在队角色过滤', JSON.stringify(defaults), '{"xin":"concert","luosela":"glacio"}');
+const skillSteps = dual.map(charId => ({ type: 'skill', charId, action: 'normal' }));
+const dualSteps = skillSteps.concat(['xin', 'buling', 'xin', 'buling'].map(to => ({ type: 'switch', to })));
+const firstMode = api.Simulator.simulate(dualSteps, dual, defaults);
+const secondMode = api.Simulator.simulate(dualSteps, dual, { xin: 'electro', luosela: 'echo' });
+eq('同奏不叠电磁，卜灵仍可独立叠加', firstMode.snapshots[0].effect == null && firstMode.snapshots[2].effect.next === 1, true);
+eq('同奏仍会提示未放解放', firstMode.warnings.some(w => w.type === 'concert'), true);
+eq('电磁只叠电磁，不提示同奏', secondMode.snapshots[0].effect.name === '电磁' &&
+  !secondMode.warnings.some(w => w.type === 'concert'), true);
+eq('声骸模式不叠霜渐', firstMode.snapshots[1].effect.name === '霜渐' && secondMode.snapshots[1].effect == null, true);
+eq('角色资料与其他轴不受模态影响', api.getChar('xin').marks.includes('同奏') && !api.getChar('xin').noAnomaly, true);
+
+for (const [id, choices] of Object.entries({
+  aemeath: ['zhenxie', 'fusion'], denia: ['jixie', 'fusion'],
+  lynas: ['zhenxie', 'jixie'], anna: ['hengxie', 'zhenxie']
+})) {
+  const char = getChar(id);
+  const before = JSON.stringify(char);
+  eq(char.name + '默认和可选模态', modes.list(id).map(item => item.id).join(), choices.join());
+  eq(char.name + '不兼容值恢复默认', modes.normalize({ [id]: 'invalid' }, [id])[id], choices[0]);
+  for (const mode of choices) {
+    const projection = modes.effective(char, { [id]: mode });
+    const mech = teamMechanics([projection]);
+    const branches = ['zhenxie', 'jixie', 'hengxie'].filter(key => mech[key].length);
+    eq(char.name + '只保留当前响应 ' + mode, branches.join(), mode === 'fusion' ? '' : mode);
+    eq(char.name + '异常覆盖 ' + mode, mech.anomalies.fusion.holders.length, Number(mode === 'fusion'));
+  }
+  eq(char.name + '原始角色数据未变', JSON.stringify(char), before);
+}
+const pair = ['aemeath', 'denia'];
+const simulatePair = (aemeath, denia) => api.Simulator.simulate(
+  pair.map(charId => ({ type: 'skill', charId, action: 'normal' })), pair, { aemeath, denia });
+const conflict = simulatePair('zhenxie', 'jixie');
+eq('震谐与集谐冲突且不计聚爆', conflict.warnings.some(w => w.type === 'resonance') &&
+  conflict.snapshots.every(s => !s.effect), true);
+const mixed = simulatePair('fusion', 'jixie');
+eq('选聚爆后只叠加爱弥斯的聚爆并解除冲突', mixed.snapshots[0].effect.next === 1 &&
+  !mixed.snapshots[1].effect && !mixed.warnings.some(w => w.type === 'resonance'), true);
+eq('双聚爆共享同一计数', simulatePair('fusion', 'fusion').snapshots[1].effect.next, 2);
+eq('辅助响应不额外制造震谐集谐互斥', api.Simulator.simulate([], ['lynas', 'mornye', 'lucielle'],
+  { lynas: 'jixie' }).warnings.some(w => w.type === 'resonance'), false);
+eq('战斗变身和被动响应不显示共鸣模态开关',
+  ['cartethyia', 'feixue', 'phoebe', 'mornye', 'lucielle'].every(id => !modes.list(id).length), true);
 
 console.log('\n' + '-'.repeat(48));
 console.log(`机制判定单测: ${pass + fail} 项 · 通过 ${pass} · 失败 ${fail}`);

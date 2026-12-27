@@ -75,6 +75,9 @@ const AppTeams = (function () {
     };
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(next));
+      if (typeof UpdateData !== 'undefined' && UpdateData && typeof UpdateData.notifyWrite === 'function') {
+        UpdateData.notifyWrite(STORE_KEY);
+      }
       return true;
     } catch (e) {
       console.warn('[Teams] 保存失败:', e);

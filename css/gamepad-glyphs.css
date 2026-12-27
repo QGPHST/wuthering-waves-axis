@@ -1,0 +1,127 @@
+/* ============================================================
+ * 鸣潮可视化排轴器 · 手柄键帽（Xbox / PlayStation 公共样式）
+ *
+ * 与 js/gamepad-glyphs.js 配套，主窗口与悬浮窗共用同一份:
+ *   .gp-glyph            自包含键帽（圆角键帽本体 + 符号）
+ *   .gp-glyph.is-current 当前步骤金色高亮（沿用主题金色 / 强调色变量）
+ *   .gp-glyph.is-dim     前后步骤降亮（也可沿用外层步骤透明度）
+ *   .gp-glyph--compact   紧凑变体（render(pad, { compact: true }) 输出）
+ *   .gp-host             宿主复位：把旧 .keycap 外框让给键帽本体
+ *
+ * 主题变量带回退: --gold / --gold-strong / --gold-ink / --accent / --accent-hi /
+ *   --on-accent / --ov-keycap-bg / --ov-keycap-line / --ov-keycap-color /
+ *   --bg-elevated / --border-hi / --ink；浅色主题用 [data-theme-mode="light"]。
+ * ============================================================ */
+
+.gp-glyph {
+  display: inline-block;
+  height: var(--gp-size, calc(20px * var(--fs-scale, 1)));
+  width: auto;
+  vertical-align: middle;
+  flex: none;
+  overflow: visible;
+  color: var(--ov-keycap-color, var(--ink, #eef1f6));
+  --gp-key-bg: var(--ov-keycap-bg, var(--bg-elevated, rgba(10, 14, 24, 0.82)));
+  --gp-key-line: var(--ov-keycap-line, var(--border-hi, rgba(255, 255, 255, 0.16)));
+  --gp-ink: currentColor;
+  --gp-ink-dim: color-mix(in srgb, currentColor 48%, transparent);
+  --gp-a: #6fd36a;
+  --gp-b: #ff5c5c;
+  --gp-x: #4ea8ff;
+  --gp-y: #ffd23f;
+  --gp-tri: #45d6a0;
+  --gp-cir: #ff5f73;
+  --gp-cross: #5fb0ff;
+  --gp-sq: #ff7fd0;
+  --gp-gold: var(--gold, var(--accent, #ffda93));
+  --gp-gold-strong: var(--gold-strong, var(--accent-hi, #ffe6b9));
+  --gp-gold-ink: var(--gold-ink, var(--on-accent, #1a1610));
+  --gp-gold-line: rgba(255, 248, 230, 0.72);
+  --gp-hold-bg: var(--gp-gold);
+  --gp-hold-ink: var(--gp-gold-ink);
+}
+
+/* 浅色主题: 符号改用较深的同色系，白底上仍保持可读 */
+[data-theme-mode="light"] .gp-glyph {
+  --gp-a: #2f9e44;
+  --gp-b: #d9303e;
+  --gp-x: #1c6fd6;
+  --gp-y: #a86b00;
+  --gp-tri: #158f66;
+  --gp-cir: #d02f4c;
+  --gp-cross: #1c6fd6;
+  --gp-sq: #b8237f;
+}
+
+/* ---------- 键帽本体与符号 ---------- */
+
+.gp-glyph .gp-key {
+  fill: var(--gp-key-bg);
+  stroke: var(--gp-key-line);
+}
+.gp-glyph .gp-sym--xbox-a { stroke: var(--gp-a); }
+.gp-glyph .gp-sym--xbox-b { stroke: var(--gp-b); }
+.gp-glyph .gp-sym--xbox-x { stroke: var(--gp-x); }
+.gp-glyph .gp-sym--xbox-y { stroke: var(--gp-y); }
+.gp-glyph .gp-sym--ps-cross { stroke: var(--gp-cross); }
+.gp-glyph .gp-sym--ps-circle { stroke: var(--gp-cir); }
+.gp-glyph .gp-sym--ps-square { stroke: var(--gp-sq); }
+.gp-glyph .gp-sym--ps-triangle { stroke: var(--gp-tri); }
+.gp-glyph .gp-sym--menu { fill: var(--gp-ink); }
+.gp-glyph .gp-sym--view,
+.gp-glyph .gp-stick { stroke: var(--gp-ink); }
+.gp-glyph .gp-txt {
+  fill: var(--gp-ink);
+  font-family: var(--gp-font, "Bahnschrift", "Segoe UI", "Microsoft YaHei UI", sans-serif);
+}
+
+/* 十字键: 未激活方向弱化，当前方向填充前景色，方向小三角反色 */
+.gp-glyph .gp-dpad-base {
+  fill: var(--gp-ink-dim);
+  stroke: var(--gp-ink-dim);
+}
+.gp-glyph .gp-dpad-on { fill: var(--gp-ink); }
+.gp-glyph .gp-dpad-arrow { fill: var(--gp-key-bg); }
+
+/* 组合键加号与长按标记 */
+.gp-glyph .gp-plus { stroke: var(--gp-ink-dim); }
+.gp-glyph .gp-hold-bg {
+  fill: var(--gp-hold-bg);
+  stroke: var(--gp-key-bg);
+}
+.gp-glyph .gp-hold-dot { fill: var(--gp-hold-ink); }
+
+/* ---------- 状态 ---------- */
+
+.gp-glyph.is-current,
+.step.locked .gp-glyph,
+.step-ghost.arriving .gp-glyph {
+  color: var(--gp-gold-ink);
+  --gp-key-bg: var(--gp-gold-strong);
+  --gp-key-line: var(--gp-gold-line);
+  --gp-a: currentColor;
+  --gp-b: currentColor;
+  --gp-x: currentColor;
+  --gp-y: currentColor;
+  --gp-tri: currentColor;
+  --gp-cir: currentColor;
+  --gp-cross: currentColor;
+  --gp-sq: currentColor;
+  --gp-hold-bg: var(--gp-gold-ink);
+  --gp-hold-ink: var(--gp-gold-strong);
+}
+
+.gp-glyph.is-dim { filter: saturate(0.55) brightness(0.86); }
+
+/* 宿主复位: 配合 <div class="keycap gp-host"> 使用时去掉旧键帽外框 */
+.gp-host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  min-width: 0;
+  color: inherit;
+}

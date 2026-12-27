@@ -174,7 +174,7 @@ const AppFiles = (function () {
 
     const axis = ctx.getAxisData();
     if (!axis) return;
-    const check = AxisFile.validate(axis);
+    const check = AxisFile.validate(axis, { allowMissing: true });
     if (!check.ok) {
       AppShell.alertDialog('无法保存:\n\n' + check.errors.join('\n'));
       return;
@@ -214,7 +214,7 @@ const AppFiles = (function () {
 
     const axis = ctx.getAxisData();
     if (!axis) return;
-    const check = AxisFile.validate(axis);
+    const check = AxisFile.validate(axis, { allowMissing: true });
     if (!check.ok) {
       AppShell.alertDialog('无法保存:\n\n' + check.errors.join('\n'));
       return;

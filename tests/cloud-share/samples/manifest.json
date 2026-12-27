@@ -1,0 +1,209 @@
+{
+  "generator": "tests/cloud-share/build-samples.cjs",
+  "note": "全部为合成数据，经真实 js/share.js 与 js/axis-file.js 生成",
+  "boundaryFitLength": 78,
+  "boundaryOkEnvelopeBytes": 129697,
+  "boundaryOverEnvelopeBytes": 324897,
+  "entries": [
+    {
+      "file": "axis-basic.json",
+      "bytes": 1792,
+      "kind": "axis-json",
+      "description": "双段 + 中文批注 + 条件变量 + 形态 + 模态 + 图标风格",
+      "startup": 2,
+      "loop": 5
+    },
+    {
+      "file": "payload-basic.txt",
+      "bytes": 1048,
+      "kind": "share-payload",
+      "description": "双段 + 中文批注 + 条件变量 + 形态 + 模态 + 图标风格",
+      "startup": 2,
+      "loop": 5,
+      "payloadBytes": 1048
+    },
+    {
+      "file": "basic.wwaxis",
+      "bytes": 2003,
+      "kind": "wwaxis-file",
+      "description": ".wwaxis v4 文件往返样本"
+    },
+    {
+      "file": "axis-empty.json",
+      "bytes": 126,
+      "kind": "axis-json",
+      "description": "两段 0 步的空轴",
+      "startup": 0,
+      "loop": 0
+    },
+    {
+      "file": "payload-empty.txt",
+      "bytes": 64,
+      "kind": "share-payload",
+      "description": "两段 0 步的空轴",
+      "startup": 0,
+      "loop": 0,
+      "payloadBytes": 64
+    },
+    {
+      "file": "axis-one.json",
+      "bytes": 217,
+      "kind": "axis-json",
+      "description": "循环轴 1 步",
+      "startup": 0,
+      "loop": 1
+    },
+    {
+      "file": "payload-one.txt",
+      "bytes": 92,
+      "kind": "share-payload",
+      "description": "循环轴 1 步",
+      "startup": 0,
+      "loop": 1,
+      "payloadBytes": 92
+    },
+    {
+      "file": "axis-long-200.json",
+      "bytes": 27784,
+      "kind": "axis-json",
+      "description": "循环轴 200 步 + 中文批注",
+      "startup": 2,
+      "loop": 200
+    },
+    {
+      "file": "payload-long-200.txt",
+      "bytes": 14288,
+      "kind": "share-payload",
+      "description": "循环轴 200 步 + 中文批注",
+      "startup": 2,
+      "loop": 200,
+      "payloadBytes": 14288
+    },
+    {
+      "file": "long-200.wwaxis",
+      "bytes": 41184,
+      "kind": "wwaxis-file",
+      "description": "200 步 .wwaxis 文件"
+    },
+    {
+      "file": "axis-over-201.json",
+      "bytes": 27917,
+      "kind": "axis-json",
+      "description": "循环轴 201 步（超出云端与文件上限）",
+      "startup": 2,
+      "loop": 201
+    },
+    {
+      "file": "payload-over-201.txt",
+      "bytes": 14356,
+      "kind": "share-payload",
+      "description": "循环轴 201 步（超出云端与文件上限）",
+      "startup": 2,
+      "loop": 201,
+      "payloadBytes": 14356
+    },
+    {
+      "file": "modes.json",
+      "bytes": 3661,
+      "kind": "mode-set",
+      "description": "六名角色共鸣模态各自一条最小轴"
+    },
+    {
+      "file": "axis-dual-key.json",
+      "bytes": 746,
+      "kind": "axis-json",
+      "description": "双键数组、Ctrl 组合、右键换图形态",
+      "startup": 0,
+      "loop": 4
+    },
+    {
+      "file": "payload-dual-key.txt",
+      "bytes": 352,
+      "kind": "share-payload",
+      "description": "双键数组、Ctrl 组合、右键换图形态",
+      "startup": 0,
+      "loop": 4,
+      "payloadBytes": 352
+    },
+    {
+      "file": "axis-missing-pack.json",
+      "bytes": 421,
+      "kind": "axis-json",
+      "description": "含未安装角色 ID（队外技能）",
+      "startup": 1,
+      "loop": 2
+    },
+    {
+      "file": "payload-missing-pack.txt",
+      "bytes": 188,
+      "kind": "share-payload",
+      "description": "含未安装角色 ID（队外技能）",
+      "startup": 1,
+      "loop": 2,
+      "payloadBytes": 188
+    },
+    {
+      "file": "axis-special-text.json",
+      "bytes": 363,
+      "kind": "axis-json",
+      "description": "换行 / 制表 / emoji / 脚本样式文本",
+      "startup": 0,
+      "loop": 2
+    },
+    {
+      "file": "payload-special-text.txt",
+      "bytes": 244,
+      "kind": "share-payload",
+      "description": "换行 / 制表 / emoji / 脚本样式文本",
+      "startup": 0,
+      "loop": 2,
+      "payloadBytes": 244
+    },
+    {
+      "file": "payload-old-v1.txt",
+      "bytes": 92,
+      "kind": "legacy-payload",
+      "description": "v1 旧分享负载"
+    },
+    {
+      "file": "payload-old-v2.txt",
+      "bytes": 184,
+      "kind": "legacy-payload",
+      "description": "v2 旧分享负载"
+    },
+    {
+      "file": "axis-boundary-ok.json",
+      "bytes": 114546,
+      "kind": "axis-json",
+      "description": "128 KiB 边界内（每段 200 条中文注释，注释 78 字）",
+      "startup": 200,
+      "loop": 200
+    },
+    {
+      "file": "payload-boundary-ok.txt",
+      "bytes": 129672,
+      "kind": "share-payload",
+      "description": "128 KiB 边界内（每段 200 条中文注释，注释 78 字）",
+      "startup": 200,
+      "loop": 200,
+      "payloadBytes": 129672
+    },
+    {
+      "file": "axis-boundary-over.json",
+      "bytes": 260946,
+      "kind": "axis-json",
+      "description": "超过 128 KiB 信封上限",
+      "startup": 200,
+      "loop": 200
+    },
+    {
+      "file": "payload-boundary-over.txt",
+      "bytes": 324872,
+      "kind": "share-payload",
+      "description": "超过 128 KiB 信封上限",
+      "startup": 200,
+      "loop": 200,
+      "payloadBytes": 324872
+    }
+  ]
+}

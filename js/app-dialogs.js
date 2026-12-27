@@ -11,18 +11,73 @@ const AppDialogs = (function () {
   'use strict';
 
   let els = {};
-  let openModal = el => { if (el) el.classList.add('on'); };
-  let closeModal = el => { if (el) el.classList.remove('on'); };
-
   let dialogResolve = null;
   let dialogMode = 'alert';   // alert | confirm | prompt
   let dialogBound = false;
+  const modalStack = [];
+  let trapBound = false;
+
+  // 统一弹窗焦点：打开时进入弹窗、Tab 留在顶层弹窗内，关闭后回到触发入口
+  function focusable(root) {
+    return Array.from(root.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+      'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(node => node.offsetParent !== null || node === document.activeElement);
+  }
+
+  function openModal(el) {
+    if (!el || el.classList.contains('on')) return;
+    if (typeof SkillsBranches !== 'undefined') SkillsBranches.close();
+    modalStack.push({ el, opener: document.activeElement });
+    el.classList.add('on');
+    if (typeof requestAnimationFrame !== 'function') return;
+    requestAnimationFrame(() => {
+      if (!el.classList.contains('on') || el.contains(document.activeElement)) return;
+      const first = el.querySelector('[autofocus]') || el.querySelector('.modal-close') || focusable(el)[0];
+      if (first) first.focus({ preventScroll: true });
+    });
+  }
+
+  function closeModal(el) {
+    if (!el) return;
+    const wasOpen = el.classList.contains('on');
+    el.classList.remove('on');
+    if (!wasOpen) return;
+    const at = modalStack.findIndex(item => item.el === el);
+    const opener = at >= 0 ? modalStack.splice(at, 1)[0].opener : null;
+    const active = document.activeElement;
+    if (opener && opener.isConnected && typeof opener.focus === 'function' &&
+        (!active || active === document.body || el.contains(active))) {
+      try { opener.focus({ preventScroll: true }); } catch (err) { /* 触发入口已不可聚焦 */ }
+    }
+  }
+
+  function onModalTab(e) {
+    if (e.key !== 'Tab' || !modalStack.length) return;
+    while (modalStack.length && !modalStack[modalStack.length - 1].el.classList.contains('on')) modalStack.pop();
+    const top = modalStack[modalStack.length - 1];
+    if (!top) return;
+    const items = focusable(top.el);
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !top.el.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !top.el.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
 
   function init(bridge) {
     const ctx = bridge && typeof bridge === 'object' ? bridge : {};
     els = ctx.els || {};
-    if (typeof ctx.openModal === 'function') openModal = ctx.openModal;
-    if (typeof ctx.closeModal === 'function') closeModal = ctx.closeModal;
+    if (!trapBound && typeof document !== 'undefined') {
+      trapBound = true;
+      document.addEventListener('keydown', onModalTab, true);
+    }
   }
 
   function bindDialogEventsOnce() {
@@ -116,5 +171,5 @@ const AppDialogs = (function () {
     }, options || {}));
   }
 
-  return { init, show, confirm, alert, prompt, finish, isOpen };
+  return { init, show, confirm, alert, prompt, finish, isOpen, openModal, closeModal };
 })();

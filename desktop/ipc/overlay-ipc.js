@@ -59,11 +59,12 @@ module.exports = function registerOverlayIpc(ctx) {
   ipcMain.handle('overlay:set-compact', (_event, value) => Windows.setCompact(!!value));
   ipcMain.handle('overlay:set-scale', (_event, value) => Windows.setOverlayScale(value));
 
-  ipcMain.handle('overlay:close', () => {
+  function closeOverlay() {
     abortRecording();
     runtime.stop();
     return Windows.closeOverlay();
-  });
+  }
+  ipcMain.handle('overlay:close', closeOverlay);
 
   ipcMain.handle('overlay:status', () => Windows.getStatus());
 
@@ -190,4 +191,5 @@ module.exports = function registerOverlayIpc(ctx) {
     }
     return { ok, axis: Windows.getCurrentAxis(), fileName: result.fileName };
   });
+  return closeOverlay;
 };

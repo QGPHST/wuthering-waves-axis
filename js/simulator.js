@@ -4,9 +4,10 @@
  *
  * 模拟内容:
  *   - 每步耗时 → 总时长 (用于时间轴模式)
- *   - 变奏条: 在场积攒,切人时满变奏 → 协奏加强
+ *   - 变奏条: 在场积攒,切人时记录满变奏标记（供步骤卡徽章使用,不生成警告）
  *   - 异常效应层数: 技能按元素叠层,满层标记触发
  *   - 偏谐互斥: 队伍同时有震谐/集谐响应 → 警告
+ *   - 同奏提示: 同奏持有者第 2 次及以后切入后,最近连续两次切入的在场期间都未放共鸣解放(R),在切出这一步提示
  * ============================================================ */
 
 const Simulator = (function () {
@@ -44,29 +45,52 @@ const Simulator = (function () {
     ultimate:  3
   };
 
+  // 同奏判定：释放共鸣解放(R) 或 强化共鸣解放（如心的 enhanced-resonance，不计入共鸣解放冷却）
+  function isConcertUltimateStep(char, step) {
+    if (!char || !step || step.type !== 'skill' || step.charId !== char.id) return false;
+    if (step.action === 'ultimate') return true;
+    if (step.variant && typeof getExtraSkillIcon === 'function') {
+      const extra = getExtraSkillIcon(char.id, step.variant);
+      return !!(extra && extra.label === '强化共鸣解放');
+    }
+    return false;
+  }
+
   /* ---------- 主模拟 ---------- */
 
   // 本步自定义耗时优先（轴编辑面板可改），没填才用动作默认值
-  function stepDuration(step, fallback) {
-    const value = step && step.duration;
-    return Number.isFinite(value) ? Math.min(Math.max(value, 0), 60) : fallback;
+  function stepDuration(step) {
+    const duration = step.params?.duration ?? step.duration;
+    if (Number.isFinite(duration)) return Math.min(Math.max(duration, 0), 60);
+    if (step.type === 'switch' || step.type === 'note') return STEP_DURATION[step.type];
+    const fallback = ACTION_DURATION[step.action];
+    return Number.isFinite(fallback) ? fallback : 1;
   }
 
-  function simulate(steps, team) {
+  function simulate(steps, team, modes) {
+    const characters = new Map();
+    function resolve(id) {
+      if (!characters.has(id)) {
+        const char = getChar(id);
+        characters.set(id, modes ? CharacterModes.effective(char, modes) : char);
+      }
+      return characters.get(id);
+    }
     const snapshots = [];
     const warnings = [];
     const stacks = {};          // element -> 层数
     const triggeredCount = {};  // 满层触发次数
     const ultUsed = new Set();  // 已开大的角色: 千咲 / 夏空只在大招后施加异常
+    const concertState = new Map(); // 同奏持有者: { entries, usedUlt, lastUsedUlt, warned }
     let variation = 0;          // 当前在场角色变奏值 0-100
     let t = 0;
     let currentCharId = team[0] || null;
 
     // 队伍级: 偏谐互斥检测（与机制面板共用同一份判定）
-    const teamChars = (team || []).map(getChar).filter(Boolean);
+    const teamChars = (team || []).map(resolve).filter(Boolean);
     const mech = typeof teamMechanics === 'function' ? teamMechanics(teamChars) : null;
-    const zhenxieNames = mech ? mech.zhenxie.map(c => c.name) : [];
-    const jixieNames = mech ? mech.jixie.map(c => c.name) : [];
+    const zhenxieNames = mech ? mech.offsets.zhenxie.map(c => c.name) : [];
+    const jixieNames = mech ? mech.offsets.jixie.map(c => c.name) : [];
     if (zhenxieNames.length && jixieNames.length) {
       warnings.push({
         type: 'resonance',
@@ -75,7 +99,7 @@ const Simulator = (function () {
     }
 
     steps.forEach((s, i) => {
-      let duration = 0;
+      const duration = stepDuration(s);
       const snap = {
         index: i,
         start: t,
@@ -90,37 +114,46 @@ const Simulator = (function () {
       };
 
       if (s.type === 'switch') {
-        duration = stepDuration(s, STEP_DURATION.switch);
-        const target = getChar(s.to);
+        const target = resolve(s.to);
         const full = variation >= 99.5;
         snap.variationFull = full;
         snap.switchTo = s.to;
 
-        if (target && target.role === 'output' && !full) {
-          warnings.push({
-            type: 'variation',
-            step: i,
-            msg: `第 ${i + 1} 步切 ${target.name} 未满变奏,协奏技能不加成`
-          });
+        // 切出当前同奏持有者: 第 2 次及以后切入后，最近连续两次切入的在场期间都未放共鸣解放(R)，在切人这一步提示
+        const leaving = currentCharId ? resolve(currentCharId) : null;
+        if (leaving && (leaving.marks || []).includes('同奏')) {
+          const leavingState = concertState.get(leaving.id);
+          if (leavingState) {
+            if (leavingState.entries >= 2 && !leavingState.usedUlt &&
+                leavingState.lastUsedUlt === false && !leavingState.warned) {
+              leavingState.warned = true;
+              warnings.push({
+                type: 'concert',
+                step: i,
+                msg: `第 ${i + 1} 步切出 ${leaving.name} (同奏持有者) 前未放共鸣解放(R),放完再切人可让后续切人响应同奏`
+              });
+            }
+            leavingState.lastUsedUlt = leavingState.usedUlt;
+            leavingState.usedUlt = false;
+          }
         }
+
         if (target && (target.marks || []).includes('同奏')) {
-          warnings.push({
-            type: 'concert',
-            step: i,
-            msg: `第 ${i + 1} 步切入 ${target.name} (同奏持有者),放完 Q 可让后续切人响应同奏`
-          });
+          const state = concertState.get(target.id) ||
+            { entries: 0, usedUlt: false, lastUsedUlt: null, warned: false };
+          state.entries += 1;
+          state.usedUlt = false;
+          concertState.set(target.id, state);
         }
 
         variation = 0;
         currentCharId = s.to;
 
       } else if (s.type === 'note') {
-        duration = stepDuration(s, STEP_DURATION.note);
         currentCharId = s.to || currentCharId;
 
       } else {
-        const char = getChar(s.charId);
-        duration = stepDuration(s, ACTION_DURATION[s.action] || 1);
+        const char = resolve(s.charId);
 
         // noAnomaly: 只打属性直伤、不施加异常效应的角色；闪避等动作也不叠层
         // 千咲 / 夏空: 开大前的技能不叠层（大招本身也不叠，从下一步开始生效）
@@ -148,6 +181,12 @@ const Simulator = (function () {
           }
         }
         if (char && s.action === 'ultimate') ultUsed.add(char.id);
+        if (char && (char.marks || []).includes('同奏') && isConcertUltimateStep(char, s)) {
+          const state = concertState.get(char.id) ||
+            { entries: 0, usedUlt: false, lastUsedUlt: null, warned: false };
+          state.usedUlt = true;
+          concertState.set(char.id, state);
+        }
         currentCharId = s.charId;
       }
 
@@ -163,14 +202,9 @@ const Simulator = (function () {
       snapshots.push(snap);
     });
 
-    // 警告数量收敛: 变奏类最多保留前 5 条
-    const variationWarns = warnings.filter(w => w.type === 'variation').slice(0, 5);
-    const otherWarns = warnings.filter(w => w.type !== 'variation');
-    const finalWarnings = [...otherWarns, ...variationWarns];
-
     return {
       snapshots,
-      warnings: finalWarnings,
+      warnings,
       totalTime: t,
       stacks,
       triggeredCount,
@@ -180,6 +214,7 @@ const Simulator = (function () {
 
   return {
     simulate,
+    stepDuration,
     ACTION_DURATION,
     STEP_DURATION
   };

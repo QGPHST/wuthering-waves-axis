@@ -18,7 +18,7 @@ const StepModel = (function () {
 
   // 可放进 params 的字段（其余字段留在步骤顶层）
   const PARAM_KEYS = [
-    'duration', 'holdMs', 'hint', 'input', 'inputs',
+    'duration', 'holdMs', 'hint', 'input', 'inputs', 'variant',
     'anchor', 'condition', 'setVar'
   ];
 

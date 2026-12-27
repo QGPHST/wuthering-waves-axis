@@ -1,0 +1,28 @@
+[
+  {
+    "IndexName": "uniq_key",
+    "MgoKeySchema": {
+      "MgoIndexKeys": [
+        {
+          "Name": "key",
+          "Direction": "1",
+          "Type": "varchar"
+        }
+      ],
+      "MgoIsUnique": true
+    }
+  },
+  {
+    "IndexName": "idx_window_start",
+    "MgoKeySchema": {
+      "MgoIndexKeys": [
+        {
+          "Name": "window_start",
+          "Direction": "1",
+          "Type": "long"
+        }
+      ],
+      "MgoIsUnique": false
+    }
+  }
+]

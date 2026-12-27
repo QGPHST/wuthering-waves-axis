@@ -1,0 +1,157 @@
+{
+  "generatedAt": "2026-12-27T11:49:04.662Z",
+  "app": "WWAxis 1.1.0 S4",
+  "viewportScale": 1,
+  "shots": [
+    {
+      "name": "01-share-idle-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 67401,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "02-share-confirm-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 184305,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "03-share-code-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 207191,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "04-share-link-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 211872,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "05-share-offline-zh-light-820x560.png",
+      "width": 820,
+      "height": 560,
+      "bytes": 126847,
+      "viewport": {
+        "w": 820,
+        "h": 560
+      }
+    },
+    {
+      "name": "06-share-legacy-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 194842,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "07-import-ready-zh-light-820x560.png",
+      "width": 820,
+      "height": 560,
+      "bytes": 116586,
+      "viewport": {
+        "w": 820,
+        "h": 560
+      }
+    },
+    {
+      "name": "08-import-preview-cloud-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 220938,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "09-import-preview-local-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 219189,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "10-share-code-en-dark-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 172191,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "11-share-code-en-dark-820x560.png",
+      "width": 820,
+      "height": 560,
+      "bytes": 135481,
+      "viewport": {
+        "w": 820,
+        "h": 560
+      }
+    },
+    {
+      "name": "12-share-idle-zh-light-820x560.png",
+      "width": 820,
+      "height": 560,
+      "bytes": 143566,
+      "viewport": {
+        "w": 820,
+        "h": 560
+      }
+    },
+    {
+      "name": "13-import-preview-en-dark-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 165555,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "14-share-rate-limit-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 176395,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    },
+    {
+      "name": "15-import-error-zh-light-1180x760.png",
+      "width": 1180,
+      "height": 760,
+      "bytes": 160973,
+      "viewport": {
+        "w": 1180,
+        "h": 760
+      }
+    }
+  ]
+}

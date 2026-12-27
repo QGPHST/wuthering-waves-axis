@@ -24,7 +24,8 @@ const AppRosterMechanics = (function () {
       return;
     }
 
-    const chars = selected.map(id => getChar(id)).filter(Boolean);
+    const modes = CharacterModes.current();
+    const chars = selected.map(id => CharacterModes.effective(getChar(id), modes)).filter(Boolean);
     const mech = teamMechanics(chars);
 
     // 统计元素分布
@@ -57,7 +58,7 @@ const AppRosterMechanics = (function () {
     });
     html += '</div>';
 
-    // 偏谐体系 (震谐 / 集谐互斥): 始终展示, 便于判断当前队伍能否组成
+    // 互斥只看主动附加的偏移，响应卡片仍列出能响应干涉的队员。
     const zhenxieHolders = mech.zhenxie;
     const jixieHolders = mech.jixie;
     const branchCard = (branch, holders) => {
@@ -73,8 +74,9 @@ const AppRosterMechanics = (function () {
       <div class="mech-grid">
         ${branchCard(RESONANCE_BRANCHES.zhenxie, zhenxieHolders)}
         ${branchCard(RESONANCE_BRANCHES.jixie, jixieHolders)}
+        ${mech.hengxie.length ? branchCard(RESONANCE_BRANCHES.hengxie, mech.hengxie) : ''}
       </div>
-      ${zhenxieHolders.length && jixieHolders.length
+      ${mech.offsets.zhenxie.length && mech.offsets.jixie.length
         ? '<div class="mech-note danger">⚠️ 震谐与集谐互斥，同一敌人身上只能存在一个</div>'
         : ''}
     </div>`;

@@ -54,12 +54,7 @@ const V4_METHODS = {
 
   // 步骤完成后写变量（setVar 支持单个对象或数组）
   _applySetVar(step) {
-    if (!step || !step.setVar) return;
-    const list = Array.isArray(step.setVar) ? step.setVar : [step.setVar];
-    list.forEach(item => {
-      if (!item || !AxisV4.isName(item.name)) return;
-      this.variables[item.name] = AxisV4.normalizeVariables({ [item.name]: item.value })[item.name];
-    });
+    AxisV4.applySetVar(this.variables, step?.setVar);
   },
 
   // 条件不满足 → 直接跳过本步；整段都不满足时停止播放，避免空转

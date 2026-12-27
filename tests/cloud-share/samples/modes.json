@@ -1,0 +1,158 @@
+[
+  {
+    "charId": "aemeath",
+    "mode": "fusion",
+    "axis": {
+      "name": "合成 · 模态 aemeath",
+      "team": [
+        "aemeath"
+      ],
+      "startupSteps": [],
+      "loopSteps": [
+        {
+          "type": "skill",
+          "charId": "aemeath",
+          "action": "resonance"
+        }
+      ],
+      "settings": {
+        "characterModes": {
+          "aemeath": "fusion"
+        }
+      },
+      "iconStyle": "game",
+      "loop": true
+    },
+    "payload": "eyJ2IjozLCJ0IjpbImFlbWVhdGgiXSwidSI6W10sInMiOltbIksiLDAsIkUiXV0sImciOnsiY20iOnsiYWVtZWF0aCI6ImZ1c2lvbiJ9fSwiaSI6ImdhbWUiLCJsIjp0cnVlfQ=="
+  },
+  {
+    "charId": "denia",
+    "mode": "jixie",
+    "axis": {
+      "name": "合成 · 模态 denia",
+      "team": [
+        "denia"
+      ],
+      "startupSteps": [],
+      "loopSteps": [
+        {
+          "type": "skill",
+          "charId": "denia",
+          "action": "resonance"
+        }
+      ],
+      "settings": {
+        "characterModes": {
+          "denia": "jixie"
+        }
+      },
+      "iconStyle": "game",
+      "loop": true
+    },
+    "payload": "eyJ2IjozLCJ0IjpbImRlbmlhIl0sInUiOltdLCJzIjpbWyJLIiwwLCJFIl1dLCJnIjp7ImNtIjp7ImRlbmlhIjoiaml4aWUifX0sImkiOiJnYW1lIiwibCI6dHJ1ZX0="
+  },
+  {
+    "charId": "lynas",
+    "mode": "zhenxie",
+    "axis": {
+      "name": "合成 · 模态 lynas",
+      "team": [
+        "lynas"
+      ],
+      "startupSteps": [],
+      "loopSteps": [
+        {
+          "type": "skill",
+          "charId": "lynas",
+          "action": "resonance"
+        }
+      ],
+      "settings": {
+        "characterModes": {
+          "lynas": "zhenxie"
+        }
+      },
+      "iconStyle": "game",
+      "loop": true
+    },
+    "payload": "eyJ2IjozLCJ0IjpbImx5bmFzIl0sInUiOltdLCJzIjpbWyJLIiwwLCJFIl1dLCJnIjp7ImNtIjp7Imx5bmFzIjoiemhlbnhpZSJ9fSwiaSI6ImdhbWUiLCJsIjp0cnVlfQ=="
+  },
+  {
+    "charId": "anna",
+    "mode": "hengxie",
+    "axis": {
+      "name": "合成 · 模态 anna",
+      "team": [
+        "anna"
+      ],
+      "startupSteps": [],
+      "loopSteps": [
+        {
+          "type": "skill",
+          "charId": "anna",
+          "action": "resonance"
+        }
+      ],
+      "settings": {
+        "characterModes": {
+          "anna": "hengxie"
+        }
+      },
+      "iconStyle": "game",
+      "loop": true
+    },
+    "payload": "eyJ2IjozLCJ0IjpbImFubmEiXSwidSI6W10sInMiOltbIksiLDAsIkUiXV0sImciOnsiY20iOnsiYW5uYSI6Imhlbmd4aWUifX0sImkiOiJnYW1lIiwibCI6dHJ1ZX0="
+  },
+  {
+    "charId": "xin",
+    "mode": "electro",
+    "axis": {
+      "name": "合成 · 模态 xin",
+      "team": [
+        "xin"
+      ],
+      "startupSteps": [],
+      "loopSteps": [
+        {
+          "type": "skill",
+          "charId": "xin",
+          "action": "resonance"
+        }
+      ],
+      "settings": {
+        "characterModes": {
+          "xin": "electro"
+        }
+      },
+      "iconStyle": "game",
+      "loop": true
+    },
+    "payload": "eyJ2IjozLCJ0IjpbInhpbiJdLCJ1IjpbXSwicyI6W1siSyIsMCwiRSJdXSwiZyI6eyJjbSI6eyJ4aW4iOiJlbGVjdHJvIn19LCJpIjoiZ2FtZSIsImwiOnRydWV9"
+  },
+  {
+    "charId": "luosela",
+    "mode": "echo",
+    "axis": {
+      "name": "合成 · 模态 luosela",
+      "team": [
+        "luosela"
+      ],
+      "startupSteps": [],
+      "loopSteps": [
+        {
+          "type": "skill",
+          "charId": "luosela",
+          "action": "resonance"
+        }
+      ],
+      "settings": {
+        "characterModes": {
+          "luosela": "echo"
+        }
+      },
+      "iconStyle": "game",
+      "loop": true
+    },
+    "payload": "eyJ2IjozLCJ0IjpbImx1b3NlbGEiXSwidSI6W10sInMiOltbIksiLDAsIkUiXV0sImciOnsiY20iOnsibHVvc2VsYSI6ImVjaG8ifX0sImkiOiJnYW1lIiwibCI6dHJ1ZX0="
+  }
+]

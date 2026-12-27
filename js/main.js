@@ -24,8 +24,6 @@ const App = (function () {
   let team = [];
   let backendOnline = false;
 
-  // 当前编辑段（用于判断是否需要重选步骤）
-  let lastSegment = 'loop';
   let saveTimer = null;
   let restoring = true;
 
@@ -43,11 +41,14 @@ const App = (function () {
   async function init() {
     // 原生 select 的展开层无法跟主题，统一换成主题化下拉
     ThemedSelect.init();
-    // 设置页分区支持折叠 / 展开动画
-    AppCollapse.init();
     els = AppShell.cacheEls();
     initBridges();
-    // 在语言模块第一次重绘角色列表之前完成注册，避免显示可点击但尚未恢复的空队伍。
+    await UpdateData.init();
+    const archive = await UpdateData.bootstrap();
+    // 主题脚本早于稳定存档恢复执行，换端口或恢复备份后须重新应用已回填的配色。
+    if (archive?.ok && archive.action === 'hydrate') Theme.boot();
+    AppCollapse.init();
+    // 在首次绘制角色列表前完成注册，避免显示可点击但尚未恢复的空队伍。
     await AppPacks.init({
       els,
       toast: AppShell.toast,
@@ -55,24 +56,26 @@ const App = (function () {
         if (!restoring) renderAll();
       }
     });
+    const languageReady = AppLanguage.init({ els, toast: AppShell.toast });
     initModules();
+    await Promise.all([languageReady, AppSettingsInput.loadKeymapIntoForm()]);
+    AppPractice.bindEvents();
     bindEvents();
     AppEditorLayout.bind();
 
     // 角色包就绪后再恢复队伍和草稿，启动渲染不触发回写。
-    loadDraft();
+    const restoredAxis = loadDraft();
     restoring = false;
     syncAxisName();
 
     renderAll();
+    if (I18n.getLang() === 'en') AppLanguage.refresh();
     AppShell.markSaved();
+    await AppUpdateData.init(saveDraftNow);
 
     // 自动从 URL 导入（旧分享链接 → 补默认键位并迁入循环轴）
     const importData = Share.tryImportFromUrl();
-    if (importData) {
-      const axis = AxisFile.migrateShare(importData);
-      if (axis) applyAxis(axis);
-    }
+    if (importData) await AppAxisIO.applyImportedData(importData);
 
     // 探测后端
     Api.check().then(updateBackendStatus);
@@ -81,8 +84,8 @@ const App = (function () {
     AppOverlay.refreshOverlayStatus();
     AppOverlay.refreshPlayMode();
 
-    // 首次使用引导（localStorage 标记，只弹一次）
-    setTimeout(AppShell.maybeShowFirstRun, 350);
+    // 旧存档可能只有轴而没有引导标记。仅依据启动时的草稿判断，首次打开分享链接仍可看引导。
+    if (!restoredAxis) setTimeout(AppShell.maybeShowFirstRun, 350);
   }
 
   // 三个协作模块与主程序共享同一份状态读写口
@@ -119,13 +122,13 @@ const App = (function () {
       toggleChar,
       openRecommend: slotIndex => AppRoster.openRecommendModal(slotIndex),
       toast: AppShell.toast,
-      confirmDialog: AppShell.confirmDialog
+      confirmDialog: AppShell.confirmDialog,
+      openModal: AppShell.openModal,
+      closeModal: AppShell.closeModal
     });
   }
 
   function initModules() {
-    // 语言最先初始化: 后面的渲染与提示都按当前语言输出
-    AppLanguage.init({ els, toast: AppShell.toast });
     AppShortcuts.init({ toast: AppShell.toast });
 
     // 角色 / 队伍
@@ -215,23 +218,16 @@ const App = (function () {
       toast: AppShell.toast
     });
 
-    // 全屏轴编辑面板
+    // 统一编辑工作区入口（搜索 / 目标轴长 / 多选与右键工具）
     AppAxisEditor.init({
       els,
       getTeam: () => team.slice(),
       toast: AppShell.toast,
-      confirmDialog: AppShell.confirmDialog,
       promptDialog: AppShell.promptDialog,
-      openTeamList: () => AppTeams.openTeamList(),
-      saveTeamAxis: () => AppFiles.saveTeamAxis(),
-      pushAxisUpdate: AppOverlay.pushAxisUpdate,
-      resetAxisScope: () => {
-        applyAxisMeta(null);
-        applyAxisSettings(null);
-      }
+      pushAxisUpdate: AppOverlay.pushAxisUpdate
     });
 
-    // 操作录制：悬浮窗记录游戏按键 → 生成轴 → 打开轴编辑面板
+    // 操作录制：悬浮窗记录游戏按键 → 生成轴 → 进入工作区继续编辑
     AppRecorder.init({
       els,
       getTeam: () => team.slice(),
@@ -289,7 +285,9 @@ const App = (function () {
 
   function bindEvents() {
     window.addEventListener('pagehide', () => {
+      if (AppUpdateData.isFrozen()) return;
       if (saveTimer !== null) saveDraftNow();
+      UpdateData.flush();
     });
     // 外壳：状态栏 / 标题栏 / 下拉 / 首次引导 / 全局 Esc
     AppShell.bindEvents();
@@ -303,7 +301,7 @@ const App = (function () {
         danger: true
       });
       if (!ok) return;
-      applyAxisSettings(null);
+      applyAxisSettings({ characterModes: getCharacterModes() });
       applyAxisMeta(null);
       Timeline.clear();
       AppStepPanel.resetSelection();
@@ -329,8 +327,6 @@ const App = (function () {
         const btn = e.target.closest('.seg-btn');
         if (!btn) return;
         Timeline.setActive(btn.dataset.segment);
-        AppStepPanel.setSelectedIndex(Timeline.getSteps().length ? 0 : -1);
-        AppStepPanel.renderStepPanel();
       });
     }
 
@@ -338,33 +334,40 @@ const App = (function () {
     els.timelineContainer.addEventListener('click', (e) => {
       const stepEl = e.target.closest('.tl-step');
       if (!stepEl) return;
+      // 详情栏展开会同时压缩时间轴宽度和高度，待布局更新后再定位卡片。
+      if (stepEl.classList.contains('time-block')) {
+        AppStepPanel.locateStep(stepEl.dataset.segment, Number(stepEl.dataset.index), {
+          details: true, inline: 'nearest'
+        });
+        return;
+      }
       if (stepEl.dataset.segment && stepEl.dataset.segment !== Timeline.getActive()) {
         Timeline.setActive(stepEl.dataset.segment);
       }
       AppStepPanel.setSelectedIndex(parseInt(stepEl.dataset.index, 10));
       AppStepPanel.renderStepPanel();
-      AppStepPanel.setInspectorTab('step');
+      if ((!stepEl.classList.contains('lane-step') && !stepEl.classList.contains('keys-step')) ||
+          els.panelStep.closest('.inspector').offsetWidth) {
+        AppStepPanel.setInspectorTab('step');
+      }
     });
 
     // 视图模式切换 (扁平 / 时间轴)
     els.modeToggle.addEventListener('click', (e) => {
       const btn = e.target.closest('.mode-btn');
       if (!btn) return;
+      AppPractice.beforeViewChange();
       els.modeToggle.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       Timeline.setViewMode(btn.dataset.mode);
-      Timeline.render(els.timelineContainer);
+      AppAxisEditor.renderInline(els.timelineContainer);
+      AppStepEdit.refresh();
+      AppPractice.afterViewChange();
     });
 
     // 轴渲染回调: 双段数据变化后统一刷新
     Timeline.onChange(change => {
-      const active = Timeline.getActive();
-      if (active !== lastSegment) {
-        lastSegment = active;
-        AppStepPanel.setSelectedIndex(Timeline.getSteps().length ? 0 : -1);
-      }
-
-      Timeline.render(els.timelineContainer);
+      AppAxisEditor.renderInline(els.timelineContainer);
       AppEditorLayout.syncSegment(els);
       AppSkillsPanel.render();
       AppShell.updateStatusBar();
@@ -379,6 +382,7 @@ const App = (function () {
 
     // 窗口内快捷键（不注册系统级全局热键）
     AppShortcuts.bindEvents();
+    AppStepEdit.bindEvents();
 
     // 拖拽: 全局 drop zone
     document.addEventListener('dragover', e => e.preventDefault());
@@ -410,6 +414,7 @@ const App = (function () {
   // 纯赋值（AppRoster 等调用方自行触发 onTeamChanged）
   function setTeam(next) {
     team = Array.isArray(next) ? next.slice(0, 3) : [];
+    axisOptions.characterModes = getCharacterModes();
   }
 
   // 赋值并全量刷新（队伍预设切换用）
@@ -423,7 +428,7 @@ const App = (function () {
   }
 
   function onTeamChanged() {
-    AppRoster.renderCharList();
+    AppRoster.syncTeam();
     AppSkillsPanel.render();
     AppRoster.refreshChainStatus();
     AppTeamBar.render();
@@ -443,15 +448,15 @@ const App = (function () {
     // 暂时缺包也保留原 ID 和槽位，重新加载包后即可恢复显示。
     team = draft.team.filter(id => typeof id === 'string' && id).slice(0, 3);
 
+    applyAxisSettings(draft.settings);
     if (draft.startupSteps.length || draft.loopSteps.length) {
       Timeline.load(
         { startupSteps: draft.startupSteps, loopSteps: draft.loopSteps },
         { active: draft.loopSteps.length ? 'loop' : 'startup' }
       );
-      AppStepPanel.setSelectedIndex(Timeline.getSteps().length ? 0 : -1);
     }
     applyAxisMeta(draft);
-    applyAxisSettings(draft.settings);
+    return draft.startupSteps.length > 0 || draft.loopSteps.length > 0;
   }
 
   function scheduleSave() {
@@ -500,8 +505,8 @@ const App = (function () {
       { startupSteps: startup, loopSteps: loop },
       { active: loop.length ? 'loop' : 'startup' }
     );
-    AppStepPanel.setSelectedIndex(Timeline.getSteps().length ? 0 : -1);
     AppSkillsPanel.render();
+    AppRoster.refreshChainStatus();
     AppStepPanel.renderInspector();
     AppShell.updateStatusBar();
   }
@@ -525,9 +530,27 @@ const App = (function () {
   }
 
   // 轴级设置: null / 缺省 = 跟随全局
+  function getCharacterModes() {
+    return CharacterModes.normalize(axisOptions.characterModes, team);
+  }
+
+  function setCharacterMode(id, mode) {
+    if (!team.includes(id) || !CharacterModes.list(id).some(item => item.id === mode)) return;
+    const modes = getCharacterModes();
+    if (modes[id] === mode) return;
+    axisOptions.characterModes = { ...modes, [id]: mode };
+    AppSkillsPanel.render();
+    AppRoster.refreshChainStatus();
+    AppAxisEditor.renderInline(els.timelineContainer);
+    AppStepPanel.renderWarnings();
+    AppShell.updateStatusBar();
+    scheduleSave();
+  }
+
   function applyAxisSettings(settings) {
     const raw = settings && typeof settings === 'object' ? settings : {};
     axisOptions = {
+      characterModes: CharacterModes.normalize(raw.characterModes, team),
       timeoutSec: Number.isFinite(raw.timeoutSec) ? Math.min(Math.max(raw.timeoutSec, 0), 60) : null,
       ignoreMismatch: typeof raw.ignoreMismatch === 'boolean' ? raw.ignoreMismatch : null,
       advanceOnMismatch: typeof raw.advanceOnMismatch === 'boolean' ? raw.advanceOnMismatch : null
@@ -541,12 +564,11 @@ const App = (function () {
     if (!Array.isArray(steps) || !steps.length) return false;
     // 在 Timeline.load 广播前清掉上一份轴的覆盖。
     applyAxisMeta(null);
-    applyAxisSettings(null);
+    applyAxisSettings({ characterModes: getCharacterModes() });
     Timeline.load(
       { startupSteps: steps, loopSteps: [] },
       { active: 'startup' }
     );
-    AppStepPanel.setSelectedIndex(0);
     AppSkillsPanel.render();
     AppStepPanel.renderInspector();
     AppShell.updateStatusBar();
@@ -564,16 +586,15 @@ const App = (function () {
     if (typeof AppTeams !== 'undefined' && AppTeams.detachActive) {
       AppTeams.detachActive(true);
     }
-    team = (axis.team || []).filter(id => getChar(id));
+    setTeam(axis.team);
     applyAxisMeta(axis);
     applyAxisSettings(axis.settings);
     Timeline.load(
       { startupSteps: axis.startupSteps, loopSteps: axis.loopSteps },
       { active: (axis.loopSteps && axis.loopSteps.length) ? 'loop' : 'startup' }
     );
-    AppStepPanel.setSelectedIndex(Timeline.getSteps().length ? 0 : -1);
 
-    AppRoster.renderCharList();
+    AppRoster.syncTeam();
     AppSkillsPanel.render();
     AppRoster.refreshChainStatus();
     AppTeamBar.render();
@@ -589,7 +610,7 @@ const App = (function () {
     AppTeamBar.render();
     AppSkillsPanel.render();
     AppRoster.refreshChainStatus();
-    Timeline.render(els.timelineContainer);
+    AppAxisEditor.renderInline(els.timelineContainer);
     AppEditorLayout.syncSegment(els);
     AppStepPanel.renderInspector();
     AppShell.updateStatusBar();
@@ -601,6 +622,7 @@ const App = (function () {
     setTeam,
     applyTeam,
     toggleChar,
+    getCharacterModes, setCharacterMode,
     getAxisMeta: () => axisMeta
   };
 })();

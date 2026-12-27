@@ -1,0 +1,154 @@
+{
+  "version": "1.1.0",
+  "app": "9d1a21c912eebe8ba1f360e1f63defb2e6cbbea684d8da5dcddbfcdacc0d478d",
+  "exe": "9fbab3dc146b309cd644cc44dd5c31b1eadd99f193b9412f887d7d6e0d18b0b4",
+  "transport": "HTTPS",
+  "runs": [
+    {
+      "machine": "host",
+      "tag": "out",
+      "mode": "offline",
+      "payloadHash": "384375ae08a30fc7518b8b90ed869d258dc907f06c9c260f272f7459d4cfde71",
+      "statuses": [],
+      "checks": [
+        "window-visible",
+        "configured-no-share-request",
+        "local-link",
+        "offline-import-zero-cloud"
+      ],
+      "visible": true,
+      "ok": true,
+      "phase": "offline-import-zero-cloud",
+      "count": 0,
+      "at": "2026-12-27T15:30:21.677Z"
+    },
+    {
+      "machine": "host",
+      "tag": "out",
+      "mode": "create",
+      "payloadHash": "384375ae08a30fc7518b8b90ed869d258dc907f06c9c260f272f7459d4cfde71",
+      "statuses": [
+        {
+          "http": 201,
+          "ms": 933
+        }
+      ],
+      "checks": [
+        "window-visible",
+        "configured-no-share-request",
+        "privacy-no-upload",
+        "created-once"
+      ],
+      "visible": true,
+      "ok": true,
+      "phase": "created-once",
+      "count": 1,
+      "at": "2026-12-27T15:30:26.899Z"
+    },
+    {
+      "machine": "host",
+      "tag": "back",
+      "mode": "import",
+      "payloadHash": "b91c5728e8c2ce85598882d7c57e5602c4d5ae2136906e00b652d938e3acf030",
+      "statuses": [
+        {
+          "http": 200,
+          "ms": 488
+        },
+        {
+          "http": 200,
+          "ms": 441
+        }
+      ],
+      "checks": [
+        "window-visible",
+        "configured-no-share-request",
+        "no-auto-query",
+        "preview-safe",
+        "cancel-safe",
+        "preview-safe",
+        "hints-variant-icon",
+        "character-mode",
+        "exact-payload-twice"
+      ],
+      "visible": true,
+      "ok": true,
+      "phase": "exact-payload-twice",
+      "count": 2,
+      "at": "2026-12-27T15:30:57.459Z"
+    },
+    {
+      "machine": "Win11-Codex",
+      "tag": "back",
+      "mode": "offline",
+      "payloadHash": "b91c5728e8c2ce85598882d7c57e5602c4d5ae2136906e00b652d938e3acf030",
+      "statuses": [],
+      "checks": [
+        "window-visible",
+        "configured-no-share-request",
+        "local-link",
+        "offline-import-zero-cloud"
+      ],
+      "visible": true,
+      "ok": true,
+      "phase": "offline-import-zero-cloud",
+      "count": 0,
+      "at": "2026-12-27T15:30:03.129Z"
+    },
+    {
+      "machine": "Win11-Codex",
+      "tag": "out",
+      "mode": "import",
+      "payloadHash": "384375ae08a30fc7518b8b90ed869d258dc907f06c9c260f272f7459d4cfde71",
+      "statuses": [
+        {
+          "http": 200,
+          "ms": 993
+        },
+        {
+          "http": 200,
+          "ms": 540
+        }
+      ],
+      "checks": [
+        "window-visible",
+        "configured-no-share-request",
+        "no-auto-query",
+        "preview-safe",
+        "cancel-safe",
+        "preview-safe",
+        "hints-variant-icon",
+        "character-mode",
+        "exact-payload-twice"
+      ],
+      "visible": true,
+      "ok": true,
+      "phase": "exact-payload-twice",
+      "count": 2,
+      "at": "2026-12-27T15:30:33.093Z"
+    },
+    {
+      "machine": "Win11-Codex",
+      "tag": "back",
+      "mode": "create",
+      "payloadHash": "b91c5728e8c2ce85598882d7c57e5602c4d5ae2136906e00b652d938e3acf030",
+      "statuses": [
+        {
+          "http": 201,
+          "ms": 588
+        }
+      ],
+      "checks": [
+        "window-visible",
+        "configured-no-share-request",
+        "privacy-no-upload",
+        "created-once"
+      ],
+      "visible": true,
+      "ok": true,
+      "phase": "created-once",
+      "count": 1,
+      "at": "2026-12-27T15:30:49.800Z"
+    }
+  ]
+}

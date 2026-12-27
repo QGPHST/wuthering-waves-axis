@@ -1,0 +1,28 @@
+{
+  "bsonType": "object",
+  "description": "WWAxis 云端分享记录；仅云函数可访问，客户端禁止直读直写",
+  "permission": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false,
+    "count": false
+  },
+  "properties": {
+    "_id": {
+      "description": "系统记录 ID"
+    },
+    "code": {
+      "description": "六位分享码，唯一索引"
+    },
+    "payload": {
+      "description": "Share.encodeAxis 输出的标准 Base64"
+    },
+    "created_at": {
+      "description": "创建时间，Unix 毫秒"
+    },
+    "expires_at": {
+      "description": "到期时间，Unix 毫秒；到期立即拒读"
+    }
+  }
+}

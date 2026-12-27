@@ -18,6 +18,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const Appearance = require(path.join(ROOT, 'js', 'overlay-appearance.js'));
+const View = require(path.join(ROOT, 'overlay', 'view.js'));
 
 let pass = 0;
 let fail = 0;
@@ -113,6 +114,87 @@ eq('字号倍率始终写入', resetRoot.props['--fs-scale'], '1');
 
 check('不传 root 时只校验不报错',
   Appearance.apply({ fontScale: 1.1 }).fontScale === 1.1);
+
+/* ---------- 悬浮窗视图模型（O1–O3） ---------- */
+
+section('可见步数与布局');
+
+eq('完整布局常规宽度 8 格', View.trackVisibleCount(980), 8);
+eq('完整布局 860 宽 7 格', View.trackVisibleCount(860), 7);
+eq('完整布局 700 宽 6 格', View.trackVisibleCount(700), 6);
+eq('完整布局 560 宽 5 格', View.trackVisibleCount(560), 5);
+eq('完整布局 490 宽 4 格', View.trackVisibleCount(490), 4);
+eq('聚焦常规宽度预告后三', View.focusAheadCount(980), 3);
+eq('聚焦中等宽度预告两步', View.focusAheadCount(700), 2);
+eq('聚焦窄窗保留两步预告', View.focusAheadCount(560), 2);
+eq('聚焦最窄档只保留一步预告', View.focusAheadCount(500), 1);
+eq('极简默认 3 历史 + 当前 + 12 预告 = 16 个操作',
+  [View.countsFor(980, 'mini').history, View.countsFor(980, 'mini').ahead,
+    View.countsFor(980, 'mini').visible], [3, 12, 16]);
+eq('极简中窄窗 2 历史 + 当前 + 8 预告', View.countsFor(700, 'mini').visible, 11);
+eq('极简窄窗 2 历史 + 当前 + 7 预告', View.countsFor(560, 'mini').visible, 10);
+eq('countsFor 完整布局返回可见数', View.countsFor(700, 'track'),
+  { layout: 'track', ahead: 5, history: 0, visible: 6, density: 6 });
+eq('countsFor 聚焦返回预告数', View.countsFor(700, 'focus'),
+  { layout: 'focus', ahead: 2, history: 0, visible: 3, density: 1 });
+
+section('步骤摘要与切人预告');
+
+const chars = {
+  camellya: { id: 'camellya', name: '椿' },
+  sanhua: { id: 'sanhua', name: '散华' },
+  shorekeeper: { id: 'shorekeeper', name: '守岸人' }
+};
+const lookup = id => chars[id] || null;
+const heavy = View.describeStep({ type: 'skill', charId: 'sanhua', action: 'heavy' }, lookup);
+eq('重击动作带长按提示', [heavy.name, heavy.actionKey, heavy.isHeavy], ['散华', 'heavy', true]);
+eq('重击动作文案', heavy.action, '重击 · 长按');
+eq('切人摘要使用目标角色', View.describeStep({ type: 'switch', to: 'camellya' }, lookup),
+  { kind: 'switch', avatarId: 'camellya', name: '椿', action: '切入', actionKey: 'switch', glyph: '椿', isHeavy: false });
+eq('注释步骤摘要', View.describeStep({ type: 'note', text: '等变奏条' }, lookup).name, '注释');
+eq('空步骤待机', View.describeStep(null, lookup).name, '待机');
+eq('缺角色技能回退动作简称', View.describeStep({ type: 'skill', charId: 'ghost', action: 'resonance' }, lookup),
+  { kind: 'skill', avatarId: 'ghost', name: 'ghost', action: '共鸣技能', actionKey: 'resonance', glyph: '技', isHeavy: false });
+
+const protoGroup = '3AAEQHR2AEHR1EQAHAARAAH2AEAHA1AH';
+const actions = { A: 'normal', E: 'resonance', Q: 'echo', H: 'heavy', R: 'ultimate' };
+const team = ['camellya', 'sanhua', 'shorekeeper'];
+let curChar = team[0];
+const loopSteps = [...protoGroup].map(ch => {
+  if (/\d/.test(ch)) {
+    curChar = team[Number(ch) - 1];
+    return { type: 'switch', to: curChar };
+  }
+  return { type: 'skill', charId: curChar, action: actions[ch] };
+});
+eq('原型字符串生成 32 步真实步骤', loopSteps.length, 32);
+eq('第 12 步为散华共鸣解放', [loopSteps[11].charId, loopSteps[11].action], ['sanhua', 'ultimate']);
+eq('第 13 步切椿', [loopSteps[12].type, loopSteps[12].to], ['switch', 'camellya']);
+eq('第 32 步为重击', [loopSteps[31].charId, loopSteps[31].action], ['camellya', 'heavy']);
+
+const axis = {
+  team,
+  startupSteps: [{ type: 'switch', to: 'shorekeeper' }],
+  loopSteps
+};
+const nextSwitch = View.findNextSwitch(axis, 'loop', 11, true, 7);
+eq('第 12 步临近切人预告第 13 步切椿', [nextSwitch.stepsAhead, nextSwitch.nextRound, nextSwitch.step.to], [1, false, 'camellya']);
+const crossSwitch = View.findNextSwitch(axis, 'loop', 31, true, 7);
+eq('第 32 步预告下一轮切守岸人', [crossSwitch.stepsAhead, crossSwitch.nextRound, crossSwitch.step.to], [1, true, 'shorekeeper']);
+eq('关闭循环时末步不预告下一轮', View.findNextSwitch({ ...axis, loop: false }, 'loop', 31, false, 7), null);
+const preview = View.upcoming(axis, 'loop', 31, true, 4);
+eq('跨轮预告副本顺序', preview.map(item => [item.index, item.nextRound, item.step.type]),
+  [[0, true, 'switch'], [1, true, 'skill'], [2, true, 'skill'], [3, true, 'skill']]);
+eq('跨轮预告不修改真实步骤索引', [axis.loopSteps.length, loopSteps[0].type], [32, 'switch']);
+const seq = View.upcoming({ team, startupSteps: [{ type: 'skill', charId: 'a', action: 'normal' }], loopSteps: [{ type: 'switch', to: 'b' }] }, 'startup', 0, true, 3);
+eq('启动轴 → 循环轴预告顺序', seq.map(item => [item.phase, item.index, item.nextRound]),
+  [['loop', 0, false], ['loop', 0, true], ['loop', 0, true]]);
+
+section('段内进度');
+
+eq('段内进度比例', View.segmentProgress(axis, 'loop', 11), { index: 11, total: 32, ratio: 12 / 32 });
+eq('段内进度文案', View.phaseProgressLabel(axis, 'loop', 31), '32 / 32');
+eq('空段进度为 0', View.segmentProgress({ startupSteps: [], loopSteps: [] }, 'loop', 0), { index: 0, total: 0, ratio: 0 });
 
 /* ---------- 汇总 ---------- */
 

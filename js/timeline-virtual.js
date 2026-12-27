@@ -18,6 +18,11 @@ const TimelineVirtual = (function () {
   let stages = [];
   let raf = 0;
   let paused = false;
+  let observer = null;
+
+  function renderLanes(stage, list, draw) {
+    stages.push({ type: 'lanes', stage, list, draw });
+  }
 
   function render(opts) {
     const wrapper = document.createElement('div');
@@ -28,7 +33,6 @@ const TimelineVirtual = (function () {
 
     const meta = Object.assign({}, opts, { wrapper });
     stages.push(meta);
-    refreshStage(meta);
   }
 
   function visibleRange(meta) {
@@ -38,9 +42,17 @@ const TimelineVirtual = (function () {
 
     const boxRect = container.getBoundingClientRect();
     const stageRect = meta.stage.getBoundingClientRect();
-    const origin = stageRect.left - boxRect.left + container.scrollLeft;
-    const startPx = container.scrollLeft - origin;
-    const endPx = startPx + container.clientWidth;
+    // DOM 坐标是缩放后的像素，虚拟轨道的偏移量以未缩放的 CSS 像素计。
+    const scale = stageRect.width / meta.stage.offsetWidth || 1;
+    const startPx = (boxRect.left - stageRect.left) / scale;
+    const endPx = startPx + container.clientWidth / scale;
+    if (meta.type === 'lanes') {
+      const stride = stageRect.width / meta.list.length;
+      return {
+        start: Math.max(0, Math.floor((boxRect.left - stageRect.left) / stride) - BUFFER),
+        end: Math.min(meta.list.length, Math.ceil((boxRect.right - stageRect.left) / stride) + BUFFER)
+      };
+    }
 
     // 时间视图: 卡片宽度随步骤时长变化, 用累积偏移 + 二分查找可视区
     if (meta.type === 'time') {
@@ -83,12 +95,11 @@ const TimelineVirtual = (function () {
     wrapper.className = 'time-track time-track-virtual';
     wrapper.style.position = 'relative';
     wrapper.style.width = opts.totalWidth + 'px';
-    wrapper.style.height = '70px';
+    wrapper.style.height = (opts.height || 80) + 'px';
     opts.stage.appendChild(wrapper);
 
     const meta = Object.assign({}, opts, { wrapper, type: 'time' });
     stages.push(meta);
-    refreshStage(meta);
   }
 
   function refreshStage(meta, force) {
@@ -98,9 +109,13 @@ const TimelineVirtual = (function () {
     if (!force && meta.lastStart === start && meta.lastEnd === end) return;
     meta.lastStart = start;
     meta.lastEnd = end;
+    if (meta.type === 'lanes') {
+      meta.draw(start, end);
+      return;
+    }
     meta.wrapper.innerHTML = '';
 
-    // 时间视图窗口: 按累积偏移绝对定位, 只渲染可视区附近的卡片
+    // 时间视图窗口: 按布局层给出的偏移绝对定位, 只渲染可视区附近的卡片
     if (meta.type === 'time') {
       for (let i = start; i < end; i += 1) {
         const card = meta.createCard(i);
@@ -110,6 +125,7 @@ const TimelineVirtual = (function () {
           left: meta.offsets[i] + 'px',
           top: '0',
           width: meta.widths[i] + 'px',
+          height: (meta.height || 80) + 'px',
           marginRight: '0',
           flexShrink: '0'
         });
@@ -157,10 +173,16 @@ const TimelineVirtual = (function () {
     if (container) container.removeEventListener('scroll', onScroll);
     container = el;
     el.addEventListener('scroll', onScroll, { passive: true });
+    observer = new ResizeObserver(onScroll);
+    observer.observe(el);
     refreshAll(true);
+    const max = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (el.scrollLeft > max) { el.scrollLeft = max; refreshAll(true); }
   }
 
   function unbind() {
+    observer?.disconnect();
+    observer = null;
     if (container) container.removeEventListener('scroll', onScroll);
     container = null;
     stages = [];
@@ -186,12 +208,38 @@ const TimelineVirtual = (function () {
     return stages.find(meta => meta.stage === stage) || null;
   }
 
+  // 将窗口化扁平 / 时间轴中指定段的步骤滚入视野并立即重绘附近卡片
+  function reveal(segment, index) {
+    if (!container) return false;
+    const meta = stages.find(item => item.segment === segment && item.type !== 'lanes');
+    if (!meta) return false;
+    const boxRect = container.getBoundingClientRect();
+    const stageRect = meta.stage.getBoundingClientRect();
+    const scale = stageRect.width / meta.stage.offsetWidth || 1;
+    const left = meta.type === 'time'
+      ? (meta.offsets && meta.offsets[index]) || 0
+      : index * STRIDE + SLOT_W;
+    const width = meta.type === 'time'
+      ? (meta.widths && meta.widths[index]) || 44
+      : CARD_W;
+    const targetLeft = container.scrollLeft + (stageRect.left - boxRect.left) + left * scale;
+    const targetWidth = width * scale;
+    if (targetLeft < container.scrollLeft + 12) {
+      container.scrollLeft = Math.max(0, targetLeft - 12);
+    } else if (targetLeft + targetWidth > container.scrollLeft + container.clientWidth - 12) {
+      container.scrollLeft = Math.max(0, targetLeft + targetWidth - container.clientWidth + 12);
+    }
+    refreshAll(true);
+    return true;
+  }
+
   function dropIndexAt(stage, clientX) {
     const meta = metaOf(stage);
     if (!meta) return null;
 
     const rect = meta.wrapper.getBoundingClientRect();
-    const offset = Math.max(0, clientX - rect.left);
+    const scale = rect.width / meta.wrapper.offsetWidth || 1;
+    const offset = Math.max(0, (clientX - rect.left) / scale);
     if (meta.type === 'time') {
       const offsets = meta.offsets || [];
       const widths = meta.widths || [];
@@ -214,12 +262,14 @@ const TimelineVirtual = (function () {
     MIN_STEPS,
     render,
     renderTime,
+    renderLanes,
     bind,
     teardown,
     pause,
     resume,
     refresh: refreshAll,
     metaOf,
+    reveal,
     hasStages: () => stages.length > 0,
     dropIndexAt
   };

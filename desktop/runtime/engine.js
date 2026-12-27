@@ -16,6 +16,11 @@ const {
 } = require('./keymap.js');
 
 const ENGINE_METHODS = {
+  _matches(step, event) {
+    return event.padBinding ? this.padHint?.(step)?.binding === event.padBinding
+      : matchesInput(expectedInputs(step), event);
+  },
+
   _scheduleStep() {
     clearTimeout(this._stepTimer);
     clearTimeout(this._timeoutTimer);
@@ -59,7 +64,7 @@ const ENGINE_METHODS = {
   _assistBySwitch(step, event) {
     const next = this.steps[this.index + 1];
     if (!next || next.type !== 'switch') return false;
-    if (!matchesInput(expectedInputs(next), event)) return false;
+    if (!this._matches(next, event)) return false;
     this._advance(true);
     this._advance(true);
     return true;
@@ -231,7 +236,7 @@ const ENGINE_METHODS = {
         if (teamSlotOfStep(step, this.team) === event.teamSlot) return true;
         continue;
       }
-      if (matchesInput(expectedInputs(step), event)) return true;
+      if (this._matches(step, event)) return true;
     }
     return false;
   },
@@ -244,7 +249,6 @@ const ENGINE_METHODS = {
     // 重击步骤交给 _maybeChainHeld 处理（需要判断是否仍按住）
     if (step.action === 'heavy') return;
 
-    const expected = expectedInputs(step);
     const stepSlot = teamSlotOfStep(step, this.team);
     const now = Date.now();
     const hit = this._recent.some(item => {
@@ -252,7 +256,7 @@ const ENGINE_METHODS = {
       if (item.event && item.event.teamSlot) {
         return stepSlot > 0 && stepSlot === item.event.teamSlot;
       }
-      return matchesInput(expected, item.event);
+      return this._matches(step, item.event);
     });
     if (!hit) return;
 

@@ -1,0 +1,10 @@
+{
+  "name": "wwaxis-unicloud-alipay-test",
+  "appid": "__UNI__WWAXIS7",
+  "description": "WWAxis S7 uniCloud 支付宝云部署验证工程（仅云函数与数据库）",
+  "versionName": "1.0.0",
+  "versionCode": "1",
+  "transformPx": false,
+  "vueVersion": "3",
+  "app-plus": {}
+}

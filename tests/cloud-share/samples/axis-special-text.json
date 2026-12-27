@@ -1,0 +1,20 @@
+{
+  "name": "合成 · 特殊文本",
+  "team": [
+    "yinlin"
+  ],
+  "startupSteps": [],
+  "loopSteps": [
+    {
+      "type": "note",
+      "text": "换行\n制表\t表情🎮中文〈〉「」"
+    },
+    {
+      "type": "note",
+      "text": "<img src=x onerror=alert(1)>",
+      "hint": "脚本样式批注"
+    }
+  ],
+  "iconStyle": "game",
+  "loop": false
+}

@@ -1,0 +1,118 @@
+/* 固定在轨道与技能栏之间，长轴横向滚动时不移动编辑控件。 */
+.step-edit { display: none; }
+.page-editor[data-layout="studio"] .step-edit:not([hidden]) {
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 18px;
+  padding: 6px 12px;
+  margin-top: -11px;
+  border: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.timeline-container:has(+ .step-edit:not([hidden])) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.step-edit :is(.se-info, .se-actions, .se-duration, .se-value, button) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.step-edit .se-info { min-width: 0; flex: 1; gap: 10px; }
+.se-index { color: var(--ink-dim); font: 600 12px Consolas, monospace; }
+.se-name, .se-hint, .se-key { overflow: hidden; text-overflow: ellipsis; }
+.se-name { font-weight: 600; }
+.se-hint { color: var(--ink-dim); font-size: 12px; flex: 0 3 auto; }
+.se-key {
+  flex-shrink: 0;
+  max-width: 104px;
+  padding: 1px 6px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  border-radius: 4px;
+  color: var(--accent-hi);
+  font: bold 12px/16px "Segoe UI", sans-serif;
+}
+.step-edit .se-key:empty,
+.step-edit.se-idle :is(.se-index, .se-key, .se-hint, .se-duration, .se-actions) { display: none; }
+.step-edit.se-idle { min-height: 42px; }
+.step-edit.se-idle .se-name { color: var(--ink-mute); font-weight: 400; }
+.step-edit .se-duration {
+  border-inline: 1px solid var(--border);
+  padding-inline: 18px;
+  gap: 4px;
+}
+.se-duration label { color: var(--ink-dim); margin-right: 8px; }
+.step-edit button {
+  cursor: pointer;
+  border: 1px solid transparent;
+  color: var(--ink);
+  background: transparent;
+  height: 28px;
+  border-radius: 6px;
+  padding: 0 8px;
+  font: inherit;
+  font-weight: 600;
+  justify-content: center;
+}
+.se-actions button span { font-size: 16px; }
+.se-actions .ui-ico { width: 14px; height: 14px; }
+.step-edit .se-duration button {
+  padding: 0;
+  width: 28px;
+  font-size: 16px;
+  border-color: var(--border);
+}
+.step-edit .se-value {
+  gap: 1px;
+  height: 28px;
+  padding: 0 6px 0 2px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  color: var(--ink-dim);
+}
+#step-seconds {
+  width: 42px;
+  padding: 0;
+  outline: none;
+  border: 0;
+  font: 600 14px Consolas, monospace;
+  text-align: center;
+  color: var(--ink);
+  background: transparent;
+}
+.step-edit .se-value:hover { border-color: var(--border); }
+.step-edit .se-value:focus-within, .step-edit button:focus-visible {
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+  outline: none;
+}
+.step-edit button:hover:enabled { background: var(--accent-soft); color: var(--accent-hi); }
+.step-edit [data-edit="remove"] { color: var(--danger); }
+.step-edit [data-edit="remove"]:hover { color: var(--danger); background: var(--danger-soft); }
+.step-edit button:disabled { opacity: .35; cursor: default; }
+
+@container (max-width: 940px) {
+  .page-editor[data-layout="studio"] .step-edit:not([hidden]) { gap: 8px; padding: 4px 9px; font-size: 12px; }
+  .step-edit .se-duration { padding-inline: 9px; }
+  .step-edit .se-info, .step-edit .se-actions { gap: 5px; }
+  .step-edit .se-actions button { padding-inline: 5px; }
+  .step-edit .se-key { max-width: 78px; }
+  .step-edit.se-idle { min-height: 38px; }
+}
+@container (max-width: 700px) {
+  .step-edit .se-hint, .step-edit .se-actions span, .step-edit .se-duration label { display: none; }
+  .step-edit .se-duration { padding-inline: 4px; }
+  .step-edit .se-info { flex-wrap: wrap; }
+}
+@media (max-height: 640px) {
+  .timeline-area:has(.step-edit:not([hidden])) .show-lanes .lane-board { --ruler: 24px; --disc: 34px; }
+  .timeline-area:has(.step-edit:not([hidden])) .show-lanes .tl-summary { padding-block: 3px; }
+}

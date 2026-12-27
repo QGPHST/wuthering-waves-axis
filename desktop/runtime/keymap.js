@@ -183,7 +183,7 @@ function pickInput(step, team, keymap) {
 }
 
 // v4: action + params 写法先扁平化；条件 / 锚点 / 变量写入原样保留给状态机
-const STEP_PARAM_KEYS = ['duration', 'holdMs', 'hint', 'input', 'inputs', 'anchor', 'condition', 'setVar'];
+const STEP_PARAM_KEYS = ['duration', 'holdMs', 'hint', 'input', 'inputs', 'anchor', 'condition', 'setVar', 'variant'];
 
 function flattenParams(step) {
   if (!step || !step.params || typeof step.params !== 'object') return step;
@@ -227,6 +227,10 @@ function normalizeStep(step, team, keymap) {
   }
 
   const action = ACTION_DURATION[step.action] ? step.action : 'normal';
+  // 形态仅供悬浮窗显示，按键与计时仍取基础动作。
+  if (action === step.action && typeof step.variant === 'string' && /^[a-z0-9-]{1,40}$/.test(step.variant)) {
+    extras.variant = step.variant;
+  }
   return Object.assign({
     type: 'skill',
     charId: String(step.charId || ''),

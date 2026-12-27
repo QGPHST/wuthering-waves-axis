@@ -90,6 +90,7 @@ Settings.init();
 const defaults = Settings.get();
 eq('默认 schema 4', defaults.schema, 4);
 eq('默认语言中文', defaults.app.language, 'zh');
+eq('未选择过关闭行为时每次询问', defaults.app.closeAction, 'ask');
 eq('默认图标风格 game', defaults.app.iconStyle, 'game');
 eq('默认识别键鼠', defaults.inputFollow.enabled, true);
 eq('默认悬浮窗宽度', defaults.overlay.width, 980);
@@ -122,6 +123,13 @@ eq('落盘保留默认分区', onDisk.play.heavyHoldMs, 300);
 Settings.init();
 const reloaded = Settings.get();
 eq('重新 init 读回补丁', [reloaded.keymap.normal, reloaded.overlay.bgAlpha], ['KeyJ', 0.5]);
+
+for (const closeAction of ['tray', 'quit', 'ask']) {
+  Settings.patch({ app: { closeAction } });
+  Settings.init();
+  eq('重新读取关闭行为 ' + closeAction, Settings.get().app.closeAction, closeAction);
+}
+eq('未知关闭行为回退询问', Settings.patch({ app: { closeAction: 'invalid' } }).app.closeAction, 'ask');
 
 const merged = Settings.patch({ overlay: { appearance: { fontScale: 1.2 } } });
 eq('外观深合并保留已有强调色',

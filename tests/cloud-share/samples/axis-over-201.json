@@ -1,0 +1,1253 @@
+{
+  "name": "合成 · 长轴 201 步",
+  "team": [
+    "yinlin",
+    "changli",
+    "jiyan"
+  ],
+  "startupSteps": [
+    {
+      "type": "switch",
+      "to": "yinlin"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "启动一步"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第1步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第2步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第3步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第4步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第5步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第6步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第7步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第8步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第9步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第10步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第11步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第12步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第13步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第14步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第15步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第16步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第17步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第18步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第19步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第20步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第21步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第22步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第23步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第24步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第25步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第26步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第27步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第28步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第29步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第30步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第31步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第32步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第33步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第34步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第35步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第36步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第37步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第38步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第39步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第40步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第41步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第42步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第43步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第44步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第45步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第46步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第47步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第48步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第49步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第50步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第51步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第52步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第53步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第54步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第55步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第56步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第57步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第58步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第59步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第60步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第61步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第62步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第63步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第64步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第65步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第66步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第67步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第68步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第69步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第70步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第71步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第72步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第73步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第74步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第75步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第76步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第77步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第78步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第79步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第80步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第81步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第82步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第83步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第84步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第85步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第86步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第87步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第88步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第89步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第90步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第91步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第92步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第93步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第94步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第95步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第96步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第97步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第98步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第99步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第100步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第101步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第102步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第103步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第104步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第105步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第106步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第107步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第108步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第109步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第110步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第111步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第112步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第113步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第114步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第115步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第116步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第117步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第118步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第119步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第120步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第121步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第122步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第123步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第124步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第125步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第126步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第127步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第128步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第129步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第130步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第131步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第132步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第133步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第134步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第135步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第136步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第137步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第138步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第139步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第140步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第141步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第142步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第143步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第144步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第145步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第146步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第147步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第148步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第149步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第150步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第151步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第152步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第153步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第154步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第155步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第156步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第157步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第158步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第159步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第160步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第161步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第162步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第163步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第164步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第165步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第166步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第167步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第168步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第169步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第170步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第171步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第172步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第173步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第174步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第175步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第176步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第177步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第178步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第179步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第180步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第181步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第182步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第183步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第184步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第185步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第186步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第187步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第188步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第189步",
+      "variant": "enhanced-ultimate"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第190步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第191步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第192步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第193步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第194步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第195步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第196步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "hint": "鸣潮排轴批注·第197步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "hint": "鸣潮排轴批注·第198步"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "hint": "鸣潮排轴批注·第199步"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "hint": "鸣潮排轴批注·第200步"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "hint": "鸣潮排轴批注·第201步"
+    }
+  ],
+  "settings": {
+    "characterModes": {
+      "aemeath": "zhenxie"
+    }
+  },
+  "iconStyle": "game",
+  "variables": {
+    "ready": false
+  },
+  "conditions": [],
+  "loopCount": 0,
+  "loop": true
+}

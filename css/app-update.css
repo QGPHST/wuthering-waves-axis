@@ -1,0 +1,335 @@
+/* ============================================================
+ * 关于页 · 应用更新分区
+ * 沿用主题令牌（--bg-card / --border / --ink / --accent / --danger）
+ * 紧凑排布，窄窗自动换行，长说明在固定高度内滚动，不挤压按钮。
+ * ============================================================ */
+
+.page-about .update-section {
+  max-width: 860px;
+  margin: 0 0 24px;
+  padding: 18px 22px;
+  background: var(--bg-card);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+.update-brand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding-bottom: 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.update-brand h3 { font-size: 19px; margin: 0 0 2px; }
+.update-brand h3 span { font-size: 13px; color: var(--ink-dim); font-weight: 500; margin-left: 6px; }
+#about-version { font-size: 13px; font-variant-numeric: tabular-nums; }
+.update-brand .btn { min-height: 36px; margin-inline-start: auto; padding-inline: 16px; }
+.update-section [hidden] { display: none !important; }
+#update-data-panel[hidden], #update-data-panel [hidden] { display: none !important; }
+#archive-list .settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#archive-list span { margin-right: auto; font-variant-numeric: tabular-nums; }
+
+.update-section .update-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.update-section .update-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 8px 18px;
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.update-section .update-fact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.update-section .update-fact-label {
+  font-size: 12px;
+  color: var(--ink-mute);
+}
+
+.update-section .update-fact-value {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-section .update-head-actions {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.update-section .update-link-btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+.update-section .update-link-btn .ui-ico { width: 14px; height: 14px; }
+
+.update-section .update-toggle {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  background: transparent;
+  margin: 12px 0;
+  padding: 12px 0;
+  border: solid var(--border);
+  border-width: 1px 0;
+  border-radius: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.update-section .update-toggle input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 10px;
+  background: var(--ink-mute);
+  padding: 3px;
+}
+.update-toggle input::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+}
+.update-toggle input:checked { background: var(--accent) !important; }
+.update-toggle input:checked::before { transform: translateX(16px); }
+.update-toggle input:disabled { opacity: .55; cursor: not-allowed; }
+.update-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.update-section .update-inline-note {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-mute);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.update-section .update-status {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+  min-height: 1.7em;
+  overflow-wrap: anywhere;
+}
+
+.update-section .update-status[data-tone="ok"] { color: var(--success); }
+.update-section .update-status[data-tone="warn"] { color: var(--warning); }
+.update-section .update-status[data-tone="error"] { color: var(--danger); }
+
+.update-section .update-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--danger-line);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.update-section .update-error > .ui-ico {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.update-section .update-error-text { min-width: 0; }
+.update-section .update-error-detail {
+  margin-top: 4px;
+  font-size: 12.5px;
+  opacity: 0.86;
+  overflow-wrap: anywhere;
+}
+
+.update-section .update-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px 16px;
+  min-width: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.update-section .update-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
+.update-section .update-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.update-section .update-target b {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-section .update-target-meta {
+  font-size: 13px;
+  color: var(--ink-mute);
+  overflow-wrap: anywhere;
+}
+
+.update-section .update-size {
+  font-size: 13px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.update-section .update-notes-wrap { min-width: 0; }
+
+.update-section .update-notes-title {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
+.update-section .update-notes {
+  max-height: 168px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--ink-dim);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: text;
+  cursor: text;
+}
+
+.update-section .update-notes:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+.update-section .update-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.update-section .update-progress {
+  position: relative;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg-hover);
+}
+
+.update-section .update-progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.update-section .update-progress.is-indeterminate .update-progress-fill {
+  width: 38% !important;
+  animation: update-indeterminate 1.15s ease-in-out infinite;
+}
+
+@keyframes update-indeterminate {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(290%); }
+}
+
+.update-section .update-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.update-section .update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.update-section .update-actions .btn {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.update-section .update-footnote {
+  margin-top: 14px;
+  font-size: 12.5px;
+  line-height: 1.75;
+  color: var(--ink-mute);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px) {
+  .update-section .update-head { gap: 8px 12px; }
+  .update-section .update-facts { flex-basis: 100%; }
+  .update-section .update-notes { max-height: 148px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-section .update-progress-fill { transition: none; }
+  .update-section .update-progress.is-indeterminate .update-progress-fill { animation: none; }
+}
+
+html[lang="en"] .update-section .update-fact-label,
+html[lang="en"] .update-section .update-target-meta,
+html[lang="en"] .update-section .update-size,
+html[lang="en"] .update-section .update-progress-meta,
+html[lang="en"] .update-section .update-footnote,
+html[lang="en"] .update-section .update-inline-note {
+  font-weight: 500;
+}
+
+html[lang="en"] .update-section .update-notes { font-size: 13.5px; line-height: 1.7; }

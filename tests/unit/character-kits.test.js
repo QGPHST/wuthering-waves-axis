@@ -43,8 +43,9 @@ vm.runInContext(fs.readFileSync(path.join(ROOT, 'data', 'mechanics.js'), 'utf8')
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'data', 'characters.js'), 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'data', 'character-kits.js'), 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'data', 'character-index.js'), 'utf8'), sandbox);
-const { FIVE_STAR, FOUR_STAR, CHARACTER_KITS, CHARACTERS } = vm.runInContext(
-  '({ FIVE_STAR, FOUR_STAR, CHARACTER_KITS, CHARACTERS })', sandbox
+const { FIVE_STAR, FOUR_STAR, CHARACTER_KITS, CHARACTERS, getCharacterExtraIcons,
+  actionLabelFor, hasActionLabelOverride, stepActionLabel } = vm.runInContext(
+  '({ FIVE_STAR, FOUR_STAR, CHARACTER_KITS, CHARACTERS, getCharacterExtraIcons, actionLabelFor, hasActionLabelOverride, stepActionLabel })', sandbox
 );
 
 const all = [...FIVE_STAR, ...FOUR_STAR];
@@ -112,6 +113,12 @@ check('已收录共鸣技能 CD 的角色至少 17 个', withCd.length >= 17,
 const badCd = withCd.filter(c => c.resonanceCd < 0 || c.resonanceCd > 60).map(c => c.name);
 eq('CD 数值都在 0-60 秒之间', badCd.length, 0);
 if (badCd.length) console.log('    越界: ' + badCd.join('、'));
+eq('安娜为热熔音感仪 5★', [cdMap.anna.element, cdMap.anna.weapon, cdMap.anna.rarity].join(','), 'fusion,instrument,5');
+eq('露希尔为衍射佩枪 5★', [cdMap.lucielle.element, cdMap.lucielle.weapon, cdMap.lucielle.rarity].join(','), 'spectro,pistol,5');
+eq('安娜 E / R CD = 12s / 25s', [cdMap.anna.resonanceCd, cdMap.anna.ultimateCd].join(','), '12,25');
+eq('露希尔 E / R CD = 16s / 25s', [cdMap.lucielle.resonanceCd, cdMap.lucielle.ultimateCd].join(','), '16,25');
+eq('安娜 / 露希尔版本与梯队', [cdMap.anna.version, cdMap.anna.tier, cdMap.lucielle.version, cdMap.lucielle.tier].join(','),
+  '4.0,T0.5,4.0,T0');
 eq('忌炎 E CD = 7s', cdMap.jiyan.resonanceCd, 7);
 eq('白芷 E CD = 16s', cdMap.baizhi.resonanceCd, 16);
 eq('凌阳 E CD = 0s（无冷却，需连段替换强化版）', cdMap.lingyang.resonanceCd, 0);
@@ -145,6 +152,50 @@ check('只写 roles 也能补全 role', rolesOnly.role === 'output', 'actual=' +
 check('roles 推导展示文案', rolesOnly.role_label === '副C / 辅助', 'actual=' + rolesOnly.role_label);
 check('systemTags 合并 systems', rolesOnly.systemTags.includes('聚爆'));
 check('search_names 包含别名', rolesOnly.search_names.includes('测试别名'));
+
+console.log('\n同按键多图标与定位修正');
+eq('赞妮定位修正为主C', charMap.zani.role_label, '主C');
+check('赞妮备注同步为主C', charMap.zani.notes.includes('主C') && !charMap.zani.notes.includes('副C'));
+const zaniExtras = getCharacterExtraIcons('zani');
+eq('赞妮强化普攻不带序号', zaniExtras[0].label, '强化普攻');
+eq('秧秧·玄翎移除普攻2，保留两张强化普攻', getCharacterExtraIcons('yangyang-xuanling')
+  .filter(row => row.action === 'normal').map(row => row.key).join(), 'enhanced-normal1,enhanced-normal2');
+eq('赞妮专属招式 4 张', zaniExtras.length, 4);
+eq('赞妮强化普攻 → 普攻', zaniExtras[0].action, 'normal');
+eq('赞妮强化共鸣技能 → 共鸣技能', zaniExtras[1].action, 'resonance');
+eq('赞妮共鸣解放二段 → 共鸣解放', zaniExtras[2].action, 'ultimate');
+eq('赞妮重斩·终夜 → 普攻', zaniExtras[3].action, 'normal');
+eq('赞妮专属素材路径', zaniExtras[0].src, 'assets/skills/zani/enhanced-normal1.png');
+eq('奥古斯塔多图标同键映射完整', getCharacterExtraIcons('augusta').map(x => x.action).join(','),
+  'heavy,resonance,resonance,resonance,ultimate,ultimate,normal,normal');
+eq('未登记角色没有专属招式', getCharacterExtraIcons('shorekeeper').length, 0);
+eq('双键兼容形态（共鸣技能（普攻））同时登记普攻与共鸣技能',
+  getCharacterExtraIcons('rover-aero').find(x => x.key === 'resonance2').actions.join(), 'normal,resonance');
+eq('双键兼容形态（强化普攻（e））同时登记共鸣技能与普攻',
+  getCharacterExtraIcons('lucielle').find(x => x.key === 'enhanced-normal1').actions.join(), 'resonance,normal');
+eq('安娜专属招式 6 张 / 露希尔 5 张', getCharacterExtraIcons('anna').length + ',' + getCharacterExtraIcons('lucielle').length, '6,5');
+eq('心·强化共鸣解放标签与动作（归入共鸣解放分支，不计入共鸣解放冷却）',
+  (() => {
+    const extra = getCharacterExtraIcons('xin').find(x => x.key === 'enhanced-resonance');
+    return extra ? extra.label + '/' + extra.action : '';
+  })(), '强化共鸣解放/ultimate');
+const xinResonanceExtras = getCharacterExtraIcons('xin').filter(x => x.action === 'resonance');
+eq('心·共鸣技能分支形态顺序与标签', xinResonanceExtras.map(x => x.label).join(), '共鸣技能2,切换形态1,强化共鸣技能');
+eq('心·共鸣技能分支形态素材键与动作',
+  xinResonanceExtras.map(x => x.key + ':' + x.action).join(),
+  'resonance3:resonance,form-switch1:resonance,enhanced-resonance1:resonance');
+eq('心·基础共鸣技能显示名为共鸣技能1',
+  actionLabelFor('xin', 'resonance') + '/' + stepActionLabel({ type: 'skill', charId: 'xin', action: 'resonance' }),
+  '共鸣技能1/共鸣技能1');
+eq('心·强化共鸣技能标签经 stepActionLabel 生效',
+  stepActionLabel({ type: 'skill', charId: 'xin', action: 'resonance', variant: 'enhanced-resonance1' }),
+  '强化共鸣技能');
+eq('其他角色基础共鸣技能显示名不受影响',
+  actionLabelFor('camellya', 'resonance') + '/' + stepActionLabel({ type: 'skill', charId: 'camellya', action: 'resonance' }),
+  '共鸣技能/共鸣技能');
+check('角色动作名覆盖只登记心·共鸣技能',
+  hasActionLabelOverride('xin', 'resonance') && !hasActionLabelOverride('xin', 'ultimate') &&
+  !hasActionLabelOverride('camellya', 'resonance'));
 
 console.log('\n--------------------------------------------------------');
 console.log('单测总计: ' + (pass + fail) + ' 项 · 通过 ' + pass + ' · 失败 ' + fail);

@@ -35,6 +35,9 @@ contextBridge.exposeInMainWorld('overlayAPI', {
 
   // 缩放: 改窗口尺寸, 整块面板（顶栏/编辑栏/卡片/状态）一起缩放
   setScale: (value) => ipcRenderer.invoke('overlay:set-scale', value),
+  onScale: (cb) => {
+    ipcRenderer.on('overlay:scale', (_e, scale) => cb(scale));
+  },
 
   closeOverlay: () => ipcRenderer.invoke('overlay:close'),
 

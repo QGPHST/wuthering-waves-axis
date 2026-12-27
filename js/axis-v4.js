@@ -338,6 +338,16 @@ const AxisV4 = (function () {
     return compare((variables || {})[rule.var], rule.op, rule.value);
   }
 
+  // 写入调用方私有的变量表。预览与桌面播放共用规则，不共享运行状态。
+  function applySetVar(variables, assignments) {
+    if (!assignments) return;
+    const list = Array.isArray(assignments) ? assignments : [assignments];
+    for (const item of list) {
+      if (!item || !isName(item.name)) continue;
+      variables[item.name] = normalizeVariables({ [item.name]: item.value })[item.name];
+    }
+  }
+
   function labelOf(spec, conditions) {
     const rule = resolveRule(spec, conditions);
     if (!rule) return '';
@@ -366,7 +376,7 @@ const AxisV4 = (function () {
     normalizeSetVar, normalizeAnchor, normalizeLoopCount,
     pickStepExtras, validateRoot,
     migrate, downgrade,
-    evaluate, labelOf, findAnchor
+    evaluate, applySetVar, labelOf, findAnchor
   };
 })();
 

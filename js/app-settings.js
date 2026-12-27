@@ -17,7 +17,7 @@ const AppSettings = (function () {
 
   function init(bridge) {
     ctx = bridge;
-    // 版本检查分区拆到 app-update.js
+    // 应用更新分区拆到 app-update.js
     AppUpdate.init({ els: bridge.els, toast: bridge.toast });
     // 键位 / 播放行为拆到 app-settings-input.js
     AppSettingsInput.init({
@@ -52,6 +52,7 @@ const AppSettings = (function () {
       const timeout = els.setAxisTimeout.value;
       const mismatch = els.setAxisMismatch.value;
       ctx.applyAxisSettings({
+        characterModes: ctx.getAxisOptions().characterModes,
         timeoutSec: timeout === 'global' ? null : Number(timeout),
         ignoreMismatch: mismatch === 'global' ? null : mismatch !== 'warn',
         advanceOnMismatch: mismatch === 'global' ? null : mismatch === 'advance'
@@ -187,7 +188,6 @@ const AppSettings = (function () {
     els.setContentValue.textContent = pct(els.setContent.value);
     els.setPointerValue.textContent = pct(els.setPointer.value);
     els.setRatioValue.textContent = pct(els.setRatio.value);
-    els.setScaleValue.textContent = pct(els.setScale.value);
     if (els.setSoundVolumeValue) els.setSoundVolumeValue.textContent = pct(els.setSoundVolume.value);
   }
 
@@ -218,10 +218,20 @@ const AppSettings = (function () {
 
   // 缩放滑杆改的是悬浮窗窗口尺寸: 窗口变宽后整块面板（顶栏/编辑栏/卡片/状态）一起缩放
   let scaleSaveTimer = null;
+  function showOverlayScale(value) {
+    if (!Number.isFinite(value) || scaleSaveTimer != null) return;
+    const { setScale, setScaleValue } = ctx.els;
+    setScale.value = String(value);
+    // 窗口边缘拉伸可能产生 127% 等非整档比例，标签按实际值显示。
+    setScaleValue.textContent = Math.round(value * 100) + '%';
+    setScale.setAttribute('aria-valuetext', setScaleValue.textContent);
+  }
+
   function scheduleOverlayScale() {
     const els = ctx.els;
     clearTimeout(scaleSaveTimer);
     scaleSaveTimer = setTimeout(async () => {
+      scaleSaveTimer = null;
       if (!window.wwDesktop || typeof window.wwDesktop.setOverlayScale !== 'function') return;
       try {
         await window.wwDesktop.setOverlayScale(Number(els.setScale.value));
@@ -272,7 +282,7 @@ const AppSettings = (function () {
       els.setContent.value = s.contentAlpha;
       els.setPointer.value = s.pointerAlpha;
       els.setRatio.value = s.pointerRatio;
-      els.setScale.value = s.scale;
+      showOverlayScale(s.scale);
       els.setAnimation.checked = s.animation !== false;
       els.setCharName.checked = s.showCharName !== false;
       els.setOverlayLayout.value = s.layout === 'focus' || s.layout === 'mini' ? s.layout : 'track';
@@ -324,7 +334,27 @@ const AppSettings = (function () {
   }
 
   // 进入「设置」页时刷新: 主题 + 悬浮窗状态 + 各表单项
+  let gamepadPanel;
+  function closeGamepadPanel() {
+    if (!gamepadPanel) return;
+    AppSettingsGamepad.unmount();
+    gamepadPanel = null;
+    window.wwDesktop?.gamepad?.closePanel?.().catch(() => {});
+  }
   async function refreshSettingsPage() {
+    if (!gamepadPanel) {
+      const host = document.getElementById('settings-gamepad-mount');
+      const api = window.wwDesktop?.gamepad;
+      if (host) gamepadPanel = AppSettingsGamepad.mount(host, api && {
+        ...api,
+        async save(patch) {
+          const result = await api.save(patch);
+          AppOverlay.refreshPlayMode();
+          window.wwDesktop.getInputFollow().then(renderInputFollowStatus);
+          return result;
+        }
+      });
+    }
     renderThemeForm();
     if (ctx.els.setIconStyle) ctx.els.setIconStyle.value = getIconStyle();
     await AppSettingsGpu.syncSelect(ctx);
@@ -332,23 +362,11 @@ const AppSettings = (function () {
     if (typeof AppPacks !== 'undefined' && AppPacks.render) AppPacks.render();
     await ctx.refreshOverlayStatus();
     await loadOverlaySettingsIntoForm();
-    await AppUpdate.loadIntoForm();
   }
 
-  // 关于页版本号（轻量读取，不依赖设置弹窗打开）
-  async function refreshAboutVersion() {
-    const el = ctx.els.aboutVersion;
-    if (!el) return;
-    if (window.wwDesktop && typeof window.wwDesktop.getUpdateConfig === 'function') {
-      try {
-        const info = await window.wwDesktop.getUpdateConfig();
-        el.textContent = 'v' + info.version;
-      } catch (err) {
-        el.textContent = '浏览器模式';
-      }
-    } else {
-      el.textContent = '浏览器模式';
-    }
+  // 关于页与检查按钮共用同一份版本快照，打开页面不发起联网检查。
+  function refreshAboutVersion() {
+    return AppUpdate.loadIntoForm();
   }
 
   /* ---------- 事件 ---------- */
@@ -388,8 +406,12 @@ const AppSettings = (function () {
       });
     });
 
+    if (window.wwDesktop && window.wwDesktop.onOverlayScale) {
+      window.wwDesktop.onOverlayScale(showOverlayScale);
+    }
     els.setScale.addEventListener('input', () => {
-      updateSettingsLabels();
+      els.setScaleValue.textContent = Math.round(Number(els.setScale.value) * 100) + '%';
+      els.setScale.setAttribute('aria-valuetext', els.setScaleValue.textContent);
       scheduleOverlayScale();
     });
 
@@ -542,11 +564,11 @@ const AppSettings = (function () {
     init,
     bindEvents,
     refreshSettingsPage,
+    closeGamepadPanel,
     renderThemeForm,
     refreshAboutVersion,
     renderInputFollowStatus,
     syncAxisOverrideForm,
-    noteUpdateAvailable: (result) => AppUpdate.noteUpdateAvailable(result),
     endKeyCapture,
     isCapturing
   };

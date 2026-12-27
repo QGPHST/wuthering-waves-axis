@@ -78,6 +78,19 @@ eq('非法键位回退默认 Mouse0', normalized[4].input, 'Mouse0');
 eq('默认键位函数: 切人空槽', defaultInput({ type: 'switch', to: 'nobody' }, TEAM), '');
 eq('键帽标签格式化', formatInputLabel(['Ctrl+KeyE', 'Mouse0']), 'Ctrl+E / LMB');
 
+const baseSkill = { type: 'skill', charId: 'augusta', action: 'ultimate', variant: 'ultimate2' };
+const variants = normalizeSteps([
+  baseSkill, { ...baseSkill, params: { variant: 'ultimate3' } },
+  { ...baseSkill, params: { variant: '' } }, { ...baseSkill, variant: '../bad' },
+  { ...baseSkill, variant: 'a'.repeat(41) }, { ...baseSkill, type: 'switch' },
+  { ...baseSkill, type: 'note' }, { ...baseSkill, action: 'unknown' }
+], TEAM);
+eq('悬浮窗保留技能形态', variants[0].variant, 'ultimate2');
+eq('v4 形态优先', variants[1].variant, 'ultimate3');
+eq('形态沿用基础动作键位', variants[1].input, 'KeyR');
+eq('还原基础形态、非法键、非技能和未知动作均不带形态',
+  variants.length === 8 && variants.slice(2).every(step => !('variant' in step)), true);
+
 const conditional = normalizeSteps([
   { type: 'skill', charId: 'yinlin', action: 'heavy', holdMs: 450, hint: '需先叠层' }
 ], TEAM)[0];

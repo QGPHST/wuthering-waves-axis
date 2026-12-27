@@ -1,0 +1,491 @@
+{
+  "schema": 1,
+  "task": "S7 uniCloud 支付宝云免费空间部署与接口验证",
+  "status": "public-roundtrip-passed",
+  "checkedAt": "2026-12-27T13:30:04.718Z",
+  "environment": {
+    "os": "Windows 10 26H2 build 26300",
+    "node": "26.13.1",
+    "electron": "45.7.0 (Node 24.23.0)",
+    "tooling": "HBuilder V 5.39 CLI; HBuilderX 5.39 在本机启动崩溃，未用于部署",
+    "network": "中国大陆单出口；未记录原始 IP；未做跨运营商/跨地区验证"
+  },
+  "space": {
+    "name": "wwaxis-share",
+    "provider": "alipay",
+    "spaceIdMasked": "env-00jy****",
+    "plan": "免费版（包月套餐）",
+    "createdAt": "2026-12-27T20:26:43+08:00",
+    "expiresAt": "2027-01-27T23:59:59+08:00",
+    "status": "正常",
+    "renewal": "免费空间有效期默认一个月，到期前 15 天可续，需手动续期；测试时剩余约 31 天",
+    "quotaAtStart": {
+      "functionCalls": "0 / 1.5 万次·月",
+      "egress": "0 / 1.00 GB",
+      "dbRead": "0 / 62 万 RU",
+      "dbWrite": "0 / 31 万 WU",
+      "storageUpload": "0 / 1000 次",
+      "storageDownload": "0 / 2000 次",
+      "cdnTraffic": "0 / 1.00 GB",
+      "cdnOrigin": "0 / 0.50 GB",
+      "hostingTraffic": "0 / 1.00 GB"
+    }
+  },
+  "function": {
+    "name": "wwaxis-share",
+    "runtime": "nodejs18",
+    "memoryMB": 512,
+    "timeoutSec": 20,
+    "concurrency": 1,
+    "urlPath": "/v1/shares",
+    "urlHostMasked": "<default-domain>",
+    "trigger": {
+      "name": "shareCleanup",
+      "type": "timer",
+      "configAsDisplayed": "0 17 */6 * * * *",
+      "note": "package.json 上传为支付宝云 6 位 cron；控制台当前显示 7 段尾随 *，实际触发未等待验证"
+    },
+    "envVars": [],
+    "collections": [
+      "shares",
+      "rate_limits"
+    ],
+    "indexesReportedUploaded": [
+      "shares: uniq_code (code, unique), idx_expires_at (expires_at)",
+      "rate_limits: uniq_key (key, unique), idx_window_start (window_start)"
+    ],
+    "dbPermissions": "两张表 read/create/update/delete/count 均为 false"
+  },
+  "localTests": {
+    "core": {
+      "passed": 2105,
+      "failed": 0
+    },
+    "desktopBridge": {
+      "passed": 141,
+      "failed": 0
+    },
+    "contract": {
+      "passed": 80,
+      "failed": 0
+    },
+    "lint": "pass",
+    "gitDiffCheck": "pass"
+  },
+  "publicDirect": {
+    "method": "直接 HTTPS（无 S3 服务），10 秒超时，不跟随跳转",
+    "headers": {
+      "contentType": "application/json; charset=utf-8",
+      "cacheControl": "no-store",
+      "nosniff": "nosniff",
+      "referrerPolicy": "no-referrer"
+    },
+    "samples": [
+      {
+        "name": "basic",
+        "payloadBytes": 1048,
+        "envelopeBytes": 1073
+      },
+      {
+        "name": "long-200",
+        "payloadBytes": 14288,
+        "envelopeBytes": 14313
+      },
+      {
+        "name": "aemeath-mode",
+        "payloadBytes": 136,
+        "envelopeBytes": 161
+      }
+    ],
+    "results": [
+      {
+        "name": "create-basic",
+        "status": 201,
+        "error": null,
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 412,
+        "payloadBytes": 1048,
+        "envelopeBytes": 1073,
+        "payloadSha256": "ee16684a6380b03e5257985d71b6d78b26315e269f590ec54ebaed731530dbb2",
+        "codeMasked": "5M****",
+        "expiresAt": "2027-01-26T13:29:01.376Z",
+        "expectedExpiresInDays": 30,
+        "team": [
+          "yinlin",
+          "changli",
+          "jiyan"
+        ],
+        "startupSteps": 2,
+        "loopSteps": 5,
+        "aemeathMode": "fusion"
+      },
+      {
+        "name": "get-basic",
+        "status": 200,
+        "error": null,
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 590,
+        "codeMatched": true,
+        "payloadSame": true,
+        "payloadSha256": "ee16684a6380b03e5257985d71b6d78b26315e269f590ec54ebaed731530dbb2",
+        "expiresSame": true
+      },
+      {
+        "name": "create-long-200",
+        "status": 201,
+        "error": null,
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 328,
+        "payloadBytes": 14288,
+        "envelopeBytes": 14313,
+        "payloadSha256": "a5bce2fe138e6c65d5b7b17b53c464bf38b5fcc034b2199bad500e1bce88744f",
+        "codeMasked": "RT****",
+        "expiresAt": "2027-01-26T13:29:02.327Z",
+        "expectedExpiresInDays": 30,
+        "team": [
+          "yinlin",
+          "changli",
+          "jiyan"
+        ],
+        "startupSteps": 2,
+        "loopSteps": 200,
+        "aemeathMode": "zhenxie"
+      },
+      {
+        "name": "get-long-200",
+        "status": 200,
+        "error": null,
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 339,
+        "codeMatched": true,
+        "payloadSame": true,
+        "payloadSha256": "a5bce2fe138e6c65d5b7b17b53c464bf38b5fcc034b2199bad500e1bce88744f",
+        "expiresSame": true
+      },
+      {
+        "name": "create-aemeath-mode",
+        "status": 201,
+        "error": null,
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 243,
+        "payloadBytes": 136,
+        "envelopeBytes": 161,
+        "payloadSha256": "4f9d5dc99e7aa022303b70f2af91892b88fc825617bc5c8ca3e9e90777cb6190",
+        "codeMasked": "WF****",
+        "expiresAt": "2027-01-26T13:29:02.915Z",
+        "expectedExpiresInDays": 30,
+        "team": [
+          "aemeath"
+        ],
+        "startupSteps": 0,
+        "loopSteps": 1,
+        "aemeathMode": "fusion"
+      },
+      {
+        "name": "get-aemeath-mode",
+        "status": 200,
+        "error": null,
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 291,
+        "codeMatched": true,
+        "payloadSame": true,
+        "payloadSha256": "4f9d5dc99e7aa022303b70f2af91892b88fc825617bc5c8ca3e9e90777cb6190",
+        "expiresSame": true
+      },
+      {
+        "name": "invalid-payload",
+        "status": 400,
+        "error": "INVALID",
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 388,
+        "expected": "INVALID"
+      },
+      {
+        "name": "invalid-json",
+        "status": 400,
+        "error": "INVALID",
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 448,
+        "expected": "INVALID"
+      },
+      {
+        "name": "too-large",
+        "status": 413,
+        "error": "TOO_LARGE",
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 543,
+        "expected": "TOO_LARGE",
+        "envelopeBytes": 324897
+      },
+      {
+        "name": "unknown-code",
+        "status": 404,
+        "error": "NOT_FOUND",
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 497,
+        "expected": "NOT_FOUND"
+      },
+      {
+        "name": "malformed-code",
+        "status": 404,
+        "error": "NOT_FOUND",
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 328,
+        "expected": "NOT_FOUND"
+      },
+      {
+        "name": "rate-limit-1",
+        "status": 400,
+        "error": "INVALID",
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 380,
+        "expected": "INVALID or RATE_LIMITED"
+      },
+      {
+        "name": "rate-limit-2",
+        "status": 400,
+        "error": "INVALID",
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": null,
+        "elapsedMs": 301,
+        "expected": "INVALID or RATE_LIMITED"
+      },
+      {
+        "name": "rate-limit-3",
+        "status": 429,
+        "error": "RATE_LIMITED",
+        "gateway": null,
+        "contentType": "application/json; charset=utf-8",
+        "cacheControl": "no-store",
+        "nosniff": "nosniff",
+        "referrerPolicy": "no-referrer",
+        "retryAfter": "56",
+        "elapsedMs": 331,
+        "expected": "INVALID or RATE_LIMITED"
+      }
+    ],
+    "rateLimit": {
+      "statuses": [
+        400,
+        400,
+        429
+      ],
+      "retryAfterSec": "56",
+      "bodyError": "RATE_LIMITED",
+      "classification": "业务 429，非平台网关限流"
+    },
+    "timeouts": 0,
+    "networkErrors": 0
+  },
+  "crossProcess": {
+    "method": "进程 A 调用真实 createCloudShareService 创建后退出；进程 B 另起进程查询并比较字节与解码结果",
+    "cases": [
+      {
+        "sample": "payload-basic.txt",
+        "payloadBytes": 1048,
+        "payloadSha256": "ee16684a6380b03e5257985d71b6d78b26315e269f590ec54ebaed731530dbb2",
+        "createStatus": 201,
+        "createMs": 343,
+        "getStatus": 200,
+        "getMs": 511,
+        "sameBytes": true,
+        "sameDecoded": true,
+        "team": [
+          "yinlin",
+          "changli",
+          "jiyan"
+        ],
+        "startupSteps": 2,
+        "loopSteps": 5,
+        "iconStyle": "game",
+        "aemeathMode": "fusion",
+        "expiresAt": "2027-01-26T13:31:26.899Z",
+        "codeMasked": "3W****"
+      },
+      {
+        "sample": "payload-long-200.txt",
+        "payloadBytes": 14288,
+        "payloadSha256": "a5bce2fe138e6c65d5b7b17b53c464bf38b5fcc034b2199bad500e1bce88744f",
+        "createStatus": 201,
+        "createMs": 351,
+        "getStatus": 200,
+        "getMs": 346,
+        "sameBytes": true,
+        "sameDecoded": true,
+        "team": [
+          "yinlin",
+          "changli",
+          "jiyan"
+        ],
+        "startupSteps": 2,
+        "loopSteps": 200,
+        "iconStyle": "game",
+        "aemeathMode": "zhenxie",
+        "expiresAt": "2027-01-26T13:31:28.284Z",
+        "codeMasked": "NY****"
+      },
+      {
+        "sample": "aemeath payload (modes.json)",
+        "payloadBytes": 136,
+        "payloadSha256": "4f9d5dc99e7aa022303b70f2af91892b88fc825617bc5c8ca3e9e90777cb6190",
+        "createStatus": 201,
+        "createMs": 349,
+        "getStatus": 200,
+        "getMs": 366,
+        "sameBytes": true,
+        "sameDecoded": true,
+        "team": [
+          "aemeath"
+        ],
+        "startupSteps": 0,
+        "loopSteps": 1,
+        "iconStyle": "game",
+        "aemeathMode": "fusion",
+        "expiresAt": "2027-01-26T13:31:29.509Z",
+        "codeMasked": "AZ****"
+      }
+    ],
+    "timeouts": 0,
+    "networkErrors": 0
+  },
+  "electronMain": {
+    "electron": "45.7.0",
+    "node": "24.23.0",
+    "sample": "payload-basic.txt",
+    "payloadBytes": 1048,
+    "payloadSha256": "ee16684a6380b03e5257985d71b6d78b26315e269f590ec54ebaed731530dbb2",
+    "createStatus": 201,
+    "createMs": 669,
+    "getStatus": 200,
+    "getMs": 253,
+    "samePayload": true,
+    "team": [
+      "yinlin",
+      "changli",
+      "jiyan"
+    ],
+    "startupSteps": 2,
+    "loopSteps": 5,
+    "iconStyle": "game",
+    "codeMasked": "6Z****",
+    "expiresAt": "2027-01-26T13:32:43.466Z"
+  },
+  "defects": [
+    {
+      "id": "S7-D1",
+      "severity": "resolved",
+      "summary": "支付宝云重复唯一键 add 返回 400/FaasError，无 duplicate 文本，导致同窗口第二次创建返回 503",
+      "evidence": "日志 /faas/rate_limits?_id= status 400 + internal error: FaasError；修复前 2 次 503",
+      "fix": "rate_limits 重复失败后改为原子 inc 回退；shares 的 400/FaasError 视为未插入并换码重试",
+      "retest": "重新上传后 200 步创建 201，同窗口第 6 次创建 429，跨进程与 Electron 均通过"
+    }
+  ],
+  "unverified": [
+    "定时触发器按 cron 实际触发（配置已在控制台显示，未等待 6 小时周期）",
+    "支付宝云默认域名共享限流池（未主动打满；业务 429 已验证）",
+    "公网 503 / 数据库故障（仅本地假数据库覆盖）",
+    "跨运营商、跨地区、全国可用性（单出口）",
+    "真实用户轴、真实 UI 双机与发布前验收（S9）",
+    "RATE_SALT 未在测试空间设置，当前回退到公开开发盐；生产必须配置随机密钥"
+  ],
+  "cleanup": {
+    "testSharesCreated": 9,
+    "testRateLimitRows": "约 10 条（按窗口/来源）",
+    "status": "按用户确认保留供验收，验收后清理",
+    "deadline": "2026-12-28T23:59:00+08:00",
+    "steps": [
+      "控制台云数据库删除 shares 与 rate_limits 中本次合成记录",
+      "不要删除 wwaxis-share 空间本身",
+      "停用 URL 化后删除云函数与两个集合"
+    ]
+  },
+  "endpoint": {
+    "retainedForAcceptance": true,
+    "keepUntil": "2026-12-28T23:59:00+08:00",
+    "privateHandoff": true,
+    "disableMethod": "删除 cloudfunction-config.path 后 --force 重传，或在控制台清空 URL 化 path",
+    "note": "完整地址只在交接聊天中给出，不写入仓库或本文件"
+  },
+  "privacy": {
+    "realCodesStored": false,
+    "fullDomainStored": false,
+    "accountStored": false,
+    "rawIpStored": false,
+    "realAxisStored": false
+  },
+  "summary": {
+    "publicDirectRequests": 14,
+    "publicDirectSuccess201": 3,
+    "publicDirectSuccess200": 3,
+    "publicDirectErrors": 8,
+    "crossProcessRequests": 6,
+    "crossProcessSuccess": 6,
+    "electronRequests": 2,
+    "timeouts": 0,
+    "networkErrors": 0
+  }
+}

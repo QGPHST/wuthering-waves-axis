@@ -1,7 +1,7 @@
 /* ============================================================
  * 鸣潮可视化排轴器 · 配队库（社区配队总览）
  *
- * 来源: 3.8 版本 wuwa.wiki 配队库（2026-12-05），按成员组合去重
+ * 来源: 3.8 版本 wuwa.wiki 配队库（2026-12-05）+ 4.0 新增角色补录（2026-12-22），按成员组合去重
  * 格式: [队伍名, 梯队, 适配度星级, [成员 id ×3]]
  *   tier   T0 / T0.5 / T1 / T2 / T3
  *   star   预览表原值，用于同梯队内排序；团队强度以 tier 为主
@@ -23,6 +23,8 @@ const TEAM_ROWS = [
   ['绯洛千', 'T0', 5, ['feixue', 'luosela', 'chisa']],
   ['绯洛穗', 'T0', 5, ['feixue', 'luosela', 'suisui']],
   ['绯琳莫', 'T0', 5, ['feixue', 'lynas', 'mornye']],
+  ['爱安露', 'T0', 5, ['aemeath', 'anna', 'lucielle']],
+  ['锁安露', 'T0', 5, ['suoming', 'anna', 'lucielle']],
 
   /* ---------- T0.5 ---------- */
   ['卡夏千', 'T0.5', 5, ['cartethyia', 'ciaccona', 'chisa']],
@@ -47,6 +49,9 @@ const TEAM_ROWS = [
   ['西仇莉', 'T0.5', 4.5, ['sigrika', 'qiuyuan', 'lili']],
   ['西洛莉', 'T0.5', 4.5, ['sigrika', 'luosela', 'lili']],
   ['锁琳莫', 'T0.5', 4.5, ['suoming', 'lynas', 'mornye']],
+  ['爱琳露', 'T0.5', 4.5, ['aemeath', 'lynas', 'lucielle']],
+  ['爱安莫', 'T0.5', 4.5, ['aemeath', 'anna', 'mornye']],
+  ['锁安莫', 'T0.5', 4.5, ['suoming', 'anna', 'mornye']],
 
   /* ---------- T1 ---------- */
   ['卡夏气主', 'T1', 5, ['cartethyia', 'ciaccona', 'rover-aero']],
@@ -69,6 +74,9 @@ const TEAM_ROWS = [
   ['弗坎卜', 'T1', 4, ['phrolova', 'cantarella', 'buling']],
   ['爱露莫', 'T1', 4, ['aemeath', 'lupa', 'mornye']],
   ['锁散守', 'T1', 4, ['suoming', 'sanhua', 'shorekeeper']],
+  ['爱安帕', 'T1', 4, ['aemeath', 'anna', 'lupa']],
+  ['椿安露', 'T1', 4, ['camellya', 'anna', 'lucielle']],
+  ['安娜露莫', 'T1', 4, ['anna', 'lupa', 'mornye']],
 
   /* ---------- T2 ---------- */
   ['尤吟守', 'T2', 5, ['iuno', 'yinlin', 'shorekeeper']],

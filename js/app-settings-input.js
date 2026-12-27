@@ -15,6 +15,7 @@ const AppSettingsInput = (function () {
 
   // 全局键位状态
   let keymapState = null;
+  let keymapVersion = 0;
   let captureKey = null;
   let keyBoundAt = 0; // 刚绑定完鼠标键时, 抑制同一次点击的 click 重新进入捕获
 
@@ -50,6 +51,17 @@ const AppSettingsInput = (function () {
       return (keymapState.switch || [])[Number(key.slice(6))] || '';
     }
     return keymapState[key] || '';
+  }
+
+  // 与桌面运行时相同，出厂默认跟随全局设置，单步自定义键保留。
+  function stepKeyLabel(raw, team) {
+    const step = AxisFile.normalizeStep(raw, team);
+    const key = step.type === 'switch' ? 'switch' + team.indexOf(step.to)
+      : step.type === 'note' ? 'note' : step.action;
+    const mapped = keymapValueOf(key);
+    const fallback = AxisFile.defaultInput(step, team);
+    const keys = step.inputs || (step.input ? [step.input] : []);
+    return AxisFile.formatInputLabel(keys.map(value => mapped && value === fallback ? mapped : value));
   }
 
   function renderKeymapInputs() {
@@ -89,6 +101,7 @@ const AppSettingsInput = (function () {
 
     try {
       keymapState = await window.wwDesktop.setKeymap(patch);
+      keymapVersion += 1;
       renderKeymapInputs();
       ctx.toast('键位已更新，悬浮窗键帽同步');
     } catch (err) {
@@ -110,6 +123,7 @@ const AppSettingsInput = (function () {
 
     try {
       keymapState = await window.wwDesktop.getKeymap();
+      keymapVersion += 1;
       ctx.els.keymapInputs.forEach(input => { input.disabled = false; });
       renderKeymapInputs();
     } catch (err) {
@@ -200,6 +214,7 @@ const AppSettingsInput = (function () {
       }
       try {
         keymapState = await window.wwDesktop.setKeymap(KEYMAP_DEFAULT);
+        keymapVersion += 1;
         renderKeymapInputs();
         ctx.toast('已恢复默认键位');
       } catch (err) {
@@ -275,6 +290,8 @@ const AppSettingsInput = (function () {
     isCapturing,
     endKeyCapture,
     renderKeymapInputs,
+    stepKeyLabel,
+    getKeymapVersion: () => keymapVersion,
     loadKeymapIntoForm,
     loadPlayOptionsIntoForm
   };

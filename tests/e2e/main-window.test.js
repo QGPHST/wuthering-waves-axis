@@ -99,6 +99,10 @@ function registerIpc(Settings) {
   ipcMain.handle('window:minimize', () => { windowCalls.push('minimize'); return true; });
   ipcMain.handle('window:maximize-toggle', () => { windowCalls.push('maximize'); return { maximized: false }; });
   ipcMain.handle('window:close', () => { windowCalls.push('close'); return true; });
+  ipcMain.handle('window:close-preference', (_event, action) => {
+    if (['ask', 'tray', 'quit'].includes(action)) Settings.patch({ app: { closeAction: action } });
+    return Settings.get().app.closeAction;
+  });
   ipcMain.handle('theme:set-bg', () => true);
   ipcMain.handle('overlay:status', () => ({ visible: false, editing: false, compact: false, hasAxis: false }));
   ipcMain.handle('overlay:show', (_e, axis) => {
@@ -254,10 +258,23 @@ async function main() {
   Settings.init();
   Windows.init(backend.port);
   registerIpc(Settings);
+  require('../../desktop/ipc/cloud-share-ipc')({ ipcMain, Windows }, { baseUrl: '' });
+  require('../../desktop/ipc/app-links-ipc')({ app, ipcMain, Settings, Windows });
+  ipcMain.handle('gamepad:request', () => ({
+    available: false, devices: [], settings: Settings.get().inputFollow.gamepad
+  }));
+  const { createDataGuard } = require('../../desktop/update-data');
+  const dataGuard = createDataGuard({
+    userDataDir: USER_DATA, storeDir: backend.storeDir, appVersion: app.getVersion(),
+    port: backend.port, originalPort: backend.port
+  });
+  require('../../desktop/update-data/ipc')({ app, ipcMain }, dataGuard);
 
   const win = Windows.createMainWindow();
   check('主窗口已创建', !!win);
   if (!win) return;
+  // 测试窗口被终端 / 其他窗口遮挡时 Chromium 会节流 rAF 与定时器，导致 FPS 与耗时断言漂移
+  win.webContents.setBackgroundThrottling(false);
 
   await new Promise((resolve, reject) => {
     if (!win.webContents.isLoading()) return resolve();
@@ -270,6 +287,50 @@ async function main() {
     return list > 0 ? list : 0;
   })()`);
   check('角色列表已渲染', ready > 0, 'char-item=' + ready);
+  check('主窗口在临时存档就绪后加载', await win.webContents.executeJavaScript(
+    "UpdateData.getStatus().bridged && UpdateData.getStatus().state === 'ready'"));
+  const cloud = await win.webContents.executeJavaScript(
+    "Promise.all([wwDesktop.cloudShare.getStatus(), wwDesktop.cloudShare.create(''), wwDesktop.cloudShare.get('ABC234'), typeof AppCloudShare.openImport])");
+  check('正式 preload 可达云分享 IPC，未配置时双向拒绝且界面已加载', cloud[0].configured === false &&
+    cloud[1].error === 'NOT_CONFIGURED' && cloud[2].error === 'NOT_CONFIGURED' && cloud[3] === 'function');
+  const studioDefault = await win.webContents.executeJavaScript(`(() => {
+    AppShell.showPage('editor');
+    const nav = document.getElementById('nav-rail');
+    const brandInfo = selector => {
+      const img = document.querySelector(selector + ' img.brand-mark');
+      const rect = img?.getBoundingClientRect();
+      const style = img ? getComputedStyle(img) : null;
+      return {
+        ok: !!img && img.complete && img.naturalWidth > 0 && rect.width >= 26 && rect.width <= 32 &&
+          Math.abs(rect.width - rect.height) < 0.5 && rect.left >= 0 && rect.left < 48 &&
+          rect.top >= 0 && rect.top < 48,
+        src: img ? img.getAttribute('src') : '',
+        width: rect ? Math.round(rect.width * 10) / 10 : 0,
+        height: rect ? Math.round(rect.height * 10) / 10 : 0,
+        transparent: style ? style.backgroundColor === 'rgba(0, 0, 0, 0)' : false,
+        pointer: style ? style.pointerEvents : ''
+      };
+    };
+    const studioBrand = brandInfo('#studio-nav');
+    const unified = !nav.offsetWidth && !document.getElementById('btn-open-axis-editor').offsetWidth &&
+      document.getElementById('studio-nav').offsetWidth > 0;
+    document.getElementById('studio-nav').click();
+    const fallback = nav.offsetWidth > 0;
+    nav.querySelector('[data-editor-layout=classic]').click();
+    const classicBrand = brandInfo('.brand');
+    return {
+      nav: unified && fallback && document.getElementById('btn-open-axis-editor').offsetWidth > 0,
+      studioBrand, classicBrand
+    };
+  })()`);
+  check('首次进入统一工作区，可从左上导航回退经典布局', studioDefault.nav);
+  check('新工作区与经典布局左上角均显示品牌图标', studioDefault.studioBrand.ok && studioDefault.classicBrand.ok,
+    JSON.stringify(studioDefault));
+  check('主窗口品牌图标使用透明矢量版本且背景透明、不拦截点击',
+    [studioDefault.studioBrand, studioDefault.classicBrand].every(brand =>
+      brand.src === 'assets/brand/logo-transparent.svg' && brand.width === 28 &&
+      brand.height === 28 && brand.transparent && brand.pointer === 'none'),
+    JSON.stringify(studioDefault));
 
   /* 1. 导航五页面 */
   console.log('\n导航页面');
@@ -317,12 +378,21 @@ async function main() {
   })()`);
   check('点击角色打开详情弹窗', detail.opened === true);
 
-  // 赞妮素材补齐后：头像 + 5 张专属强化招式图标都要落到「其他图标」
+  // 赞妮专属多形态招式：卡片可点击加入轴、沿用基础动作按键；通用 4 图标与协奏技能不再出现
   const zaniDetail = await win.webContents.executeJavaScript(`(async () => {
+    const teamBefore = App.getTeam().slice();
+    const segBefore = Timeline.getActive();
     AppCharDetail.open('zani');
     await new Promise(r => setTimeout(r, 120));
     const body = document.getElementById('char-detail-body');
-    const labels = [...body.querySelectorAll('.cd-extra span')].map(el => el.textContent);
+    const standard = [...body.querySelectorAll('.cd-skills:not(.cd-extra-skills) .cd-skill')].map(el => el.dataset.action);
+    const extras = [...body.querySelectorAll('.cd-extra-skill')].map(el => ({
+      variant: el.dataset.variant || '', action: el.dataset.action || '',
+      name: (el.querySelector('.cd-skill-name')?.textContent || '').trim(),
+      key: (el.querySelector('.cd-skill-key')?.textContent || '').trim()
+    }));
+    const generic = body.querySelectorAll('.cd-extra-row .cd-extra').length;
+    const roleText = (body.querySelector('.cd-tags')?.textContent || '').trim();
     const avatar = body.querySelector('.cd-avatar img');
     const avatarLoaded = await new Promise(resolve => {
       if (!avatar) return resolve(false);
@@ -331,12 +401,47 @@ async function main() {
       avatar.addEventListener('error', () => resolve(false));
       setTimeout(() => resolve(false), 1500);
     });
-    return { labels, avatar: avatar ? avatar.getAttribute('src') : '', avatarLoaded };
+    const stepsOf = () => segBefore === 'startup' ? Timeline.getStartupSteps() : Timeline.getLoopSteps();
+    const beforeCount = stepsOf().length;
+    const target = body.querySelector('.cd-extra-skill[data-variant="heavy-finale"]');
+    let appended = null;
+    if (target) {
+      target.click();
+      await new Promise(r => setTimeout(r, 100));
+      const list = stepsOf();
+      const last = list[list.length - 1];
+      appended = {
+        count: list.length - beforeCount,
+        charId: last ? last.charId : '', action: last ? last.action : '',
+        variant: last ? last.variant : ''
+      };
+      if (Timeline.canUndo()) Timeline.undo();
+    }
+    if (App.getTeam().slice().join() !== teamBefore.join()) {
+      App.applyTeam(teamBefore);
+      await new Promise(r => setTimeout(r, 80));
+    }
+    return { standard, extras, generic, roleText, avatar: avatar ? avatar.getAttribute('src') : '',
+      avatarLoaded, appended };
   })()`);
-  const zaniExtras = ['强化普攻1', '强化普攻2', '强化共鸣技能', '共鸣解放二段', '重斩·终夜'];
-  check('赞妮详情显示头像与 5 张专属招式图标',
-    zaniDetail.avatarLoaded === true && zaniExtras.every(l => zaniDetail.labels.includes(l)),
+  const zaniExtras = [
+    ['强化普攻', 'normal', 'LMB'],
+    ['强化共鸣技能', 'resonance', 'E'], ['共鸣解放二段', 'ultimate', 'R'],
+    ['重斩·终夜', 'normal', 'LMB']
+  ];
+  check('赞妮详情显示头像与 4 张可加入轴的专属招式卡（无通用 4 图标、无协奏技能）',
+    zaniDetail.avatarLoaded === true && zaniDetail.extras.length === 4 &&
+    zaniExtras.every((row, i) => zaniDetail.extras[i].name === row[0] &&
+      zaniDetail.extras[i].action === row[1] && zaniDetail.extras[i].key === row[2]) &&
+    zaniDetail.generic === 0 && zaniDetail.standard.length === 7 &&
+    !zaniDetail.standard.includes('assist') &&
+    zaniDetail.roleText.includes('主C') && !zaniDetail.roleText.includes('副C'),
     JSON.stringify(zaniDetail));
+  check('专属招式卡片点击可追加到当前轴并沿用基础动作按键',
+    !!zaniDetail.appended && zaniDetail.appended.count === 1 &&
+    zaniDetail.appended.charId === 'zani' && zaniDetail.appended.action === 'normal' &&
+    zaniDetail.appended.variant === 'heavy-finale',
+    JSON.stringify(zaniDetail.appended));
 
   // 英文模式：角色详情与角色列表的姓名 / 机制 / 备注都应翻译
   const enMode = await win.webContents.executeJavaScript(`(async () => {
@@ -487,11 +592,13 @@ async function main() {
     App.applyTeam(['cartethyia', 'ciaccona', 'changli']);
     Timeline.setSegmentSteps('startup', [
       { type: 'switch', to: 'cartethyia' },
-      { type: 'skill', charId: 'cartethyia', action: 'normal' }
+      { type: 'skill', charId: 'cartethyia', action: 'ultimate' }
     ]);
     Timeline.setSegmentSteps('loop', [
       { type: 'switch', to: 'ciaccona' },
-      { type: 'skill', charId: 'ciaccona', action: 'normal' }
+      { type: 'skill', charId: 'ciaccona', action: 'normal' },
+      { type: 'switch', to: 'cartethyia' },
+      { type: 'skill', charId: 'cartethyia', action: 'ultimate' }
     ]);
     Timeline.setActive('loop');
     const btn = document.querySelector('.tl-summary .sum-warn');
@@ -640,31 +747,46 @@ async function main() {
   check('拖动结束后移除拖动类',
     splitterSnap.after.dragging === false, JSON.stringify(splitterSnap.after));
 
-  /* 3. 轴编辑面板 */
-  console.log('\n轴编辑面板');
+  /* 3. 经典「编辑轴」入口 → 工作区 */
+  console.log('\n经典入口直达工作区');
   await win.webContents.executeJavaScript(`(() => {
     AppShell.showPage('editor');
     const modal = document.getElementById('modal-char');
     if (modal) modal.classList.remove('on');
+    if (document.querySelector('.page-editor').dataset.layout !== 'classic') {
+      document.querySelector('[data-editor-layout="classic"]').click();
+    }
     const open = document.getElementById('btn-open-axis-editor');
     if (open) open.click();
     return true;
   })()`);
 
   const editorOpen = await waitFor(win, `(() => {
-    const overlay = document.getElementById('axis-editor-overlay');
-    const chips = document.querySelectorAll('#ae-team-chars .ae-chip').length;
-    return overlay && overlay.classList.contains('on') && chips > 0 ? chips : 0;
+    const page = document.querySelector('.page-editor');
+    const steps = document.querySelectorAll('#timeline-container .lane-step').length;
+    const cards = document.querySelectorAll('#skills-panel .c2-grid [data-c2-action]').length;
+    if (page.dataset.layout !== 'studio' || !steps || !cards) return null;
+    return {
+      layout: page.dataset.layout, steps, cards,
+      oldPanel: !!document.getElementById('axis-editor-overlay'),
+      oldZoom: !!document.getElementById('ae-zoom'),
+      navHidden: getComputedStyle(document.getElementById('nav-rail')).display === 'none'
+    };
   })()`);
-  check('轴编辑面板打开并渲染技能图标', typeof editorOpen === 'number' && editorOpen > 0, String(editorOpen));
+  check('经典点「编辑轴」直达工作区，旧全屏面板已彻底移除',
+    !!editorOpen && editorOpen.layout === 'studio' && editorOpen.oldPanel === false &&
+    editorOpen.oldZoom === false && editorOpen.navHidden === true,
+    JSON.stringify(editorOpen));
 
   const stepCount = await win.webContents.executeJavaScript(`(() => {
-    const before = document.querySelectorAll('#ae-zoom .tl-step').length;
-    const chip = document.querySelector('#ae-team-chars .ae-chip.skill');
-    if (chip) chip.click();
-    return { before, after: document.querySelectorAll('#ae-zoom .tl-step').length };
+    const before = Timeline.getSteps().length;
+    const seg = Timeline.getActive();
+    const card = document.querySelector('#skills-panel .c2-grid [data-c2-action="resonance"]');
+    if (card) card.click();
+    return { before, after: Timeline.getSteps().length, seg, clicked: !!card };
   })()`);
-  check('点击技能图标追加到当前编辑段', stepCount.after === stepCount.before + 1, JSON.stringify(stepCount));
+  check('工作区点击技能图标追加到当前编辑段',
+    stepCount.clicked && stepCount.after === stepCount.before + 1, JSON.stringify(stepCount));
 
   const targetSync = await win.webContents.executeJavaScript(`(async () => {
     const input = document.getElementById('ae-target-length');
@@ -674,15 +796,9 @@ async function main() {
     return input.value;
   })()`);
   const lastPushedAxis = overlayAxisCalls[overlayAxisCalls.length - 1];
-  check('修改目标轴长立即同步到悬浮窗',
+  check('工作区修改目标轴长立即同步到悬浮窗',
     targetSync === '45' && !!lastPushedAxis && lastPushedAxis.targetLength === 45,
     JSON.stringify({ targetSync, targetLength: lastPushedAxis && lastPushedAxis.targetLength }));
-
-  await win.webContents.executeJavaScript(`(() => {
-    const close = document.getElementById('ae-win-close');
-    if (close) close.click();
-    return true;
-  })()`);
 
   /* 4. 轴文件管理 */
   console.log('\n轴文件管理');
@@ -858,12 +974,13 @@ async function main() {
     if (!closed || !label.includes('停止')) return null;
     return {
       closed,
-      editorClosed: !document.getElementById('axis-editor-overlay').classList.contains('on'),
+      workspace: document.querySelector('.page-editor').dataset.layout === 'studio' &&
+        !!document.querySelector('#ae-record') && !document.getElementById('axis-editor-overlay'),
       label
     };
   })()`, 5000);
-  check('开始记录后关闭弹窗并收起轴编辑面板',
-    !!recordStarted && recordStarted.closed && recordStarted.editorClosed, JSON.stringify(recordStarted));
+  check('开始记录后关闭弹窗并保留当前工作区',
+    !!recordStarted && recordStarted.closed && recordStarted.workspace, JSON.stringify(recordStarted));
   check('记录中按钮变为「停止记录」', recordStarted.label.includes('停止'), recordStarted.label);
   check('record:start 带上当前队伍与起始方式',
     recordCalls.length === 1 &&
@@ -892,19 +1009,23 @@ async function main() {
   await sleep(400);
   const recorded = await waitFor(win, `(() => {
     const startup = Timeline.getStartupSteps().length;
-    const editorOpen = document.getElementById('axis-editor-overlay').classList.contains('on');
-    if (startup !== 4 || !editorOpen) return null;
+    const workspace = document.querySelector('.page-editor').dataset.layout === 'studio' &&
+      document.querySelector('.page-editor.active')?.dataset.page === 'editor' &&
+      document.querySelectorAll('#timeline-container .tl-step').length > 0;
+    if (startup !== 4 || !workspace) return null;
     return {
       startup,
       loop: Timeline.getLoopSteps().length,
-      editorOpen,
+      workspace,
+      oldPanel: !!document.getElementById('axis-editor-overlay'),
       variables: Object.keys(App.getAxisMeta().variables).length,
       conditions: App.getAxisMeta().conditions.length,
       label: document.getElementById('ae-record').textContent.trim()
     };
   })()`, 5000);
-  check('录制结果生成启动轴并打开轴编辑',
-    !!recorded && recorded.startup === 4 && recorded.loop === 0 && recorded.editorOpen === true,
+  check('录制结果生成启动轴并进入工作区继续编辑',
+    !!recorded && recorded.startup === 4 && recorded.loop === 0 &&
+    recorded.workspace === true && recorded.oldPanel === false,
     JSON.stringify(recorded));
   check('完成后按钮恢复为「记录操作」', !!recorded && recorded.label === '记录操作',
     recorded && recorded.label);
@@ -935,112 +1056,120 @@ async function main() {
   check('拆分后循环轴顺序正确',
     splitSnap.loopChars.join(',') === 'changli,jiyan', JSON.stringify(splitSnap.loopChars));
 
-  /* 4.8 轴编辑面板左栏窄宽度与分隔条清理 */
+  /* 4.8 经典入口往返与布局记忆（旧全屏编辑面板已并入工作区） */
 
-  console.log('\n轴编辑面板布局');
-  const aeLayout = await win.webContents.executeJavaScript(`(async () => {
+  console.log('\n工作区入口与布局记忆');
+  const entryFlow = await win.webContents.executeJavaScript(`(async () => {
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const page = document.querySelector('.page-editor');
+    const snap = () => JSON.stringify({
+      startup: Timeline.getStartupSteps(), loop: Timeline.getLoopSteps(),
+      active: Timeline.getActive(), team: App.getTeam(),
+      revision: Timeline.getRevision(), undo: Timeline.canUndo()
+    });
+    const classicBtn = document.querySelector('[data-editor-layout="classic"]');
+    const studioBtn = document.querySelector('[data-editor-layout="studio"]');
+    classicBtn.click();
+    await wait(220);
+    const classicBefore = {
+      layout: page.dataset.layout,
+      oldNodes: ['axis-editor-overlay', 'axis-editor-body', 'ae-zoom', 'ae-team-chars', 'ae-splitter', 'ae-win-close']
+        .filter(id => document.getElementById(id))
+    };
+    const before = snap();
+    const originalTeam = App.getTeam();
+    // 空队也可进入工作区编队（不会覆盖队伍与轴）
+    App.applyTeam([]);
+    await wait(140);
+    const emptyBefore = snap();
+    document.getElementById('btn-open-axis-editor').click();
+    await wait(240);
+    const emptyWorkspace = {
+      layout: page.dataset.layout,
+      emptyHint: (document.querySelector('#skills-panel .c2-empty')?.textContent || '').includes('队伍为空'),
+      oldPanel: !!document.getElementById('axis-editor-overlay'),
+      sameEmpty: snap() === emptyBefore
+    };
+    classicBtn.click();
+    await wait(220);
+    App.applyTeam(originalTeam);
+    await wait(140);
+    if (page.dataset.layout !== 'classic') { classicBtn.click(); await wait(180); }
+    Timeline.toggleSelection(Timeline.getActive(), 0);
+    await wait(60);
+    const selectionBefore = Timeline.getSelection().length;
+    document.getElementById('btn-open-axis-editor').click();
+    await wait(240);
+    const opened = {
+      layout: page.dataset.layout,
+      view: Timeline.getViewMode(),
+      selection: Timeline.getSelection().length,
+      same: snap() === before,
+      hiddenNav: getComputedStyle(document.getElementById('nav-rail')).display === 'none',
+      joinWorkspace: page.dataset.layout === 'studio' && !document.getElementById('axis-editor-overlay') &&
+        !document.getElementById('ae-zoom') && document.getElementById('ae-record').offsetWidth > 0 &&
+        document.getElementById('ae-target-length').offsetWidth > 0 &&
+        document.getElementById('ae-step-search').offsetWidth > 0
+    };
+    // 选择工作区「时间轴」视图，再回经典、再点经典「编辑轴」→ 保留最近工作区视图
+    document.querySelector('#mode-toggle [data-mode="time"]').click();
+    await wait(220);
+    const timeMode = Timeline.getViewMode();
+    classicBtn.click();
+    await wait(220);
+    const classicAgain = {
+      layout: page.dataset.layout,
+      mode: Timeline.getViewMode(),
+      entryVisible: document.getElementById('btn-open-axis-editor').offsetWidth > 0,
+      cursor: Timeline.cursorIndex(Timeline.getActive())
+    };
+    document.getElementById('btn-open-axis-editor').click();
+    await wait(260);
+    const reopened = {
+      layout: page.dataset.layout,
+      view: Timeline.getViewMode(),
+      hasRuler: !!document.querySelector('#timeline-container .time-ruler'),
+      selection: Timeline.getSelection().length,
+      same: snap() === before,
+      pref: localStorage.getItem('wwaxis_editor_layout')
+    };
+    const beforeIdem = snap();
+    const htmlBefore = document.getElementById('timeline-container').innerHTML;
     AppAxisEditor.open();
-    await new Promise(r => setTimeout(r, 150));
-    const body = document.getElementById('axis-editor-body');
-    body.style.setProperty('--ae-left-w', '220px');
-    await new Promise(r => setTimeout(r, 150));
-    const left = document.querySelector('.ae-left');
-    const grid = left.querySelector('.ae-skill-grid');
-    const card = grid.closest('.ae-char');
-    const chips = [...grid.querySelectorAll('.ae-chip')];
-    const icons = chips.map(c => c.querySelector('.ae-chip-icon').getBoundingClientRect().width);
-    const result = {
-      leftScroll: left.scrollWidth,
-      leftClient: left.clientWidth,
-      cardRight: Math.round(card.getBoundingClientRect().right),
-      lastChipRight: Math.round(Math.max(...chips.map(c => c.getBoundingClientRect().right))),
-      iconMin: Math.round(Math.min(...icons)),
-      iconMax: Math.round(Math.max(...icons)),
-      columns: new Set(chips.map(c => Math.round(c.getBoundingClientRect().left))).size
-    };
-    body.style.removeProperty('--ae-left-w');
-    return result;
+    studioBtn.click();
+    await wait(100);
+    const idempotent = snap() === beforeIdem &&
+      document.getElementById('timeline-container').innerHTML === htmlBefore;
+    Timeline.clearSelection();
+    document.querySelector('#mode-toggle [data-mode="lanes"]').click();
+    await wait(200);
+    classicBtn.click();
+    await wait(220);
+    return { classicBefore, emptyWorkspace, selectionBefore, opened, timeMode,
+      classicAgain, reopened, idempotent, endLayout: page.dataset.layout };
   })()`);
-  check('左栏最窄 220px 时技能图标不超出卡片',
-    aeLayout.lastChipRight <= aeLayout.cardRight + 1, JSON.stringify(aeLayout));
-  check('左栏最窄时仍是 4 列且图标收缩',
-    aeLayout.columns === 4 && aeLayout.iconMax <= 41 && aeLayout.iconMin >= 24,
-    JSON.stringify(aeLayout));
-  check('左栏没有横向溢出',
-    aeLayout.leftScroll <= aeLayout.leftClient + 1, JSON.stringify(aeLayout));
+  check('旧全屏轴编辑面板的容器 / 时间轴 / 分隔条 / 窗口按钮均已移除',
+    entryFlow.classicBefore.layout === 'classic' && entryFlow.classicBefore.oldNodes.length === 0,
+    JSON.stringify(entryFlow.classicBefore));
+  check('空队也可从经典「编辑轴」进入工作区编队，不覆盖队伍与轴',
+    entryFlow.emptyWorkspace.layout === 'studio' && entryFlow.emptyWorkspace.emptyHint &&
+    entryFlow.emptyWorkspace.oldPanel === false && entryFlow.emptyWorkspace.sameEmpty,
+    JSON.stringify(entryFlow.emptyWorkspace));
+  check('经典「编辑轴」直达同一队伍工作区，保留轴 / 历史 / 选区 / 视图且重复调用幂等',
+    entryFlow.opened.layout === 'studio' && entryFlow.opened.joinWorkspace &&
+    entryFlow.opened.selection === entryFlow.selectionBefore && entryFlow.opened.same &&
+    entryFlow.opened.hiddenNav && entryFlow.timeMode === 'time' &&
+    entryFlow.classicAgain.layout === 'classic' && entryFlow.classicAgain.entryVisible &&
+    entryFlow.reopened.layout === 'studio' && entryFlow.reopened.view === 'time' &&
+    entryFlow.reopened.hasRuler && entryFlow.reopened.selection === entryFlow.selectionBefore &&
+    entryFlow.reopened.same && entryFlow.reopened.pref === 'studio' && entryFlow.idempotent &&
+    entryFlow.endLayout === 'classic',
+    JSON.stringify({ opened: entryFlow.opened, again: entryFlow.classicAgain,
+      reopened: entryFlow.reopened, idem: entryFlow.idempotent, end: entryFlow.endLayout }));
 
-  const guideCleanup = await win.webContents.executeJavaScript(`(async () => {
-    AppAxisEditor.open();
-    await new Promise(r => setTimeout(r, 120));
-    const handle = document.getElementById('ae-splitter');
-    const fire = (target, type, x, buttons) => target.dispatchEvent(new PointerEvent(type, {
-      bubbles: true, cancelable: true, button: 0, pointerId: 9, buttons,
-      clientX: x, clientY: 260
-    }));
-    const x0 = handle.getBoundingClientRect().left + 4;
-    fire(handle, 'pointerdown', x0, 1);
-    fire(document, 'pointermove', x0 + 36, 1);
-    await new Promise(r => setTimeout(r, 60));
-    const guide = document.querySelector('.splitter-guide');
-    const badge = document.querySelector('.splitter-badge');
-    const shown = !!guide && !guide.hidden && !!badge && !badge.hidden;
-    // 不松开指针直接关面板：应结束拖动并收起引导线
-    AppAxisEditor.close();
-    await new Promise(r => setTimeout(r, 60));
-    fire(document, 'pointermove', x0 + 70, 1);
-    await new Promise(r => setTimeout(r, 60));
-    return {
-      shown,
-      hidden: (!guide || guide.hidden) && (!badge || badge.hidden),
-      draggingLeft: document.body.classList.contains('ae-col-resizing')
-    };
-  })()`);
-  check('关闭轴编辑面板会结束分隔条拖动并清掉引导线',
-    guideCleanup.shown && guideCleanup.hidden && guideCleanup.draggingLeft === false,
-    JSON.stringify(guideCleanup));
+  /* 4.9 保存队伍轴 */
 
-  /* 4.9 轴编辑顶栏可拖动 + 窗口控制 + 保存队伍轴 */
-
-  console.log('\n轴编辑顶栏与保存队伍轴');
-  // 只校验本段点击的窗口控制（– / □），清掉前面测试可能留下的调用
-  windowCalls.length = 0;
-  const winHeader = await win.webContents.executeJavaScript(`(async () => {
-    AppAxisEditor.open();
-    await new Promise(r => setTimeout(r, 120));
-    const header = document.querySelector('.axis-editor-header');
-    const region = el => {
-      if (!el) return '';
-      const style = getComputedStyle(el);
-      return String(style.webkitAppRegion || style.getPropertyValue('-webkit-app-region') || '').trim();
-    };
-    const before = {
-      header: region(header),
-      closeBtn: region(document.getElementById('ae-win-close')),
-      minBtn: region(document.getElementById('ae-win-min'))
-    };
-    const openedBefore = document.getElementById('axis-editor-overlay').classList.contains('on');
-    document.getElementById('ae-win-min').click();
-    document.getElementById('ae-win-max').click();
-    document.getElementById('ae-win-close').click();
-    await new Promise(r => setTimeout(r, 120));
-    const closedAfter = !document.getElementById('axis-editor-overlay').classList.contains('on');
-    return {
-      before,
-      openedBefore,
-      closedAfter,
-      controls: ['ae-win-min', 'ae-win-max', 'ae-win-close'].every(id => !!document.getElementById(id))
-    };
-  })()`);
-  check('轴编辑顶栏整条可拖动窗口', winHeader.before.header === 'drag', JSON.stringify(winHeader));
-  check('轴编辑顶栏按钮不参与窗口拖动',
-    winHeader.before.closeBtn === 'no-drag' && winHeader.before.minBtn === 'no-drag',
-    JSON.stringify(winHeader.before));
-  check('轴编辑顶栏提供最小化 / 最大化 / 关闭',
-    winHeader.controls && windowCalls.join(',') === 'minimize,maximize',
-    JSON.stringify({ controls: winHeader.controls, calls: windowCalls }));
-  check('轴编辑右上角 ✕ 只关闭面板',
-    winHeader.openedBefore && winHeader.closedAfter,
-    JSON.stringify({ openedBefore: winHeader.openedBefore, closedAfter: winHeader.closedAfter }));
+  console.log('\n保存队伍轴');
 
   // 换一个尚未保存过的队伍名，验证首次保存与重名替换两条路径
   await win.webContents.executeJavaScript(`(() => {
@@ -1129,13 +1258,13 @@ async function main() {
       language: !!document.getElementById('set-language'),
       backup: !!document.getElementById('backup-export') && !!document.getElementById('backup-import'),
       packs: !!document.getElementById('packs-import') && !!document.getElementById('packs-reload'),
-      autoUpdate: !!document.getElementById('set-auto-update')
+      autoUpdate: !!document.querySelector('.page-about #set-auto-update')
     };
   })()`);
   check('设置页分区渲染', settingsSnap.sections >= 8, String(settingsSnap.sections));
   check('设置页模块顺序与标题一致（无 P 阶段标签）',
     JSON.stringify(settingsSnap.order) === JSON.stringify([
-      '悬浮窗', '主题', '图形 / 性能', '数据', '键位', '语言 / Language', '播放与跟随', '版本检查'
+      '悬浮窗', '主题', '图形 / 性能', '数据', '键位', '窗口行为', '语言 / Language', '播放与跟随'
     ]) && settingsSnap.noPhaseBadges === true,
     JSON.stringify({ order: settingsSnap.order, noPhaseBadges: settingsSnap.noPhaseBadges }));
   check('悬浮窗快捷键并入悬浮窗模块', settingsSnap.overlayHasHotkeys === true);
@@ -1148,7 +1277,7 @@ async function main() {
   check('设置页含语言切换', settingsSnap.language === true);
   check('设置页含设置备份', settingsSnap.backup === true);
   check('设置页含角色数据包', settingsSnap.packs === true);
-  check('设置页含自动更新开关', settingsSnap.autoUpdate === true);
+  check('关于页含自动更新开关', settingsSnap.autoUpdate === true);
 
   const iconStyleSync = await win.webContents.executeJavaScript(`(async () => {
     const select = document.getElementById('set-icon-style');
@@ -1289,6 +1418,9 @@ async function main() {
 
   // 设置分区折叠：结构包裹 + grid 过渡 + 展开 / 收起高度
   const collapseSnap = await win.webContents.executeJavaScript(`(async () => {
+    // 独立进入设置页测量，隐藏页面没有布局盒，grid 的计算值会保留为 0fr。
+    AppShell.showPage('settings');
+    await new Promise(resolve => requestAnimationFrame(resolve));
     const section = document.querySelector('.settings-section');
     const body = section ? section.querySelector('.settings-section-body') : null;
     const inner = section ? section.querySelector('.settings-section-inner') : null;
@@ -1323,7 +1455,8 @@ async function main() {
     return { initial, during, collapsed, expanded };
   })()`);
   check('设置分区已包裹可动画容器',
-    collapseSnap.initial.ready && collapseSnap.initial.hasBody && collapseSnap.initial.chevron,
+    collapseSnap.initial.ready && collapseSnap.initial.hasBody && collapseSnap.initial.chevron &&
+    collapseSnap.initial.height > 10,
     JSON.stringify(collapseSnap.initial));
   check('设置分区展开过渡与系统动效偏好一致',
     collapseSnap.initial.reduced
@@ -1550,18 +1683,39 @@ async function main() {
   })()`);
   check('关于页显示版本号', /^v\d+\.\d+\.\d+/.test(String(about)), String(about));
 
+  const links = require('../../desktop/guide-window');
+  const { shell } = require('electron');
+  const openExternal = shell.openExternal;
+  const calls = [];
+  shell.openExternal = async url => { calls.push(url); };
+  try {
+    await win.webContents.executeJavaScript("document.getElementById('star-open').click()");
+    await sleep(150);
+    check('Star 按钮仅请求打开项目仓库', calls.length === 1 && calls[0] === links.STAR_URL);
+    await win.webContents.executeJavaScript("document.getElementById('home-guide').click()");
+    for (let i = 0; i < 50 && !links.getWindow(); i++) await sleep(50);
+    const guide = links.getWindow();
+    check('主页使用文档经正式 IPC 打开', !!guide && !!await waitFor(guide,
+      "document.querySelectorAll('#toc a').length === 12"));
+    await win.webContents.executeJavaScript("wwDesktop.openGuide()");
+    check('重复打开文档复用原窗口', !!guide && links.getWindow() === guide);
+  } finally {
+    links.getWindow()?.destroy();
+    shell.openExternal = openExternal;
+    win.focus();
+  }
+
   /* P1 内存优化: 隐藏 DOM 清理 / 长时间轴视图窗口化 */
   const p1Snap = await win.webContents.executeJavaScript(`(async () => {
     AppShell.showPage('editor');
     App.setTeam(['yinlin', 'changli', 'jiyan']);
     await new Promise(r => setTimeout(r, 420));
 
-    AppAxisEditor.open();
+    document.querySelectorAll('[data-editor-layout="studio"]').forEach(btn => btn.click());
     await new Promise(r => setTimeout(r, 160));
-    const editorBefore = document.querySelectorAll('#ae-zoom .tl-step, #ae-team-chars .ae-char').length;
-    AppAxisEditor.close();
-    const editorAfter = document.getElementById('ae-zoom').children.length +
-      document.getElementById('ae-team-chars').children.length;
+    const editorBefore = document.querySelectorAll('#timeline-container .tl-step, #skills-panel .skill-card').length;
+    const removedLegacy = ['axis-editor-overlay', 'axis-editor-body', 'ae-zoom', 'ae-team-chars', 'ae-splitter', 'ae-win-close']
+      .filter(id => document.getElementById(id)).length;
 
     AppCharDetail.open('jiyan');
     await new Promise(r => setTimeout(r, 80));
@@ -1586,10 +1740,10 @@ async function main() {
     Timeline.setViewMode('flat');
     Timeline.load({ startupSteps: [], loopSteps: [] }, { active: 'loop' });
     await new Promise(r => setTimeout(r, 80));
-    return { editorBefore, editorAfter, detailBefore, detailAfter, rendered, hasRuler, virtualTrack };
+    return { editorBefore, removedLegacy, detailBefore, detailAfter, rendered, hasRuler, virtualTrack };
   })()`);
-  check('关闭轴编辑面板时清空隐藏 DOM',
-    p1Snap.editorBefore > 0 && p1Snap.editorAfter === 0, JSON.stringify(p1Snap));
+  check('旧全屏轴编辑面板节点已清理，工作区时间轴与技能栏正常渲染',
+    p1Snap.editorBefore > 0 && p1Snap.removedLegacy === 0, JSON.stringify(p1Snap));
   check('关闭角色详情时清空隐藏 DOM',
     p1Snap.detailBefore > 0 && p1Snap.detailAfter === 0, JSON.stringify(p1Snap));
   check('200 步时间轴视图只渲染可视区附近卡片',
@@ -1600,6 +1754,472 @@ async function main() {
   await checkTeamRecovery(win);
   await checkAxisOutputs(win);
   await checkPackRecovery(win);
+  await checkEditorLayout(win);
+  const packs = packList;
+  packList = [];
+  await reloadEditor(win);
+  await require('./editor-parity')(win, {
+    check, sleep, axisDir, reload: () => reloadEditor(win),
+    restorePack: () => { packList = packs; }
+  });
+  await checkBrandIcon(win);
+}
+
+async function checkBrandIcon(win) {
+  console.log('\n左上角透明品牌图标');
+  const shotDir = process.env.BRAND_SCREENSHOT_DIR ? path.resolve(process.env.BRAND_SCREENSHOT_DIR) : '';
+  if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
+  const run = script => win.webContents.executeJavaScript(script);
+  const dbg = win.webContents.debugger;
+  let attachedHere = false;
+  if (!dbg.isAttached()) {
+    dbg.attach('1.3');
+    attachedHere = true;
+  }
+  const shot = async name => {
+    if (!shotDir) return;
+    await sleep(320);
+    const result = await dbg.sendCommand('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(path.join(shotDir, name), Buffer.from(result.data, 'base64'));
+  };
+  const setViewport = async (width, height, dpr) => {
+    await dbg.sendCommand('Emulation.setDeviceMetricsOverride', {
+      width, height, deviceScaleFactor: dpr, mobile: false
+    });
+    await waitFor(win, `innerWidth === ${width} && innerHeight === ${height}`, 3000);
+    await sleep(260);
+  };
+  try {
+  const setTheme = async preset => {
+    await run(`Theme.apply({ preset: '${preset}' });`);
+    await sleep(240);
+  };
+  const setLayout = async layout => {
+    await run(`(() => {
+      const btn = document.querySelector('[data-editor-layout="${layout}"]');
+      if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+      return document.querySelector('.page-editor')?.dataset.layout;
+    })()`);
+    await sleep(360);
+  };
+  const measure = () => run(`(() => {
+    const read = selector => {
+      const img = document.querySelector(selector + ' img.brand-mark');
+      if (!img) return null;
+      const rect = img.getBoundingClientRect();
+      const style = getComputedStyle(img);
+      return {
+        src: img.getAttribute('src'),
+        loaded: img.complete && img.naturalWidth > 0,
+        naturalWidth: img.naturalWidth,
+        w: Math.round(rect.width * 100) / 100,
+        h: Math.round(rect.height * 100) / 100,
+        left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom,
+        bg: style.backgroundColor,
+        pointer: style.pointerEvents
+      };
+    };
+    const topbar = document.querySelector('.topbar');
+    const studioNav = document.getElementById('studio-nav');
+    const teamName = document.getElementById('team-bar-name');
+    const navRect = studioNav?.getBoundingClientRect();
+    const nameRect = teamName?.getBoundingClientRect();
+    return {
+      layout: document.querySelector('.page-editor')?.dataset.layout,
+      themeMode: document.documentElement.getAttribute('data-theme-mode'),
+      studio: read('#studio-nav'),
+      classic: read('.brand'),
+      topbarOverflow: topbar ? topbar.scrollWidth - topbar.clientWidth : null,
+      navText: studioNav?.querySelector('b')?.textContent || '',
+      navInView: !!navRect && navRect.width > 0 && navRect.left >= 0 && navRect.right <= innerWidth,
+      nameOverlap: navRect && nameRect && nameRect.width > 0
+        ? !(navRect.right <= nameRect.left || nameRect.right <= navRect.left)
+        : false
+    };
+  })()`);
+  const checkTransparent = (label, info) => {
+    check(label + '透明品牌图标加载且尺寸为 28px',
+      !!info && info.src === 'assets/brand/logo-transparent.svg' && info.loaded &&
+      Math.abs(info.w - 28) < 0.6 && Math.abs(info.h - 28) < 0.6,
+      JSON.stringify(info));
+    check(label + '品牌图标背景透明、不拦截点击',
+      !!info && info.bg === 'rgba(0, 0, 0, 0)' && info.pointer === 'none',
+      JSON.stringify(info));
+  };
+  const prepareSample = async () => {
+    await run(`(async () => {
+      const members = ['camellya', 'sanhua', 'shorekeeper'];
+      const skill = (slot, action) => ({ type: 'skill', charId: members[slot - 1], action });
+      const swap = slot => ({ type: 'switch', to: members[slot - 1] });
+      const axis = {
+        startupSteps: ['normal', 'resonance', 'echo', 'ultimate'].map(a => skill(3, a)),
+        loopSteps: [swap(3), skill(3, 'resonance'), skill(3, 'ultimate'), swap(2),
+          skill(2, 'resonance'), skill(2, 'ultimate'), swap(1), skill(1, 'resonance'),
+          skill(1, 'echo'), skill(1, 'ultimate')],
+        loopCount: 2
+      };
+      AppShell.showPage('editor');
+      localStorage.setItem('wuthering_axis_teams_v1', JSON.stringify({
+        activeId: null, teams: [{ id: 'brandsample', name: '椿散守', members }]
+      }));
+      localStorage.setItem('wuthering_axis_team_axes_v1', JSON.stringify({ brandsample: axis }));
+      AppTeams.switchTeam('brandsample');
+      await new Promise(r => setTimeout(r, 560));
+      document.querySelector('#modal-firstrun.on #firstrun-start')?.click();
+      document.querySelector('[data-mode=lanes]')?.click();
+      document.querySelector('.lane-step[data-index="7"]')?.click();
+      if (typeof AppEditorLayout !== 'undefined' && AppEditorLayout.showPanel) AppEditorLayout.showPanel('');
+      const target = document.getElementById('ae-target-length');
+      if (target) { target.value = 30; target.dispatchEvent(new Event('change')); }
+      await new Promise(r => setTimeout(r, 360));
+      return true;
+    })()`);
+    await sleep(360);
+  };
+
+  await setLayout('studio');
+  await setTheme('mist');
+  await setViewport(1180, 760, 1);
+  await prepareSample();
+  let info = await measure();
+  check('1180×760 浅色工作区品牌图标位于左上角且不挤压队伍名称',
+    info.layout === 'studio' && info.themeMode === 'light' && info.studio?.loaded &&
+    info.studio.left >= 0 && info.studio.left < 48 && info.studio.top >= 0 && info.studio.top < 48 &&
+    info.navText === 'WWAxis' && info.navInView && !info.nameOverlap && info.topbarOverflow <= 1,
+    JSON.stringify(info));
+  checkTransparent('1180×760 浅色工作区', info.studio);
+  const alpha = await run(`(() => {
+    const img = document.querySelector('#studio-nav img.brand-mark');
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 64, 64);
+    ctx.drawImage(img, 0, 0, 64, 64);
+    const data = ctx.getImageData(0, 0, 64, 64).data;
+    const at = (x, y) => data[(y * 64 + x) * 4 + 3];
+    let opaque = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 200) opaque += 1;
+    return { corners: [at(0, 0), at(63, 0), at(0, 63), at(63, 63)], opaque };
+  })()`);
+  check('透明品牌图标实际渲染四角 alpha 为 0 且主体不透明',
+    alpha.corners.every(a => a === 0) && alpha.opaque > 200, JSON.stringify(alpha));
+  await shot('brand-transparent-light.png');
+
+  await run("Theme.apply({ preset: 'custom', bg: '#fdf5ec', accent: '#e07b2c' })");
+  await sleep(240);
+  info = await measure();
+  check('自定义浅色主题品牌图标正常显示且顶栏不溢出',
+    info.themeMode === 'light' && info.studio?.loaded && !info.nameOverlap && info.topbarOverflow <= 1,
+    JSON.stringify(info));
+  checkTransparent('自定义浅色主题', info.studio);
+
+  await run("Theme.apply({ preset: 'custom', bg: '#1a1426', accent: '#9b7bff' })");
+  await sleep(240);
+  info = await measure();
+  check('自定义深色主题品牌图标正常显示且顶栏不溢出',
+    info.themeMode === 'dark' && info.studio?.loaded && !info.nameOverlap && info.topbarOverflow <= 1,
+    JSON.stringify(info));
+  checkTransparent('自定义深色主题', info.studio);
+
+  await setTheme('midnight');
+  info = await measure();
+  check('深色主题工作区品牌图标正常显示且顶栏不溢出',
+    info.themeMode === 'dark' && info.layout === 'studio' && info.studio?.loaded &&
+    info.navInView && !info.nameOverlap && info.topbarOverflow <= 1,
+    JSON.stringify(info));
+  checkTransparent('深色主题工作区', info.studio);
+  await shot('brand-transparent-dark.png');
+
+  await setTheme('mist');
+  await setViewport(820, 560, 1);
+  info = await measure();
+  check('820×560 工作区品牌图标不裁切且不挤压队伍名称',
+    info.layout === 'studio' && info.studio?.loaded && info.studio.left >= 0 && info.studio.left < 48 &&
+    info.studio.right <= 820 && info.navInView && !info.nameOverlap && info.topbarOverflow <= 1,
+    JSON.stringify(info));
+  checkTransparent('820×560 工作区', info.studio);
+  await shot('brand-transparent-820.png');
+
+  await setViewport(1180, 760, 1);
+  await setLayout('classic');
+  info = await measure();
+  check('经典布局品牌图标正常显示且顶栏不溢出',
+    info.layout === 'classic' && info.classic?.loaded && info.classic.left >= 0 &&
+    info.classic.left < 80 && info.topbarOverflow <= 1,
+    JSON.stringify(info));
+  checkTransparent('经典布局', info.classic);
+  await shot('brand-transparent-classic.png');
+
+  await run("I18n.setLang('en')");
+  await sleep(360);
+  info = await measure();
+  check('英文界面经典布局品牌图标与顶栏保持正常',
+    info.themeMode === 'light' && info.layout === 'classic' && info.classic?.loaded &&
+    info.classic.w === 28 && info.classic.h === 28 && info.topbarOverflow <= 1,
+    JSON.stringify(info));
+  await run("I18n.setLang('zh')");
+  await sleep(300);
+
+  await setLayout('studio');
+  await setTheme('mist');
+  const dpi = [];
+  for (const dpr of [1, 1.25, 1.5]) {
+    await setViewport(1180, 760, dpr);
+    const m = await measure();
+    await setLayout('classic');
+    const c = await measure();
+    await setLayout('studio');
+    dpi.push({
+      dpr,
+      ok: !!m.studio && m.studio.loaded && Math.abs(m.studio.w - 28) < 0.6 &&
+        Math.abs(m.studio.h - 28) < 0.6 && !m.nameOverlap && m.topbarOverflow <= 1 &&
+        !!c.classic && c.classic.loaded && Math.abs(c.classic.w - 28) < 0.6 &&
+        Math.abs(c.classic.h - 28) < 0.6 && c.topbarOverflow <= 1
+    });
+  }
+  check('100% / 125% / 150% 显示缩放两布局品牌图标均清晰加载且尺寸为 28 CSS px',
+    dpi.length === 3 && dpi.every(item => item.ok), JSON.stringify(dpi));
+
+  const navClick = await run(`(() => {
+    const nav = document.getElementById('nav-rail');
+    const btn = document.getElementById('studio-nav');
+    if (nav.classList.contains('studio-nav-open')) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    btn.click();
+    const open = nav.offsetWidth > 0 && btn.getAttribute('aria-expanded') === 'true';
+    nav.querySelector('.nav-item[data-page="home"]')?.click();
+    const navigated = document.querySelector('.page.active')?.dataset.page === 'home';
+    AppShell.showPage('editor');
+    return { open, navigated };
+  })()`);
+  check('点击左上角品牌图标所在按钮仍可打开导航并切换页面',
+    navClick.open && navClick.navigated, JSON.stringify(navClick));
+  } finally {
+    try { await dbg.sendCommand('Emulation.clearDeviceMetricsOverride'); } catch { /* 调试器已关闭 */ }
+    if (attachedHere && dbg.isAttached()) dbg.detach();
+  }
+}
+
+async function checkEditorLayout(win) {
+  console.log('\n工作区与经典布局');
+  const result = await win.webContents.executeJavaScript(`(async () => {
+    const waitForSave = () => new Promise(resolve => setTimeout(resolve, 450));
+    const page = document.querySelector('.page-editor');
+    const classic = document.querySelector('[data-editor-layout=classic]');
+    const studio = document.querySelector('[data-editor-layout=studio]');
+    const roster = document.getElementById('editor-roster');
+    const details = document.getElementById('inspector');
+    const axesKey = 'wuthering_axis_team_axes_v1';
+    const members = ['camellya', 'sanhua', 'shorekeeper'];
+    const skill = (slot, action) => ({ type: 'skill', charId: members[slot - 1], action });
+    const swap = slot => ({ type: 'switch', to: members[slot - 1] });
+    const axis = {
+      startupSteps: ['normal','resonance','echo','ultimate'].map(action => skill(3, action)),
+      loopSteps: [swap(3), skill(3,'resonance'), skill(3,'ultimate'), swap(2),
+        skill(2,'resonance'), skill(2,'ultimate'), swap(1), skill(1,'resonance'),
+        skill(1,'echo'), skill(1,'ultimate')],
+      loopCount: 2
+    };
+    AppShell.showPage('editor');
+    localStorage.setItem('wuthering_axis_teams_v1', JSON.stringify({ activeId: null, teams: [
+      { id: 'empty', name: '空队', members: [null, null, null] },
+      { id: 'sample', name: '椿散守', members }
+    ] }));
+    localStorage.setItem(axesKey, JSON.stringify({ sample: axis }));
+    AppTeams.switchTeam('empty');
+    await waitForSave();
+    // 原有扁平视图在两种布局间共用节点。分轨单独验证，避免把切换视图计入轴渲染次数。
+    studio.click();
+    page.querySelector('[data-mode=flat]').click();
+    classic.click();
+    await waitForSave();
+    const proto = Object.getPrototypeOf(localStorage);
+    const setItem = proto.setItem;
+    const render = Timeline.render;
+    let renders = 0;
+    const writes = [];
+    proto.setItem = function (key, value) {
+      if (key !== 'wwaxis_editor_layout') writes.push(key);
+      return setItem.call(this, key, value);
+    };
+    Timeline.render = (...args) => { renders++; return render(...args); };
+    try {
+      AppEditorLayout.bind();
+      studio.click();
+      page.querySelector('[data-editor-panel=roster]').click();
+      const panel = roster.offsetWidth > 0 && !details.offsetWidth;
+      page.querySelector('[data-editor-panel=roster]').click();
+      const closed = !roster.offsetWidth && !details.offsetWidth;
+      classic.click();
+      await waitForSave();
+      const empty = panel && closed && roster.offsetWidth > 0 && details.offsetWidth > 0 &&
+        !App.getTeam().length && !Timeline.getAllSteps().length && !writes.length && !renders;
+      AppTeams.switchTeam('sample');
+      await waitForSave();
+      const container = document.getElementById('timeline-container');
+      const step = container.querySelector('.tl-step[data-segment=loop][data-index="7"]');
+      const classicRows = document.querySelectorAll('#skills-panel .skills-grid');
+      // 椿现有 3 张专属招式卡追加在第一行（8 基础 + 3 专属），散华 / 守岸人保持 8 张基础卡
+      const threeRows = classicRows.length === 3 && classicRows[0].children.length === 11 &&
+        [classicRows[1], classicRows[2]].every(row => row.children.length === 8);
+      const oldWidth = container.clientWidth;
+      writes.length = 0;
+      renders = 0;
+      for (let i = 0; i < 4; i++) { studio.click(); classic.click(); }
+      studio.click();
+      const wider = container.clientWidth > oldWidth && studio.getAttribute('aria-pressed') === 'true';
+      container.querySelector('.sum-warn').click();
+      const warnings = document.getElementById('panel-warnings').offsetWidth > 0;
+      page.querySelector('[data-editor-panel=details]').click();
+      step.click();
+      classic.click();
+      studio.click();
+      await waitForSave();
+      const skillCard = document.querySelector('#skills-panel .c2-grid [data-c2-action=resonance]');
+      const stable = wider && details.offsetWidth > 0 && details.textContent.includes('第 8 步') &&
+        step.isConnected && threeRows && skillCard.offsetWidth > 0 && !writes.length && !renders &&
+        Timeline.getStartupSteps().length === 4 && Timeline.getLoopSteps().length === 10;
+      const layoutCheck = stable ? undefined : {
+        wider, oldWidth, width: container.clientWidth, detailsWidth: details.offsetWidth,
+        showsStep8: details.textContent.includes('第 8 步'), connected: step.isConnected,
+        threeRows, skillWidth: skillCard.offsetWidth, writes: [...writes], renders,
+        startup: Timeline.getStartupSteps().length, loop: Timeline.getLoopSteps().length
+      };
+      skillCard.click();
+      await waitForSave();
+      const saved = Storage.getDraft();
+      const once = renders === 1 && writes.filter(key => key === 'wuthering_axis_draft_v1').length === 1 &&
+        writes.filter(key => key === axesKey).length === 1 &&
+        saved.teamId === 'sample' && saved.loopSteps.length === 11 && saved.loopSteps[8].action === 'resonance' &&
+        saved.loopSteps[9].action === 'echo' && saved.loopSteps[10].action === 'ultimate' &&
+        AppTeams.getStoredAxis('sample').loopSteps.length === 11;
+      classic.click();
+      const undo = Timeline.undo() && Timeline.getLoopSteps().length === 10;
+      studio.click();
+      const redo = Timeline.redo() && Timeline.getLoopSteps().length === 11;
+      return { empty, warnings, stable, layoutCheck, once, undo, redo, writes, renders };
+    } finally {
+      proto.setItem = setItem;
+      Timeline.render = render;
+    }
+  })()`);
+  check('空队可以展开角色列表、收起并返回经典布局，全程不写草稿', result.empty, JSON.stringify(result));
+  check('工作区点击警告数自动展开警告页', result.warnings);
+  check('双段轴往返切换保留原节点和第 8 步详情，不重绘或写入轴', result.stable, JSON.stringify(result));
+  check('点一次技能只在选区后插入、渲染和保存一次', result.once, JSON.stringify(result));
+  check('两种布局共用撤销和重做历史', result.undo && result.redo);
+  await reloadEditor(win);
+  check('重开恢复工作区、原队伍的双段轴及循环次数', await win.webContents.executeJavaScript(`
+    document.querySelector('.page-editor').dataset.layout === 'studio' &&
+    AppTeams.getActiveTeamId() === 'sample' && Timeline.getStartupSteps().length === 4 &&
+    Timeline.getLoopSteps().length === 11 && AppAxisIO.currentAxisData().loopCount === 2
+  `));
+  await checkStudio(win);
+  await win.webContents.executeJavaScript("localStorage.setItem('wwaxis_editor_layout', 'unknown')");
+  await reloadEditor(win);
+  check('未知布局偏好回退经典布局，仍可读取已编辑的轴', await win.webContents.executeJavaScript(`
+    document.querySelector('.page-editor').dataset.layout === 'classic' &&
+    Timeline.getLoopSteps().length === 11
+  `));
+}
+
+async function checkStudio(win) {
+  console.log('\n统一编辑页');
+  const run = script => win.webContents.executeJavaScript(script);
+  await run("AppShell.showPage('editor'); AppAxisEditor.open()");
+  await sleep(520);
+  await run("document.querySelector('#modal-firstrun.on #firstrun-start')?.click()");
+  for (const [width, height] of [[1180, 760], [820, 560]]) {
+    // Windows 的边框和 DPI 取整可能改变实际内容大小，直接指定要验收的 CSS 视口。
+    win.webContents.enableDeviceEmulation({
+      screenPosition: 'desktop', screenSize: { width, height }, viewSize: { width, height },
+      viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 1, scale: 1
+    });
+    await waitFor(win, `innerWidth === ${width} && innerHeight === ${height}`, 2000);
+    const layout = await run(`(() => {
+      const find = selector => document.querySelector(selector);
+      const controls = ['#studio-nav', '#team-bar-name', '#studio-undo', '#studio-redo',
+        '#practice-start', '#btn-overlay', '#btn-overlay-edit', '#btn-export-menu', '#btn-save', '#btn-team-menu',
+        '#ae-record', '#ae-target-length', '#ae-step-search', '#btn-add-note', '#btn-add-switch',
+        '#win-min', '#win-max', '#win-close', '[data-editor-panel=details]', '[data-editor-panel=roster]',
+        '[data-mode=lanes]', '[data-mode=flat]', '[data-mode=time]', '.seg-btn[data-segment=startup]', '.seg-btn[data-segment=loop]', '#status-save'];
+      const clipped = controls.filter(selector => {
+        const el = find(selector);
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !r.width || r.x < 0 || r.y < 0 || r.right > innerWidth || r.bottom > innerHeight || !el.contains(hit);
+      });
+      const region = selector => getComputedStyle(find(selector)).webkitAppRegion;
+      const room = find('.studio-history').getBoundingClientRect().left - find('#team-bar-name').getBoundingClientRect().right;
+      const panel = find('#skills-panel');
+      const cards = [...panel.querySelectorAll('.c2-grid .skill-card[data-c2-action]')];
+      return {
+        size: [innerWidth, innerHeight], clipped,
+        drag: room > 40 && region('.topbar') === 'drag' && region('#studio-undo') === 'no-drag' &&
+          region('#team-bar-name') === 'no-drag' && region('#btn-overlay') === 'no-drag',
+        fit: panel.classList.contains('c2-bar') && cards.length === 9 &&
+          cards.every(card => card.offsetWidth > 0 && card.offsetTop === cards[0].offsetTop) &&
+          document.querySelectorAll('.lane-avatar').length === 3 &&
+          panel.scrollHeight <= panel.clientHeight + 1 && find('#timeline-container').clientHeight >= 246,
+        unified: !find('#axis-editor-overlay') && !find('#ae-zoom') &&
+          !find('#nav-rail').offsetWidth && !find('#editor-roster').offsetWidth && !find('.inspector-help').offsetWidth
+      };
+    })()`);
+    check(width + ' 宽度只显示一个编辑器，主操作均可点击',
+      layout.size.join() === [width, height].join() && !layout.clipped.length && layout.unified, JSON.stringify(layout));
+    check(width + ' 宽度保留顶栏拖动区域，控件不参与拖动', layout.drag, JSON.stringify(layout));
+    if (width === 1180) check('默认尺寸显示三人分轨和单行九个动作（不含协奏），技能栏不溢出', layout.fit, JSON.stringify(layout));
+  }
+  const actions = await run(`(() => {
+    const find = selector => document.querySelector(selector);
+    find('#btn-export-menu').click();
+    const files = ['#btn-save-team-axis', '#btn-lib', '#btn-import'].every(id => find(id).offsetWidth > 0);
+    find('#btn-export-menu').click();
+    find('#btn-team-menu').click();
+    const team = find('#btn-team-list').offsetWidth > 0;
+    find('#btn-team-menu').click();
+    find('#skills-panel [data-c2-action=normal]').click();
+    const normal = Timeline.getLoopSteps().at(-1).action === 'normal';
+    find('#studio-undo').click();
+    const undone = Timeline.getLoopSteps().length === 11 && !find('#studio-redo').disabled;
+    find('#studio-redo').click();
+    const redone = Timeline.getLoopSteps().length === 12;
+    find('#studio-undo').click();
+    const step = find('#timeline-container .tl-step');
+    step.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    const selected = find('#ae-selection-bar').offsetWidth > 0;
+    find('#ae-sel-clear').click();
+    step.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+    const menu = !!find('.ae-step-menu.on');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    return { files, team, normal, undone, redone, selected, menu };
+  })()`);
+  check('文件与队伍菜单保留轴库、导入、保存和切队', actions.files && actions.team);
+  check('工作区普攻与撤销、重做按钮共用同一条轴', actions.normal && actions.undone && actions.redone);
+  check('工作区可多选、取消选择和打开步骤右键菜单', actions.selected && actions.menu);
+  const search = await run(`(() => {
+    const input = document.getElementById('ae-step-search');
+    const box = document.getElementById('timeline-container');
+    const steps = Array.from({ length: 100 }, (_, i) => ({ type: 'note', text: 'test-' + i }));
+    Timeline.setSegmentSteps('loop', steps);
+    const virtual = !!box.querySelector('.lane-track.virtual');
+    input.value = 'test-99';
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const found = box.querySelector('.search-hit')?.dataset.index === '99' && box.scrollLeft > 0;
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const restored = !input.value && !box.querySelector('.search-hit') && !!box.querySelector('.lane-track.virtual');
+    Timeline.undo();
+    return { virtual, found, restored, count: Timeline.getLoopSteps().length };
+  })()`);
+  check('搜索能定位虚拟轨道末步，清空后恢复窗口化渲染且不新增历史',
+    search.virtual && search.found && search.restored && search.count === 11, JSON.stringify(search));
+  const before = shownAxes.length;
+  await run("document.getElementById('btn-overlay').click()");
+  await waitFor(win, 'AppOverlay.getOverlayVisible()', 2500);
+  check('悬浮跟练向桌面桥传递当前双段轴', shownAxes.length === before + 1 &&
+    shownAxes.at(-1).startupSteps.length === 4 && shownAxes.at(-1).loopSteps.length === 11);
+  win.webContents.disableDeviceEmulation();
 }
 
 async function reloadEditor(win) {

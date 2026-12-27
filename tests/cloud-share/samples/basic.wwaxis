@@ -1,0 +1,104 @@
+{
+  "format": "wwaxis",
+  "version": 4,
+  "name": "合成 · 双段往返",
+  "team": [
+    "yinlin",
+    "changli",
+    "jiyan"
+  ],
+  "startupSteps": [
+    {
+      "type": "switch",
+      "to": "changli",
+      "hint": "先手切长离",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "开场声骸〈测试〉",
+      "input": "Digit2"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "中文批注：叠层",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 450,
+      "hint": "长按重击",
+      "input": "Mouse0"
+    },
+    {
+      "type": "switch",
+      "to": "changli",
+      "hint": "等变奏",
+      "duration": 0.5,
+      "inputs": [
+        "KeyE",
+        "KeyQ"
+      ]
+    },
+    {
+      "type": "note",
+      "text": "等冷却 · 特殊字符 <script>alert(1)</script> \"引号\" \\反斜杠",
+      "hint": "看 CD",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "大招收尾",
+      "input": "KeyR",
+      "anchor": "循环起点",
+      "condition": "ready",
+      "setVar": {
+        "name": "burst",
+        "value": true
+      }
+    }
+  ],
+  "loop": true,
+  "variables": {
+    "ready": true,
+    "stacks": 3,
+    "note": "中文变量"
+  },
+  "conditions": [
+    {
+      "name": "ready",
+      "var": "stacks",
+      "op": "gte",
+      "value": 3
+    }
+  ],
+  "loopCount": 4,
+  "settings": {
+    "pointerRatio": 0.3,
+    "scale": 1.1,
+    "timeoutSec": 5,
+    "ignoreMismatch": true,
+    "advanceOnMismatch": false
+  },
+  "created": 1798371023391
+}

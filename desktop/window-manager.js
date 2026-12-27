@@ -11,7 +11,7 @@ const path = require('path');
 const { BrowserWindow, screen } = require('electron');
 const Settings = require('./settings');
 const OverlayPosition = require('./overlay-position');
-const { normalizeSteps } = require('./axis-runtime');
+const { sanitizeAxis, setPadHint } = require('./display-axis');
 
 let mainWin = null;
 let overlayWin = null;
@@ -63,56 +63,6 @@ function scheduleOverlayRecycle() {
 let compact = false;
 let compactRestore = null;
 
-function sanitizeAxis(axis) {
-  if (!axis || typeof axis !== 'object') return null;
-
-  const team = Array.isArray(axis.team) ? axis.team.slice(0, 3).map(String) : [];
-  const keymap = (Settings.get() || {}).keymap;
-  const rawSettings = axis.settings && typeof axis.settings === 'object' ? axis.settings : {};
-
-  // v3 双段; 旧数据只有 steps 时全部视为循环轴
-  const startupRaw = Array.isArray(axis.startupSteps) ? axis.startupSteps : [];
-  const loopRaw = Array.isArray(axis.loopSteps)
-    ? axis.loopSteps
-    : (Array.isArray(axis.steps) ? axis.steps : []);
-
-  return {
-    name: String(axis.name || '当前轴').slice(0, 60),
-    team,
-    // 补全 input / duration, 让悬浮窗键帽与状态机共用同一份数据
-    startupSteps: normalizeSteps(startupRaw, team, keymap),
-    loopSteps: normalizeSteps(loopRaw, team, keymap),
-    // 轴级循环开关（旧数据默认 true）
-    loop: axis.loop !== false,
-    // v4: 变量 / 具名条件 / 循环轮数
-    variables: axis.variables && typeof axis.variables === 'object' ? axis.variables : {},
-    conditions: Array.isArray(axis.conditions) ? axis.conditions : [],
-    loopCount: Number.isFinite(axis.loopCount) ? Math.min(Math.max(axis.loopCount, 0), 99) : 0,
-    // 目标轴长（秒）: 悬浮窗状态条显示「已用 / 目标」, 0 = 按实际全长
-    targetLength: Number.isFinite(axis.targetLength)
-      ? Math.min(Math.max(axis.targetLength, 0), 120)
-      : 0,
-    // 轴级播放覆盖透传给状态机; null = 跟随全局设置
-    settings: {
-      timeoutSec: Number.isFinite(rawSettings.timeoutSec)
-        ? Math.min(Math.max(rawSettings.timeoutSec, 0), 60)
-        : null,
-      ignoreMismatch: typeof rawSettings.ignoreMismatch === 'boolean'
-        ? rawSettings.ignoreMismatch
-        : null,
-      advanceOnMismatch: typeof rawSettings.advanceOnMismatch === 'boolean'
-        ? rawSettings.advanceOnMismatch
-        : null,
-      scale: Number.isFinite(rawSettings.scale)
-        ? Math.min(Math.max(rawSettings.scale, 0.5), 1.5)
-        : null,
-      pointerRatio: Number.isFinite(rawSettings.pointerRatio)
-        ? Math.min(Math.max(rawSettings.pointerRatio, 0.2), 0.4)
-        : null
-    }
-  };
-}
-
 // 改键位后重新补全当前轴并推给悬浮窗（不改变编辑 / 锁定状态）
 function refreshAxis() {
   if (!rawAxis) return false;
@@ -134,6 +84,13 @@ function displayAt(x, y, w, h) {
   return screen.getDisplayNearestPoint(center);
 }
 
+// 只同步缩放，避免用持久化的整份外观设置覆盖还在拖动的透明度等控件。
+function notifyScale(scale) {
+  for (const win of [mainWin, overlayWin]) {
+    if (win && !win.isDestroyed()) win.webContents.send('overlay:scale', scale);
+  }
+}
+
 // 按显示器分别记忆位置, 同时保留最近一次的 x/y 兼容旧配置
 function savePosition(x, y, w, h) {
   const display = displayAt(x, y, w, h);
@@ -141,6 +98,7 @@ function savePosition(x, y, w, h) {
   const current = Settings.get().overlay || {};
   const positions = Object.assign({}, current.positions || {});
   const normalized = OverlayPosition.normalizePosition(x, y, display.workArea);
+  const scale = Math.min(Math.max(Math.round(w / OVERLAY_BASE_WIDTH * 100) / 100, 0.5), 1.5);
 
   positions[id] = Object.assign(
     { x: Math.round(x), y: Math.round(y) },
@@ -154,11 +112,12 @@ function savePosition(x, y, w, h) {
       width: Math.round(w),
       height: Math.round(h),
       // 宽度即整体缩放比例, 边缘拖动后同步回设置滑杆
-      scale: Math.min(Math.max(Math.round(w / OVERLAY_BASE_WIDTH * 100) / 100, 0.5), 1.5),
+      scale,
       displayId: id,
       positions
     }
   });
+  if (Math.round(current.scale * 100) !== Math.round(scale * 100)) notifyScale(scale);
 }
 
 // 分辨率 / DPI 变化或显示器增删后, 把悬浮窗拉回当前工作区
@@ -196,6 +155,7 @@ function lockNavigation(win) {
 function createMainWindow() {
   const themeBg = (Settings.get().theme || {}).bg;
   mainWin = new BrowserWindow({
+    icon: path.join(__dirname, '..', 'assets', 'brand', 'icon.ico'),
     width: 1180,
     height: 760,
     minWidth: 820,
@@ -316,6 +276,11 @@ function ensureOverlay() {
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
   // 拉动任意边缘时保持 980:200, 内容不会被压扁; 程序化 setSize 不受此限制
   overlayWin.setAspectRatio(OVERLAY_ASPECT);
+  // Windows 在非整数 DPI 下创建等比窗口可能多出数个像素，在首帧前校正。
+  const initial = overlayWin.getBounds();
+  if (Math.abs(initial.width - overlayWidth) > 2 || Math.abs(initial.height - overlayHeight) > 2) {
+    overlayWin.setSize(overlayWidth, overlayHeight);
+  }
   overlayWin.setIgnoreMouseEvents(false, { forward: true });
   interactiveActive = false;
 
@@ -333,7 +298,8 @@ function ensureOverlay() {
   });
 
   overlayWin.once('ready-to-show', () => {
-    if (!overlayWin || overlayWin.isDestroyed()) return;
+    // showOverlay / editOverlay 已主动显示。首帧到达前从托盘关闭时，不能把它重新打开。
+    if (!overlayWin || overlayWin.isDestroyed() || !overlayWin.isVisible()) return;
     if (editing) {
       overlayWin.show();
       overlayWin.focus();
@@ -486,9 +452,11 @@ function closeOverlay() {
 // 缩放: 直接改窗口尺寸, 渲染层按 980 设计宽度整体缩放顶栏/卡片/状态条
 function setOverlayScale(value) {
   const scale = Math.min(Math.max(Number(value) || 1, 0.5), 1.5);
+  const requestedWidth = Math.round(OVERLAY_BASE_WIDTH * scale);
 
   if (!overlayWin || overlayWin.isDestroyed()) {
-    Settings.patch({ overlay: { scale } });
+    // 重开时优先恢复保存的宽度，临近档位也要更新，避免旧宽度盖过新比例。
+    Settings.patch({ overlay: { scale, width: requestedWidth, height: Math.round(requestedWidth / OVERLAY_ASPECT) } });
     return { scale };
   }
 
@@ -496,10 +464,10 @@ function setOverlayScale(value) {
   const workArea = screen.getDisplayMatching(bounds).workArea;
   const maxWidth = Math.min(workArea.width,
     Math.round((workArea.height - 24) * OVERLAY_ASPECT));
-  const width = Math.max(OVERLAY_MIN_WIDTH,
-    Math.min(Math.round(OVERLAY_BASE_WIDTH * scale), maxWidth));
+  const width = Math.max(OVERLAY_MIN_WIDTH, Math.min(requestedWidth, maxWidth));
+  const normalHeight = Math.round(width / OVERLAY_ASPECT);
   const compactHeight = Math.max(28, Math.round(OVERLAY_COMPACT_HEIGHT * width / OVERLAY_BASE_WIDTH));
-  const height = compact ? compactHeight : Math.round(width / OVERLAY_ASPECT);
+  const height = compact ? compactHeight : normalHeight;
   const actual = width / OVERLAY_BASE_WIDTH;
 
   if (compact) {
@@ -508,7 +476,8 @@ function setOverlayScale(value) {
   }
   overlayWin.setSize(width, height, true);
 
-  Settings.patch({ overlay: { scale: actual } });
+  Settings.patch({ overlay: { scale: actual, width, height: normalHeight } });
+  notifyScale(actual);
   notifyMain();
   return { scale: actual };
 }
@@ -594,6 +563,7 @@ module.exports = {
   showOverlay,
   hideOverlay,
   updateAxis,
+  setPadHint,
   refreshAxis,
   resetOverlayPosition,
   editOverlay,

@@ -370,6 +370,7 @@
       "element": "electro",
       "weapon": "sword",
       "role": "output",
+      "noAnomaly": true,
       "marks": [
         "同奏"
       ],
@@ -378,7 +379,8 @@
         "普攻伤害",
         "同奏机制",
         "导电伤害加深",
-        "共鸣技能伤害加深"
+        "共鸣技能伤害加深",
+        "无电磁效应"
       ],
       "version": "3.7",
       "tier": "T0.5",
@@ -628,6 +630,41 @@
         "治疗"
       ],
       "resonanceCd": 5,
+      "ultimateCd": 25
+    },
+    {
+      "id": "anna",
+      "name": "安娜",
+      "rarity": 5,
+      "element": "fusion",
+      "weapon": "instrument",
+      "role": "output",
+      "marks": [
+        "震谐响应",
+        "恒谐响应"
+      ],
+      "notes": [
+        "副C",
+        "伤害加深",
+        "普攻伤害加深",
+        "谐度破坏增幅"
+      ],
+      "version": "4.0",
+      "tier": "T0.5",
+      "roles": [
+        "sub",
+        "support"
+      ],
+      "systems": [
+        "震谐",
+        "恒谐",
+        "普攻增幅"
+      ],
+      "forms": [
+        "恒谐",
+        "震谐"
+      ],
+      "resonanceCd": 12,
       "ultimateCd": 25
     },
     {
@@ -1160,7 +1197,7 @@
         "光噪"
       ],
       "notes": [
-        "副C",
+        "主C",
         "协同攻击",
         "光噪异常",
         "衍射伤害加深"
@@ -1168,7 +1205,6 @@
       "version": "2.3",
       "tier": "T1",
       "roles": [
-        "sub",
         "main"
       ],
       "systems": [
@@ -1176,6 +1212,38 @@
         "协同攻击"
       ],
       "resonanceCd": 5,
+      "ultimateCd": 25
+    },
+    {
+      "id": "lucielle",
+      "name": "露希尔",
+      "rarity": 5,
+      "element": "spectro",
+      "weapon": "pistol",
+      "role": "buffer",
+      "marks": [
+        "震谐响应",
+        "恒谐响应"
+      ],
+      "notes": [
+        "生存治疗",
+        "伤害加深",
+        "震谐/恒谐响应",
+        "偏谐值累积效率"
+      ],
+      "version": "4.0",
+      "tier": "T0",
+      "roles": [
+        "healer",
+        "support"
+      ],
+      "systems": [
+        "震谐",
+        "恒谐",
+        "偏谐值",
+        "治疗"
+      ],
+      "resonanceCd": 16,
       "ultimateCd": 25
     },
     {

@@ -24,7 +24,7 @@ const AppShell = (function () {
   function init(bridge) {
     ctx = bridge;
     els = bridge.els || {};
-    AppDialogs.init({ els, openModal, closeModal });
+    AppDialogs.init({ els });
     AppWindow.init({ els });
     AppStatusBar.init({
       els,
@@ -32,29 +32,6 @@ const AppShell = (function () {
       getOverlayVisible: () => ctx.getOverlayVisible(),
       getBackendOnline: () => ctx.getBackendOnline()
     });
-    startFpsMeter();
-  }
-
-  /* ---------- 顶栏实时帧率 ---------- */
-  let fpsRaf = 0;
-
-  function startFpsMeter() {
-    const el = document.getElementById('topbar-fps');
-    if (!el || fpsRaf || typeof requestAnimationFrame !== 'function') return;
-    let frames = 0;
-    let last = performance.now();
-    const tick = now => {
-      frames += 1;
-      const elapsed = now - last;
-      if (elapsed >= 500) {
-        // 窗口切到后台后 rAF 会暂停, 恢复瞬间跳过异常低值
-        if (elapsed <= 2000) el.textContent = Math.round(frames * 1000 / elapsed) + ' FPS';
-        frames = 0;
-        last = now;
-      }
-      fpsRaf = requestAnimationFrame(tick);
-    };
-    fpsRaf = requestAnimationFrame(tick);
   }
 
   /* ---------- DOM 缓存 ---------- */
@@ -73,6 +50,7 @@ const AppShell = (function () {
       chainStatus:    document.getElementById('chain-status'),
       backendStatus:  document.getElementById('backend-status'),
       tooltip:        document.getElementById('char-tooltip'),
+      timelineTooltip: document.getElementById('timeline-tooltip'),
       // 顶栏
       axisNameInput:  document.getElementById('axis-name-input'),
       teamSlots:      document.getElementById('team-slots'),
@@ -82,10 +60,6 @@ const AppShell = (function () {
       winMin:         document.getElementById('win-min'),
       winMax:         document.getElementById('win-max'),
       winClose:       document.getElementById('win-close'),
-      // 轴编辑面板顶栏的窗口控制
-      aeWinMin:       document.getElementById('ae-win-min'),
-      aeWinMax:       document.getElementById('ae-win-max'),
-      aeWinClose:     document.getElementById('ae-win-close'),
       // 右侧信息面板
       inspectorTabs:  document.getElementById('inspector-tabs'),
       panelStep:      document.getElementById('panel-step'),
@@ -125,6 +99,12 @@ const AppShell = (function () {
       teamPickClose:  document.getElementById('team-pick-close'),
       teamPickList:   document.getElementById('team-pick-list'),
       teamPickSearch: document.getElementById('team-pick-search'),
+      modalTeamReplace: document.getElementById('modal-team-replace'),
+      teamReplaceTitle: document.getElementById('team-replace-title'),
+      teamReplaceDesc: document.getElementById('team-replace-desc'),
+      teamReplaceList: document.getElementById('team-replace-list'),
+      teamReplaceClose: document.getElementById('team-replace-close'),
+      teamReplaceCancel: document.getElementById('team-replace-cancel'),
       // 通用提示 / 确认弹窗
       modalUiDialog:  document.getElementById('modal-ui-dialog'),
       uiDialogTitle:  document.getElementById('ui-dialog-title'),
@@ -227,12 +207,35 @@ const AppShell = (function () {
       setTimeoutMode: document.getElementById('set-timeout'),
       setMismatch:    document.getElementById('set-mismatch'),
       setLoopCountdown: document.getElementById('set-loop-countdown'),
-      // 版本检查
+      // 应用更新 / 关于版本号
       aboutVersion:   document.getElementById('about-version'),
-      updateUrl:      document.getElementById('update-url'),
+      updateCurrentVersion: document.getElementById('update-current-version'),
+      updateLastCheck: document.getElementById('update-last-check'),
+      updateOpenRelease: document.getElementById('update-open-release'),
       updateCheck:    document.getElementById('update-check'),
-      updateOpen:     document.getElementById('update-open'),
+      updateCheckLabel: document.getElementById('update-check-label'),
+      updateCheckNote: document.getElementById('update-check-note'),
       updateStatus:   document.getElementById('update-status'),
+      updateError:    document.getElementById('update-error'),
+      updateErrorMessage: document.getElementById('update-error-message'),
+      updateErrorDetail: document.getElementById('update-error-detail'),
+      updateCard:     document.getElementById('update-card'),
+      updateTargetVersion: document.getElementById('update-target-version'),
+      updateTargetMeta: document.getElementById('update-target-meta'),
+      updateTargetSize: document.getElementById('update-target-size'),
+      updateNotes:    document.getElementById('update-notes'),
+      updateProgressWrap: document.getElementById('update-progress-wrap'),
+      updateProgress: document.getElementById('update-progress'),
+      updateProgressFill: document.getElementById('update-progress-fill'),
+      updateProgressPercent: document.getElementById('update-progress-percent'),
+      updateProgressBytes: document.getElementById('update-progress-bytes'),
+      updateProgressSpeed: document.getElementById('update-progress-speed'),
+      updateActions:  document.getElementById('update-actions'),
+      updateDownload: document.getElementById('update-download'),
+      updateCancel:   document.getElementById('update-cancel'),
+      updateInstall:  document.getElementById('update-install'),
+      updateOpenPortable: document.getElementById('update-open-portable'),
+      updateLater:    document.getElementById('update-later'),
       // 轴级覆盖（当前轴）
       setAxisTimeout: document.getElementById('set-axis-timeout'),
       setAxisMismatch: document.getElementById('set-axis-mismatch'),
@@ -259,24 +262,10 @@ const AppShell = (function () {
       filesChooseDir: document.getElementById('files-choose-dir'),
       filesResetDir:  document.getElementById('files-reset-dir'),
       filesRefresh:   document.getElementById('files-refresh'),
-      // 全屏轴编辑面板
+      // 编辑工作区入口 / 目标轴长 / 多选批量
       btnOpenAxisEditor: document.getElementById('btn-open-axis-editor'),
       btnSaveTeamAxis: document.getElementById('btn-save-team-axis'),
-      aeOverlay:      document.getElementById('axis-editor-overlay'),
-      aeBody:         document.getElementById('axis-editor-body'),
-      aeSplitter:     document.getElementById('ae-splitter'),
-      aeMeta:         document.getElementById('ae-meta'),
-      aeStats:        document.getElementById('ae-stats'),
-      aeTimeline:     document.getElementById('ae-timeline'),
-      aeZoom:         document.getElementById('ae-zoom'),
-      aeTeamChars:    document.getElementById('ae-team-chars'),
       aeTargetLength: document.getElementById('ae-target-length'),
-      aeMoreDropdown: document.getElementById('ae-more-dropdown'),
-      aeMoreBtn:      document.getElementById('ae-more-btn'),
-      aeMoreSaveTeam: document.getElementById('ae-more-save-team'),
-      aeMoreNote:     document.getElementById('ae-more-note'),
-      aeMoreClear:    document.getElementById('ae-more-clear'),
-      aeTeamList:     document.getElementById('ae-team-list'),
       // 轴内搜索 / 多选批量
       aeStepSearch:   document.getElementById('ae-step-search'),
       aeStepSearchCount: document.getElementById('ae-step-search-count'),
@@ -309,9 +298,6 @@ const AppShell = (function () {
       packsReload:    document.getElementById('packs-reload'),
       packsStatus:    document.getElementById('packs-status'),
       setAutoUpdate:  document.getElementById('set-auto-update'),
-      updateAutoDownload: document.getElementById('update-auto-download'),
-      updateAutoInstall: document.getElementById('update-auto-install'),
-      updateAutoStatus: document.getElementById('update-auto-status'),
       teamExport:     document.getElementById('team-export'),
       teamImport:     document.getElementById('team-import')
     };
@@ -323,10 +309,9 @@ const AppShell = (function () {
 
   /* ---------- 弹窗 ---------- */
 
-  function openModal(el) { if (el) el.classList.add('on'); }
+  function openModal(el) { AppDialogs.openModal(el); }
   function closeModal(el) {
-    if (!el) return;
-    el.classList.remove('on');
+    AppDialogs.closeModal(el);
     // 角色详情关闭后清空内容（Esc / 遮罩 / 按钮统一走这里），避免残留技能图标节点
     if (el === els.modalChar && els.charDetailBody) els.charDetailBody.innerHTML = '';
   }
@@ -368,7 +353,7 @@ const AppShell = (function () {
       els.modalLib, els.modalImport, els.modalRecommend,
       els.modalShare, els.modalChar, els.modalChoose,
       els.modalTeamList, els.modalTeamManager, els.modalTeamPick,
-      els.modalShortcuts
+      els.modalTeamReplace, els.modalShortcuts
     ].forEach(closeModal);
     if (AppDialogs.isOpen()) AppDialogs.finish(false);
     closeFirstRun();
@@ -479,9 +464,11 @@ const AppShell = (function () {
 
   function showPage(page) {
     if (!PAGES.includes(page)) page = 'editor';
+    if (page !== 'editor') AppPractice.stop();
     // 切页时结束可能还在进行的分隔条拖动，清掉残留引导线 / 宽度气泡
     if (typeof AppSplitter !== 'undefined' && AppSplitter.cancelDrags) AppSplitter.cancelDrags();
     const changed = page !== activePage;
+    if (changed && activePage === 'settings') AppSettings.closeGamepadPanel();
     activePage = page;
 
     document.querySelectorAll('.nav-item').forEach(n =>
@@ -497,7 +484,7 @@ const AppShell = (function () {
     if (page === 'editor') {
       // 切回编辑器时重新渲染, 保证时间轴按当前宽度排布
       if (els.timelineContainer && Timeline && Timeline.render) {
-        Timeline.render(els.timelineContainer);
+        AppAxisEditor.renderInline(els.timelineContainer);
       }
       // 模块均为顶层 const, 不能挂在 window 上判断, 直接用全局标识符
       if (typeof AppSkillsPanel !== 'undefined' && AppSkillsPanel.render) AppSkillsPanel.render();
@@ -507,6 +494,7 @@ const AppShell = (function () {
       if (typeof AppFiles !== 'undefined' && AppFiles.refresh) AppFiles.refresh();
     } else if (page === 'about') {
       if (typeof AppSettings !== 'undefined' && AppSettings.refreshAboutVersion) AppSettings.refreshAboutVersion();
+      if (typeof AppGuide !== 'undefined') AppGuide.syncStarBanner();
     }
 
     // 新页面节点可能还没被翻译（英文模式下）
@@ -522,12 +510,13 @@ const AppShell = (function () {
       if (item) showPage(item.dataset.page);
     });
 
-    // 主页快捷操作：进编辑器 / 显示悬浮窗 / 直接打开悬浮设置
+    // 主页快捷操作：进编辑器 / 显示悬浮窗 / 直接打开悬浮设置 / 使用文档
     if (els.homeEdit) els.homeEdit.addEventListener('click', () => showPage('editor'));
     if (els.homeOverlay && els.btnOverlay) els.homeOverlay.addEventListener('click', () => els.btnOverlay.click());
     if (els.homeOverlayEdit && els.btnOverlayEdit) {
       els.homeOverlayEdit.addEventListener('click', () => els.btnOverlayEdit.click());
     }
+    if (typeof AppGuide !== 'undefined') AppGuide.init({ toast });
   }
 
   /* ---------- 事件绑定 ---------- */
@@ -564,15 +553,6 @@ const AppShell = (function () {
         e.preventDefault();
         if (els.modalShortcuts.classList.contains('on')) closeModal(els.modalShortcuts);
         else openShortcuts();
-      });
-    }
-
-    // 后台检查到新版本 → 轻提示（下载仍需手动点击）
-    if (window.wwDesktop && typeof window.wwDesktop.onUpdateAvailable === 'function') {
-      window.wwDesktop.onUpdateAvailable(result => {
-        if (!result || !result.hasUpdate) return;
-        AppSettings.noteUpdateAvailable(result);
-        toast('发现新版本 v' + result.latest + '（当前 v' + result.current + '），可在设置里查看');
       });
     }
 

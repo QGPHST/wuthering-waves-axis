@@ -145,6 +145,7 @@ const Recommend = (function () {
       tierWeight: typeof TeamLibrary !== 'undefined' && TeamLibrary ? TeamLibrary.TIER_WEIGHT : null,
       hasZhenxie: mech.zhenxie.length > 0,
       hasJixie: mech.jixie.length > 0,
+      offsets: mech.offsets,
       hasConcert: mech.concert.holders.length > 0,
       hasHack: mech.hack.length > 0
     };
@@ -252,8 +253,9 @@ const Recommend = (function () {
     const marks = cand.marks || [];
     if (ctx.hasJixie && marks.includes('集谐响应')) { scorer.score += 2; scorer.reasons.push('集谐联动'); }
     if (ctx.hasZhenxie && marks.includes('震谐响应')) { scorer.score += 2; scorer.reasons.push('震谐联动'); }
-    if ((ctx.hasZhenxie && marks.includes('集谐响应')) ||
-        (ctx.hasJixie && marks.includes('震谐响应'))) {
+    if (canApplyTuneOffset(cand) &&
+        ((ctx.offsets.zhenxie.length && marks.includes('集谐响应')) ||
+        (ctx.offsets.jixie.length && marks.includes('震谐响应')))) {
       scorer.score -= 2;
     }
     if (ctx.hasConcert && (marks.includes('同奏') ||
@@ -293,7 +295,8 @@ const Recommend = (function () {
   }
 
   function compute(selectedIds) {
-    const selected = (selectedIds || []).map(id => getChar(id)).filter(Boolean);
+    const modes = CharacterModes.current();
+    const selected = (selectedIds || []).map(id => CharacterModes.effective(getChar(id), modes)).filter(Boolean);
     const ctx = buildTeamContext(selected);
     const results = [];
 
@@ -320,8 +323,7 @@ const Recommend = (function () {
   /* ---------- 一键生成推荐轴 (本地规则, 非 LLM) ---------- */
   // 思路: 启动轴先让辅助铺声骸/共鸣/延奏, 再切输出核心爆发;
   //       循环轴遍历队伍(切→Q→E→R→输出补站场→延奏)并回到主 C 循环。
-  // 返回 { startupSteps, loopSteps }, 并保证启动轴 + 循环轴总时长 ≤ 30 秒。
-  const MAX_TOTAL_SEC = 30;
+  // 返回 { startupSteps, loopSteps }, 并保证启动轴、循环轴各自 ≤ 30 秒（两段分开计算）。
 
   function generateRotation(teamIds) {
     const ids = (teamIds || []).filter(id => getChar(id));
@@ -396,31 +398,33 @@ const Recommend = (function () {
     while (list.length > 1 && list[list.length - 1].type === 'note') list.pop();
   }
 
-  // 30 秒约束: 启动轴 + 循环轴一起算; 超时则从后往前删掉最次要的站场步骤。
+  // 30 秒约束按段计算: 启动轴、循环轴各自独立判定; 超时则从该段末尾往前删掉最次要的站场步骤。
   const TRIM_ORDER = ['normal', 'heavy', 'assist', 'echo', 'resonance'];
+  const MAX_SEGMENT_SEC = 30;
 
-  function trimToLimit(startup, loop, ids) {
-    const total = () => Simulator.simulate(startup.concat(loop), ids).totalTime;
+  function trimSegment(list, ids) {
+    const total = () => Simulator.simulate(list, ids).totalTime;
 
-    for (let round = 0; round < 80 && total() > MAX_TOTAL_SEC; round++) {
+    for (let round = 0; round < 80 && total() > MAX_SEGMENT_SEC; round++) {
       let removed = false;
       for (const action of TRIM_ORDER) {
-        // 优先从循环轴末尾往前删, 再删启动轴末尾
-        for (const list of [loop, startup]) {
-          for (let i = list.length - 1; i >= 0; i--) {
-            const s = list[i];
-            if (s.type === 'skill' && s.action === action) {
-              list.splice(i, 1);
-              removed = true;
-              break;
-            }
+        for (let i = list.length - 1; i >= 0; i--) {
+          const s = list[i];
+          if (s.type === 'skill' && s.action === action) {
+            list.splice(i, 1);
+            removed = true;
+            break;
           }
-          if (removed) break;
         }
         if (removed) break;
       }
       if (!removed) break; // 没有可删的技能步骤, 保底结束
     }
+  }
+
+  function trimToLimit(startup, loop, ids) {
+    trimSegment(startup, ids);
+    trimSegment(loop, ids);
   }
 
   function reset() {

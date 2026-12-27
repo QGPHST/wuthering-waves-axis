@@ -1,0 +1,255 @@
+{
+  "format": "wwaxis",
+  "version": 4,
+  "name": "教学 04 · 同奏模态轮切",
+  "team": [
+    "xin",
+    "suoming",
+    "jinhsi"
+  ],
+  "startupSteps": [
+    {
+      "type": "note",
+      "text": "教学 04：同奏体系；心先开同奏，锁暝与今汐响应。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    },
+    {
+      "type": "skill",
+      "charId": "xin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "xin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "form-switch1",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "xin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance1",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "xin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "强化共鸣解放",
+      "variant": "enhanced-resonance",
+      "input": "KeyR"
+    },
+    {
+      "type": "switch",
+      "to": "suoming",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "suoming",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance1",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "suoming",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance2",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "suoming",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyR"
+    },
+    {
+      "type": "switch",
+      "to": "jinhsi",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit3"
+    },
+    {
+      "type": "skill",
+      "charId": "jinhsi",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance1",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jinhsi",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance2",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jinhsi",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyR"
+    },
+    {
+      "type": "note",
+      "text": "启动段结束。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "switch",
+      "to": "xin",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit1"
+    },
+    {
+      "type": "skill",
+      "charId": "xin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "normal2",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "xin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-heavy1",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "xin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "form-switch2",
+      "input": "KeyR"
+    },
+    {
+      "type": "switch",
+      "to": "suoming",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "suoming",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance1",
+      "input": "KeyE"
+    },
+    {
+      "type": "switch",
+      "to": "jinhsi",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit3"
+    },
+    {
+      "type": "skill",
+      "charId": "jinhsi",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance1",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jinhsi",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "variant": "enhanced-resonance3",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jinhsi",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyR"
+    },
+    {
+      "type": "note",
+      "text": "循环结束；同奏增益需在切人后响应。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    }
+  ],
+  "loop": true,
+  "variables": {},
+  "conditions": [],
+  "loopCount": 1,
+  "settings": {
+    "pointerRatio": 0.3,
+    "scale": 1,
+    "timeoutSec": null,
+    "ignoreMismatch": null,
+    "advanceOnMismatch": null,
+    "characterModes": {
+      "xin": "concert"
+    }
+  },
+  "created": 1798329600000,
+  "author": "WWAxis 教学示例"
+}

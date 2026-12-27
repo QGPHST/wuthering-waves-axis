@@ -24,7 +24,7 @@ const I18n = (function () {
   let lang = 'zh';
   const TEXT_ORIGIN = new WeakMap();
   const ATTR_ORIGIN = new WeakMap();
-  const ATTRS = ['placeholder', 'title', 'aria-label'];
+  const ATTRS = ['placeholder', 'title', 'aria-label', 'data-tip'];
   let observer = null;
   let pendingRoots = new Set();
   let scheduled = false;
@@ -60,14 +60,17 @@ const I18n = (function () {
     [I18N_EN_NOTES, I18N_EN_MARKS, I18N_EN_ROLES, I18N_EN_MECH, I18N_EN_UI]
       .forEach(dict => Object.assign(EN, dict || {}));
 
-    Object.keys(I18N_EN_KITS || {}).forEach(id => {
-      const zh = (typeof CHARACTER_KITS !== 'undefined' && CHARACTER_KITS[id]) || null;
-      const en = I18N_EN_KITS[id] || {};
-      if (!zh) return;
-      ['resonance', 'lib', 'outro', 'core'].forEach(key => {
-        if (zh[key] && en[key]) EN[zh[key]] = en[key];
+    // 悬浮窗只加载精简词典（无 I18N_EN_KITS），主窗口保留技能摘要翻译
+    if (typeof I18N_EN_KITS !== 'undefined' && I18N_EN_KITS) {
+      Object.keys(I18N_EN_KITS).forEach(id => {
+        const zh = (typeof CHARACTER_KITS !== 'undefined' && CHARACTER_KITS[id]) || null;
+        const en = I18N_EN_KITS[id] || {};
+        if (!zh) return;
+        ['resonance', 'lib', 'outro', 'core'].forEach(key => {
+          if (zh[key] && en[key]) EN[zh[key]] = en[key];
+        });
       });
-    });
+    }
   }
 
   // 导出只读代理: 首次访问 I18n.EN 时才惰性合并, 中文模式不构建完整词典
@@ -286,6 +289,7 @@ const I18n = (function () {
   }
 
   function init() {
+    const previous = lang;
     let saved = 'zh';
     if (hasStorage()) {
       try { saved = localStorage.getItem(STORAGE_KEY) || 'zh'; } catch (err) { saved = 'zh'; }
@@ -296,7 +300,8 @@ const I18n = (function () {
       if (document.documentElement) {
         document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
       }
-      apply(document.body);
+      // 首次打开时 HTML 已是中文，无需为全页每个节点建立翻译缓存。
+      if (lang === 'en' || previous !== lang) apply(document.body);
       applyTitle();
       watch();
     }

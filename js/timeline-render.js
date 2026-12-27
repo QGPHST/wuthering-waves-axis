@@ -18,6 +18,7 @@ const TimelineRender = (function () {
   let host = null;
   let dragFrom = null;
   let dragPayload = null;
+  let warningIndex = {};
 
   function init(api) {
     host = api;
@@ -29,16 +30,80 @@ const TimelineRender = (function () {
 
   /* ---------- 渲染入口 ---------- */
 
+  function syncCursor(container, segment, index) {
+    const mode = state().viewMode;
+    if (mode === 'time') TimelineTimeView.syncCursor(container, segment, index);
+    else if (mode === 'lanes') TimelineLaneView.syncCursor(container, index);
+    else if (mode === 'keys') TimelineKeysView.syncCursor(container, index);
+  }
+
+  function timeTools() {
+    return {
+      getTeam: () => host.getTeam(),
+      durations: (list, sim, offset) => timeDurations(list, sim, offset),
+      createCard: (segment, list, sim, offset, layoutInfo) => i => createTimeCard(
+        list[i], i, Object.assign({}, sim.snapshots[offset + i] || {},
+          { duration: layoutInfo.items[i].duration }), segment),
+      setWarnings: byStep => { warningIndex = byStep; },
+      cursorOf: segment => Timeline.cursorIndex(segment)
+    };
+  }
+
   function render(container) {
+    TimelineLaneView.savePosition(container);
+    ensureDelegation(container);
+    const s = state();
+    if (s.viewMode === 'time' && TimelineTimePatch.prepare(container, s, timeTools())) return;
+    TimelineTimePatch.reset();
+    const timePosition = s.viewMode === 'time' && TimelineTimeView.savePosition(container, s.documentId);
+    const lanes = s.viewMode === 'lanes' && container.id === 'timeline-container';
+    const keys = s.viewMode === 'keys' && container.id === 'timeline-container';
+    if (!lanes) TimelineLaneView.reset();
+    if (TimelineKeysView.prepare(container, s)) {
+      TimelineVirtual.teardown();
+      return;
+    }
+    if (lanes && !isSearching()) {
+      const sim = StepWarnings.analyzeCurrent(host.getTeam());
+      warningIndex = sim.byStep || {};
+      const offset = s.active === 'loop' ? s.segments.startup.length : 0;
+      const list = s.segments[s.active];
+      if (TimelineLaneView.patch(container, s, sim, {
+        bindDrop,
+        snapAt: i => sim.snapshots[offset + i],
+        createCard: (i, decorate) => createStepEl(list[i], i, sim.snapshots[offset + i], s.active, decorate)
+      })) return;
+    }
     TimelineVirtual.teardown();
     container.innerHTML = '';
-
-    const s = state();
     const all = s.segments.startup.concat(s.segments.loop);
-    // 先跑一遍模拟 (总时长/变奏/效应层数/警告)
-    const sim = Simulator.simulate(all, host.getTeam());
-
-    container.appendChild(buildSummary(sim));
+    // 汇总与步骤标记共用 StepWarnings：既有模拟警告 + 冷却 / 缺包 / 无效目标
+    const sim = StepWarnings.analyzeCurrent(host.getTeam());
+    warningIndex = sim.byStep || {};
+    container.appendChild(TimelineSummary.build(sim, s.segments));
+    container.classList.toggle('show-lanes', lanes);
+    container.classList.toggle('show-keys', keys);
+    if (!keys) container.scrollTop = 0;
+    if (lanes) {
+      const offset = s.active === 'loop' ? s.segments.startup.length : 0;
+      const list = s.segments[s.active];
+      TimelineLaneView.render(container, s, {
+        searching: isSearching(),
+        warningIndex,
+        bindDrop,
+        snapAt: i => sim.snapshots[offset + i],
+        createCard: (i, decorate) => createStepEl(list[i], i, sim.snapshots[offset + i], s.active, decorate)
+      });
+      return;
+    }
+    if (keys) {
+      const offset = s.active === 'loop' ? s.segments.startup.length : 0;
+      const list = s.segments[s.active];
+      TimelineKeysView.render(container, s, {
+        createCard: (i, decorate) => createStepEl(list[i], i, sim.snapshots[offset + i], s.active, decorate)
+      });
+      return;
+    }
 
     const body = document.createElement('div');
     body.className = 'tl-body tl-body-segments';
@@ -54,7 +119,9 @@ const TimelineRender = (function () {
       body.appendChild(hint);
     }
 
+    if (s.viewMode === 'time') TimelineTimeView.restorePosition(container, s.documentId, timePosition);
     if (TimelineVirtual.hasStages()) TimelineVirtual.bind(container);
+    if (s.viewMode === 'time') TimelineTimePatch.remember(container, s);
   }
 
   // 单段渲染: 标题 + 步骤轨道（扁平 / 时间轴两种视图）
@@ -67,7 +134,7 @@ const TimelineRender = (function () {
 
     const head = document.createElement('div');
     head.className = 'tl-segment-head';
-    const time = segmentTime(list);
+    const time = segmentTimeOf(sim, s, segment);
     const badge = segment === 'startup' ? '×1' : '↻';
     head.innerHTML = `
       <span class="tl-seg-badge ${segment}">${badge}</span>
@@ -86,6 +153,7 @@ const TimelineRender = (function () {
 
     const stage = document.createElement('div');
     stage.className = 'tl-segment-stage';
+    stage.classList.toggle('tl-time-stage', s.viewMode === 'time');
     // 长轴（>60 步）交给浏览器做视口渲染, 只绘制屏幕附近的卡片
     if (list.length > 60) stage.classList.add('tl-virtual');
     const canVirtual = list.length >= TimelineVirtual.MIN_STEPS && s.viewMode === 'flat' && !isSearching();
@@ -93,7 +161,12 @@ const TimelineRender = (function () {
     if (canVirtual) stage.classList.add('tl-long');
     section.appendChild(stage);
 
-    // 整段都可以接收拖拽: 按鼠标位置自动插到对应顺序
+    bindDrop(stage, segment);
+    renderTrack(stage, segment, list, sim, snapshotOffset, canVirtual, canTimeVirtual);
+    body.appendChild(section);
+  }
+
+  function bindDrop(stage, segment) {
     stage.addEventListener('dragover', (e) => {
       e.preventDefault();
       stage.classList.add('drop-target');
@@ -113,7 +186,10 @@ const TimelineRender = (function () {
       clearDropHint(stage);
       handleDrop(e, segment, dropIndexAt(stage, e.clientX));
     });
+  }
 
+  function renderTrack(stage, segment, list, sim, snapshotOffset, canVirtual, canTimeVirtual) {
+    const s = state();
     if (!list.length) {
       const empty = document.createElement('div');
       empty.className = 'tl-segment-empty';
@@ -139,70 +215,18 @@ const TimelineRender = (function () {
       renderFlatMode(stage, segment, list, sim, snapshotOffset);
     }
 
-    body.appendChild(section);
   }
 
-  /* ---------- 摘要条 ---------- */
 
-  function buildSummary(sim) {
-    const s = state();
-    const el = document.createElement('div');
-    el.className = 'tl-summary';
-
-    const chips = [];
-    const startupCount = s.segments.startup.length;
-    const loopCount = s.segments.loop.length;
-    chips.push(`<span class="sum-chip info"><span class="ui-ico" data-ui="timer"></span>总时长 ${sim.totalTime.toFixed(1)}s</span>`);
-    chips.push(`<span class="sum-chip seg">启动 ${startupCount} 步 ×1</span>`);
-    chips.push(`<span class="sum-chip seg">循环 ${loopCount} 步 ↻</span>`);
-
-    Object.keys(sim.stacks).forEach(elKey => {
-      const n = sim.stacks[elKey];
-      if (!n) return;
-      const ae = getAnomalyEffect(elKey);
-      if (!ae) return;
-      const line = ELEMENT_COLOR[elKey] || ELEMENT_COLOR.neutral;
-      chips.push(`<span class="sum-chip" style="color:${elementInkColor(elKey)};border-color:${line}66">${ae.name} ×${n}</span>`);
-    });
-
-    Object.keys(sim.triggeredCount).forEach(name => {
-      chips.push(`<span class="sum-chip" style="color:var(--fusion)"><span class="ui-ico" data-ui="bolt"></span>${name} 触发 ×${sim.triggeredCount[name]}</span>`);
-    });
-
-    el.innerHTML = chips.join('');
-
-    // 警告收敛为「图标 + 数量」: 点击切到右侧警告页
-    const warnCount = sim.warnings.length;
-    if (warnCount) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'sum-warn';
-      btn.title = `查看 ${warnCount} 条警告：${sim.warnings[0].msg || ''}`;
-      btn.setAttribute('aria-label', `查看 ${warnCount} 条警告`);
-      btn.innerHTML = `<span class="ui-ico" data-ui="warning"></span><b>${warnCount}</b>`;
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (typeof AppStepPanel !== 'undefined' && AppStepPanel.setInspectorTab) {
-          AppStepPanel.setInspectorTab('warnings');
-          const panel = document.getElementById('panel-warnings');
-          if (panel) panel.scrollTop = 0;
-        }
-      });
-      el.appendChild(btn);
-    }
-    return el;
-  }
 
   /* ---------- 两种视图 ---------- */
 
   function isSearching() {
-    const input = document.getElementById('ae-step-search');
-    return !!(input && input.value.trim());
+    return !!document.getElementById('ae-step-search')?.value.trim();
   }
 
   function renderFlatMode(stage, segment, list, sim, snapshotOffset) {
-    const wrapper = document.createElement('div');
-    wrapper.className = 'timeline-steps';
+    const wrapper = document.createElement('div'); wrapper.className = 'timeline-steps';
 
     wrapper.appendChild(createSlot(segment, 0));
 
@@ -214,89 +238,68 @@ const TimelineRender = (function () {
     stage.appendChild(wrapper);
   }
 
+  // UI-03: 时间轴视图统一走 TimelineTimeView 的坐标映射（短步最小宽度 / 刻度 / 卡片 / 落点同源）
+  function timeDurations(list, sim, snapshotOffset) {
+    return list.map((step, i) => stepDurationOf(step, sim.snapshots[snapshotOffset + i]));
+  }
+
+  function createTimeCard(step, index, snap, segment) {
+    const s = state();
+    const el = TimelineTimeView.createCard({
+      step,
+      index,
+      segment,
+      snap,
+      team: host.getTeam(),
+      selected: s.selection.has(host.keyOf(segment, index))
+    });
+    if (segment === s.active && index === Timeline.cursorIndex(segment)) el.classList.add('current');
+    const warnings = warningIndex[segment + ':' + index];
+    if (warnings) {
+      StepWarnings.markStep(el, warnings);
+      const badge = el.querySelector('.step-warn-badge');
+      const flags = el.querySelector('.time-flags');
+      if (badge && flags) flags.appendChild(badge);
+    }
+    return el;
+  }
+
   function renderTimeMode(stage, segment, list, sim, snapshotOffset) {
     const s = state();
-    const time = segmentTime(list);
-    const total = Math.max(time, 5);
-    const width = total * s.pxPerSec;
-    const tickStep = Math.max(5, Math.ceil(80 / s.pxPerSec) * 5);
-
-    const ruler = document.createElement('div');
-    ruler.className = 'time-ruler';
-    ruler.style.width = width + 'px';
-    for (let sec = 0; sec <= Math.ceil(total); sec += tickStep) {
-      const tick = document.createElement('div');
-      tick.className = 'time-tick';
-      tick.style.left = (sec * s.pxPerSec) + 'px';
-      tick.textContent = sec + 's';
-      ruler.appendChild(tick);
-    }
-    stage.appendChild(ruler);
-
-    const track = document.createElement('div');
-    track.className = 'time-track';
-    track.style.width = width + 'px';
-
-    list.forEach((step, i) => {
-      const snap = sim.snapshots[snapshotOffset + i] || { duration: 1 };
-      const el = createStepEl(step, i, snap, segment);
-      el.classList.add('time-block');
-      el.style.width = Math.max(snap.duration * s.pxPerSec, 44) + 'px';
-      el.style.flexShrink = '0';
-      track.appendChild(el);
+    TimelineTimeView.renderStatic({
+      stage,
+      list,
+      durations: timeDurations(list, sim, snapshotOffset),
+      pxPerSec: s.pxPerSec,
+      createCard: (i, duration) => createTimeCard(
+        list[i], i, Object.assign({}, sim.snapshots[snapshotOffset + i] || {}, { duration }), segment)
     });
-
-    stage.appendChild(track);
   }
 
   /* ---------- 步骤卡片 ---------- */
 
-  // 长时间轴视图: 按累计时长把步骤换算为横向偏移, 只渲染可视区附近的卡片
+  // 长时间轴视图: 只渲染可视区附近的卡片，偏移 / 宽度 / 刻度与普通路径共用布局
   function renderTimeVirtual(stage, segment, list, sim, snapshotOffset) {
     const s = state();
-    const pxPerSec = s.pxPerSec || 40;
-    const offsets = [];
-    const widths = [];
-    let x = 0;
-    list.forEach((step, i) => {
-      const snap = sim.snapshots[snapshotOffset + i] || { duration: 1 };
-      const dur = stepDurationOf(step, snap);
-      const w = Math.max(dur * pxPerSec, 44);
-      offsets.push(x);
-      widths.push(w);
-      x += w + 2;   // 与 .time-block 的 margin-right: 2px 对齐
-    });
-
-    const time = segmentTime(list);
-    const total = Math.max(time, 5);
-    const trackWidth = Math.max(x, total * pxPerSec);
-    const tickStep = Math.max(5, Math.ceil(80 / pxPerSec) * 5);
-
-    const ruler = document.createElement('div');
-    ruler.className = 'time-ruler';
-    ruler.style.width = trackWidth + 'px';
-    const tickEnd = Math.ceil(Math.max(total, trackWidth / pxPerSec));
-    for (let sec = 0; sec <= tickEnd; sec += tickStep) {
-      const tick = document.createElement('div');
-      tick.className = 'time-tick';
-      tick.style.left = (sec * pxPerSec) + 'px';
-      tick.textContent = sec + 's';
-      ruler.appendChild(tick);
-    }
-    stage.appendChild(ruler);
+    const durations = timeDurations(list, sim, snapshotOffset);
+    const layoutInfo = TimelineTimeView.layout(durations, s.pxPerSec);
+    stage.appendChild(TimelineTimeView.buildRuler(layoutInfo));
 
     TimelineVirtual.renderTime({
       stage,
       segment,
       list,
-      offsets,
-      widths,
-      totalWidth: trackWidth,
-      createCard: i => createStepEl(list[i], i, sim.snapshots[snapshotOffset + i], segment)
+      offsets: layoutInfo.items.map(item => item.x),
+      widths: layoutInfo.items.map(item => item.width),
+      totalWidth: layoutInfo.totalWidth,
+      height: layoutInfo.height,
+      createCard: i => createTimeCard(
+        list[i], i, Object.assign({}, sim.snapshots[snapshotOffset + i] || {},
+          { duration: layoutInfo.items[i].duration }), segment)
     });
   }
 
-  function createStepEl(step, index, snap, segment) {
+  function createStepEl(step, index, snap, segment, decorate) {
     const s = state();
     const el = document.createElement('div');
     el.className = 'tl-step';
@@ -307,18 +310,10 @@ const TimelineRender = (function () {
 
     if (s.selection.has(host.keyOf(segment, index))) el.classList.add('selected');
 
-    // Shift+点击 = 多选；普通点击交给上层（查看详情）
-    el.addEventListener('click', (e) => {
-      if (e.shiftKey) {
-        e.preventDefault();
-        e.stopPropagation();
-        host.toggleSelection(segment, index);
-        return;
-      }
-      if (s.selection.size) host.clearSelection();
-    });
-
-    if (step.type === 'switch') {
+    // 选择 / 拖拽 / 双击删除由容器统一委托，长轴不再为每张卡绑定监听器
+    if (decorate) {
+      decorate(el, step, snap);
+    } else if (step.type === 'switch') {
       el.classList.add('switched');
       // 切人键默认绑定目标角色的队伍槽位: 1 / 2 / 3
       let keyLabel = '';
@@ -329,24 +324,28 @@ const TimelineRender = (function () {
         keyLabel = '';
       }
       const switchText = `切换 → ${esc(getChar(step.to)?.name || step.to)}`;
-      el.title = switchText;
+      el.dataset.tip = switchText;
+      el.setAttribute('aria-label', switchText);
       el.innerHTML = `
         <div class="step-avatar" style="background:var(--accent);font-size:10px">切</div>
         <div class="step-label" data-type="角色切换">${switchText}</div>
-        ${keyLabel ? `<span class="step-keycap" title="切人键（默认跟随队伍槽位）">${esc(keyLabel)}</span>` : ''}
+        ${keyLabel ? `<span class="step-keycap" data-tip="切人键（默认跟随队伍槽位）">${esc(keyLabel)}</span>` : ''}
       `;
     } else if (step.type === 'note') {
       el.classList.add('note');
-      el.title = step.text || '';
+      el.dataset.tip = step.text || '';
+      el.setAttribute('aria-label', step.text || '');
       el.innerHTML = `<div class="step-label">${esc(step.text || '---')}</div>`;
     } else {
       const char = getChar(step.charId);
       const element = char ? char.element : 'neutral';
       const color = ELEMENT_COLOR[element] || ELEMENT_COLOR.neutral;
-      const actionLabel = ACTION_LABEL[step.action] || step.action;
+      const actionLabel = typeof stepActionLabel === 'function'
+        ? stepActionLabel(step) : (ACTION_LABEL[step.action] || step.action);
       const initial = char ? char.name[0] : '?';
       const label = `${char?.name || '未知'} · ${actionLabel}`;
-      el.title = label;
+      el.dataset.tip = label;
+      el.setAttribute('aria-label', label);
 
       el.innerHTML = `
         <div class="step-avatar" data-initial="${esc(initial)}" style="background:${color}">
@@ -357,33 +356,25 @@ const TimelineRender = (function () {
     }
 
     // 模拟徽章
-    if (snap) appendBadges(el, snap);
+    if (snap && !decorate) appendBadges(el, snap);
 
-    // 耗时徽章: 点击即可改本步占用时间
-    const durSec = stepDurationOf(step, snap);
-    const durEl = document.createElement('button');
-    durEl.type = 'button';
-    durEl.className = 'step-dur';
-    durEl.textContent = durSec.toFixed(1) + 's';
-    durEl.title = '点击修改本步耗时（秒）';
-    durEl.addEventListener('dblclick', e => e.stopPropagation());
-    durEl.addEventListener('click', (e) => {
-      e.stopPropagation();
-      host.editStepDuration(segment, index);
-    });
-    el.appendChild(durEl);
+    // 耗时徽章: 点击即可改本步占用时间（按键谱由编辑条负责，不生成隐藏按钮以减小长轴 DOM）
+    if (!el.classList.contains('keys-step')) {
+      const durEl = document.createElement('button');
+      durEl.type = 'button';
+      durEl.className = 'step-dur';
+      durEl.textContent = stepDurationOf(step, snap).toFixed(1) + 's';
+      durEl.dataset.tip = '点击修改本步耗时（秒）';
+      el.appendChild(durEl);
+    }
 
-    // 拖拽源注册
+    // 拖拽源登记（实际事件由容器委托处理）
     el.setAttribute('draggable', 'true');
-    el.addEventListener('dragstart', onStepDragStart);
-    el.addEventListener('dragend', onStepDragEnd);
-
-    // 点击删除（同时让该段进入编辑态）
-    el.addEventListener('dblclick', () => {
-      if (segment !== state().active) host.setActive(segment);
-      host.removeStep(index);
-    });
-
+    const stepWarnings = warningIndex[segment + ':' + index];
+    if (stepWarnings) StepWarnings.markStep(el, stepWarnings);
+    if (typeof GamepadEditor !== 'undefined' && GamepadEditor && typeof GamepadEditor.decorateStep === 'function') {
+      GamepadEditor.decorateStep(el, step, host.getTeam());
+    }
     return el;
   }
 
@@ -433,50 +424,37 @@ const TimelineRender = (function () {
     slot.className = 'tl-slot';
     slot.dataset.index = index;
     slot.dataset.segment = segment;
-
-    slot.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      slot.classList.add('highlight');
-    });
-
-    slot.addEventListener('dragleave', () => {
-      slot.classList.remove('highlight');
-    });
-
-    slot.addEventListener('drop', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      slot.classList.remove('highlight');
-      const stage = slot.closest('.tl-segment-stage');
-      if (stage) stage.classList.remove('drop-target');
-      handleDrop(e, segment, index);
-    });
-
     return slot;
   }
 
   /* ---------- 拖拽 ---------- */
 
-  function segmentTime(list) {
+  function segmentTimeOf(sim, s, segment) {
     try {
-      return Simulator.simulate(list, host.getTeam()).totalTime || 0;
+      const split = sim.snapshots[s.segments.startup.length - 1]?.end || 0;
+      return segment === 'startup' ? split : sim.totalTime - split;
     } catch (err) {
       return 0;
     }
   }
 
-  // 拖到轨道左右边缘时自动滚动容器（主编辑器与全屏轴面板都适用）
+  // 时间刻度与卡片同源: 虚拟路径的可视区、定位和拖拽落点直接读取 layout.items 生成的偏移/宽度
+  // （见 renderTimeVirtual 传入 TimelineVirtual.renderTime 的 offsets / widths）。
+
+  // 拖到轨道左右边缘时自动滚动时间轴容器（经典布局与工作区共用）
   function autoScrollOnDrag(e, stage) {
-    const box = stage.closest('#ae-timeline') || stage.closest('.timeline-container');
+    const box = stage.closest('.timeline-container');
     if (!box) return;
     const rect = box.getBoundingClientRect();
     const edge = 56;
-    if (e.clientX < rect.left + edge) box.scrollLeft -= 18;
+    const left = box.querySelector('.lane-rail')?.getBoundingClientRect().right ?? rect.left;
+    if (e.clientX < left + edge) box.scrollLeft -= 18;
     else if (e.clientX > rect.right - edge) box.scrollLeft += 18;
   }
 
   // 按鼠标横坐标算插入位置: 落在某张卡片左半边 → 插到它前面, 否则依次往后
   function dropIndexAt(stage, clientX) {
+    if (stage.classList.contains('lane-track')) return TimelineLaneView.dropIndexAt(stage, clientX);
     const virtualIndex = TimelineVirtual.dropIndexAt(stage, clientX);
     if (virtualIndex !== null) return virtualIndex;
 
@@ -490,12 +468,17 @@ const TimelineRender = (function () {
   }
 
   function clearDropHint(stage) {
+    stage.style.removeProperty('--drop-left');
     stage.querySelectorAll('.tl-step.drop-before, .tl-step.drop-after')
       .forEach(el => el.classList.remove('drop-before', 'drop-after'));
   }
 
   function updateDropHint(stage, index) {
     clearDropHint(stage);
+    if (stage.classList.contains('lane-track')) {
+      stage.style.setProperty('--drop-left', (100 * index / Math.max(1, state().segments[state().active].length)) + '%');
+      return;
+    }
     const cards = Array.from(stage.querySelectorAll('.tl-step'));
     if (!cards.length) return;
 
@@ -516,23 +499,58 @@ const TimelineRender = (function () {
     else cards[index].classList.add('drop-before');
   }
 
-  function onStepDragStart(e) {
+  function onStepDragStart(el, e) {
     TimelineVirtual.pause();
     dragFrom = {
-      segment: this.dataset.segment,
-      index: parseInt(this.dataset.index, 10)
+      segment: el.dataset.segment,
+      index: parseInt(el.dataset.index, 10)
     };
     dragPayload = { type: 'reorder', fromSegment: dragFrom.segment, fromIndex: dragFrom.index };
-    this.classList.add('dragging');
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', JSON.stringify(dragPayload));
+    el.classList.add('dragging');
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', JSON.stringify(dragPayload));
+    }
+    // 落点重排后卡片可能已脱离 DOM，直接监听源节点确保 dragend 仍能收尾
+    el.addEventListener('dragend', () => onStepDragEnd(el), { once: true });
   }
 
-  function onStepDragEnd() {
-    this.classList.remove('dragging');
+  function onStepDragEnd(el) {
+    el.classList.remove('dragging');
     dragFrom = null;
     dragPayload = null;
     TimelineVirtual.resume();
+  }
+
+  function ensureDelegation(container) {
+    if (typeof TimelineDelegation === 'undefined') return;
+    TimelineDelegation.ensure(container, {
+      duration: async (segment, index) => {
+        const edited = await host.editStepDuration(segment, index);
+        if (!edited || state().viewMode !== 'time') return;
+        const selector = `.time-block[data-segment="${edited.segment}"][data-index="${edited.index}"]`;
+        const card = container.querySelector(selector);
+        // 极长步骤可能比视口更宽，此时优先保留正在操作的耗时按钮。
+        const target = card?.offsetWidth > container.clientWidth ? card.querySelector('.step-dur') : card;
+        target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      },
+      click: (e, segment, index) => {
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          host.toggleSelection(segment, index);
+          return;
+        }
+        if (state().selection.size) host.clearSelection();
+      },
+      remove: (segment, index) => {
+        if (segment !== state().active) host.setActive(segment);
+        host.removeStep(index);
+      },
+      dragStart: (el, e) => onStepDragStart(el, e),
+      dragEnd: el => onStepDragEnd(el),
+      dropSlot: (e, segment, index) => handleDrop(e, segment, index)
+    });
   }
 
   function handleDrop(e, segment, toIndex) {
@@ -540,10 +558,9 @@ const TimelineRender = (function () {
     let data;
     try { data = JSON.parse(raw); } catch (err) { return; }
 
+    if (!data) return;
     if (data.source === 'skill-card') {
-      // 从技能面板拖入: 新增到目标段的指定位置
-      if (segment !== state().active) host.setActive(segment);
-      host.insertStep(toIndex, data.payload);
+      AppSkillsPanel.insertAction(data.payload, { segment, index: toIndex });
     } else if (data.type === 'reorder' && dragFrom) {
       // 轴内重排 / 跨段移动
       if (dragFrom.segment === segment) {
@@ -559,6 +576,7 @@ const TimelineRender = (function () {
   return {
     init,
     render,
+    syncCursor,
     stepDurationOf,
     SEGMENTS,
     SEGMENT_LABEL

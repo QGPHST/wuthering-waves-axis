@@ -80,7 +80,17 @@ function buildCharacter(c) {
   const element = c.element;
 
   const defaultCd = { resonance: 10, assist: 8, ultimate: 180 };
-  // 共鸣技能 / 共鸣解放 CD 以角色数据为准；文档未收录时回落默认值
+  // 数据来源区分真实值 / 特殊机制 / 未标注回退值，不能仅凭数值猜测冷却是否可信
+  const cdKind = (value, label, source) => {
+    if (!Number.isFinite(value)) return 'default';
+    if (typeof label === 'string' && /未标注|状态触发|充能|刷新/.test(label)) return 'special';
+    if (value <= 0) return 'none';
+    return source || 'data';
+  };
+  const resonanceSource = cdKind(c.resonanceCd, c.resonanceCdLabel, c.resonanceCdSource);
+  const ultimateSource = cdKind(c.ultimateCd, c.ultimateCdLabel, c.ultimateCdSource);
+  const resonanceKnown = resonanceSource === 'data';
+  const ultimateKnown = ultimateSource === 'data';
   const resonanceCd = Number.isFinite(c.resonanceCd) ? c.resonanceCd : defaultCd.resonance;
   const ultimateCd = Number.isFinite(c.ultimateCd) ? c.ultimateCd : defaultCd.ultimate;
 
@@ -120,11 +130,13 @@ function buildCharacter(c) {
     role_label: roleLabelOf(c, roles),
     skills: {
       normal:    { name: '普攻', cd: 0 },
-      resonance: { name: '共鸣技能', cd: resonanceCd,
+      resonance: { name: '共鸣技能', cd: resonanceCd, cdKnown: resonanceKnown,
+                   cdSource: resonanceSource,
                    cdLabel: c.resonanceCdLabel || ('CD ' + resonanceCd + 's'), element },
-      assist:    { name: '协奏技能(切人释放)', cd: 0, cdLabel: '切人触发',
-                   energy_gen: role === 'buffer' ? 40 : 25 },
-      ultimate:  { name: '共鸣解放', cd: ultimateCd,
+      assist:    { name: '协奏技能(切人释放)', cd: 0, cdKnown: false, cdSource: 'none',
+                   cdLabel: '切人触发', energy_gen: role === 'buffer' ? 40 : 25 },
+      ultimate:  { name: '共鸣解放', cd: ultimateCd, cdKnown: ultimateKnown,
+                   cdSource: ultimateSource,
                    cdLabel: c.ultimateCdLabel || ('CD ' + ultimateCd + 's'),
                    cost: role === 'output' ? 200 : 160 }
     },
@@ -143,6 +155,10 @@ function buildCharacter(c) {
   base.aliases = aliases;
   base.forms = forms;
   base.search_names = searchNames;
+  base.resonanceCdSource = resonanceSource;
+  base.ultimateCdSource = ultimateSource;
+  base.resonanceCdKnown = resonanceKnown;
+  base.ultimateCdKnown = ultimateKnown;
 
   // 展示名跟随界面语言；内部判定（搜索 / roles / marks）仍用中文原字段
   // 用 <html lang> 判断，避免在 i18n.js 初始化完成前访问尚未赋值的 I18n（TDZ）

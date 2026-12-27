@@ -32,6 +32,10 @@ const TeamAxis = (function () {
     if (Number.isFinite(raw.timeoutSec)) settings.timeoutSec = raw.timeoutSec;
     if (typeof raw.ignoreMismatch === 'boolean') settings.ignoreMismatch = raw.ignoreMismatch;
     if (typeof raw.advanceOnMismatch === 'boolean') settings.advanceOnMismatch = raw.advanceOnMismatch;
+    if (typeof CharacterModes !== 'undefined' && raw.characterModes) {
+      const modes = CharacterModes.normalize(raw.characterModes);
+      if (Object.keys(modes).length) settings.characterModes = modes;
+    }
     return Object.keys(settings).length ? settings : null;
   }
 
@@ -105,6 +109,9 @@ const TeamAxis = (function () {
       if (!storage) return false;
       try {
         storage.setItem(key, JSON.stringify(axes || {}));
+        if (typeof UpdateData !== 'undefined' && UpdateData && typeof UpdateData.notifyWrite === 'function') {
+          UpdateData.notifyWrite(key);
+        }
         return true;
       } catch (err) {
         console.warn('[team-axis] 轴存档写入失败:', err);

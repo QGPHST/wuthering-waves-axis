@@ -1,0 +1,26 @@
+# WWAxis 云端分享 · 本地/测试环境配置示例
+# 部署前把 database_id 替换为 `wrangler d1 create wwaxis-share` 输出的真实 ID。
+# 本仓库不含任何账号、令牌或真实资源 ID。
+
+name = "wwaxis-share"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wwaxis-share"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+# 分享有效期（天）与过期后保留为占位、防止码复用的天数
+SHARE_TTL_DAYS = "30"
+RETENTION_DAYS = "90"
+# 限频参数：每来源每窗口的创建 / 查询次数与窗口秒数
+CREATE_LIMIT = "5"
+GET_LIMIT = "30"
+WINDOW_SEC = "60"
+
+[triggers]
+# 每 15 分钟清理一次过期占位与限频计数（本地 wrangler dev --test-scheduled 可手动触发）
+crons = ["*/15 * * * *"]

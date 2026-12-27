@@ -1,14 +1,19 @@
 # 依赖与构建产物
 node_modules/
 dist/
+/.trae-html-share-packages/
+/.screenshots/
 
 # 运行数据（用户轴库 / 本地数据）
 server/data/
+/examples/axes/
 
 # 日志与系统文件
 *.log
 .DS_Store
 Thumbs.db
+# Windows 保留设备名，避免重定向生成的空文件阻塞源码归档
+/nul
 
 # 性能预算产物
 tests/perf/report.json
@@ -16,3 +21,7 @@ tests/perf/report.json
 # 覆盖率产物 / 本地排查日志
 coverage/
 test-output-*.txt
+
+# RC-5 captures containing other desktop windows
+/docs/1.1.0/release-candidate/RC-5-evidence/05-ime-cn-mode-direct-latin.png
+/docs/1.1.0/release-candidate/RC-5-evidence/06-ime-native-run-dialog.png

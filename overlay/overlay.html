@@ -7,20 +7,29 @@
   <title>鸣潮排轴 · 悬浮窗</title>
   <link rel="stylesheet" href="overlay.css">
   <link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="../css/gamepad-glyphs.css">
+  <link rel="stylesheet" href="role-segments.css">
 </head>
 <body>
-  <div class="overlay-root" id="overlay-root" data-state="idle" data-skin="music">
+  <div class="overlay-root" id="overlay-root" data-state="idle" data-skin="music" data-layout="track" data-density="8">
 
-    <!-- 一体化面板: 顶栏 / 编辑栏 / 轨道 / 状态条 共用同一块底板 -->
+    <!-- 一体化面板: 顶栏 / 编辑栏 / 轨道 / 进度线 / 状态条 共用同一块底板 -->
     <div class="overlay-panel" id="overlay-panel">
 
-      <!-- 顶栏: 阶段 + 轴名 + 进度 + 常驻控制 -->
+      <!-- 顶栏: 当前角色 / 动作 / 段名 / 步号 / 临近切人预告 / 常驻控制 -->
       <div class="panel-top" id="panel-top">
         <div class="panel-ident">
           <span class="phase-chip" id="phase-chip" data-phase="idle">待机</span>
+          <span class="head-avatar" id="head-avatar" aria-hidden="true">
+            <span class="head-avatar-fallback" id="head-avatar-fallback"></span>
+            <img id="head-avatar-img" alt="" loading="lazy" decoding="async" data-img-fallback="hide" hidden>
+          </span>
+          <span class="head-char" id="head-char"></span>
+          <span class="head-action" id="head-action"></span>
           <span class="axis-name" id="axis-name"></span>
         </div>
         <div class="panel-right">
+          <span class="head-next" id="head-next"></span>
           <span class="compact-key" id="compact-key" aria-hidden="true"></span>
           <span class="phase-progress" id="phase-progress"></span>
           <div class="overlay-controls" id="overlay-controls">
@@ -54,12 +63,11 @@
           </select></label>
         </div>
 
-        <div class="edit-sliders">
-          <label>背景<input type="range" id="slider-bg" min="0" max="100" step="1" value="0"></label>
-          <label>内容<input type="range" id="slider-content" min="0" max="100" step="1" value="90"></label>
-          <label>指针<input type="range" id="slider-pointer" min="0" max="100" step="1" value="100"></label>
-          <label>指针位<input type="range" id="slider-ratio" min="20" max="40" step="1" value="30"></label>
-        </div>
+        <span class="edit-spacer"></span>
+
+        <button class="edit-adjust-btn" id="btn-adjust" type="button" title="调整背景 / 内容 / 指针透明度、指针位置与缩放" aria-expanded="false" aria-controls="adjust-panel">
+          <span class="edit-ico" data-ico="adjust"></span><span>调整</span>
+        </button>
       </div>
 
       <!-- 操作录制面板（录制时替代编辑栏 / 轨道） -->
@@ -85,24 +93,28 @@
         </div>
       </div>
 
-      <!-- 轨道视口 -->
+      <!-- 轨道视口: 当前动作固定在指针位置，整条轨道向左滑动 -->
       <div class="track-viewport" id="viewport">
         <div class="track" id="track">
           <div class="spacer" id="spacer-left"></div>
           <div class="spacer" id="spacer-right"></div>
         </div>
 
-        <div class="pointer" id="pointer">
-          <span class="pointer-arrow pointer-arrow-top"></span>
-          <span class="pointer-arrow pointer-arrow-bottom"></span>
-        </div>
-        <div class="pointer-label" id="pointer-label"></div>
+        <div class="role-frames" id="role-frames" aria-hidden="true" hidden></div>
+
+        <div class="pointer" id="pointer" aria-hidden="true"></div>
+        <div class="pointer-label" id="pointer-label" hidden></div>
         <div class="countdown-ring" id="countdown-ring"><span id="countdown-num">3</span></div>
 
         <div class="empty-hint" id="empty-hint">
           <div class="empty-icon"></div>
           <div>轴为空 · 在主窗口点「显示悬浮窗」</div>
         </div>
+      </div>
+
+      <!-- 底部细线: 当前段内进度 -->
+      <div class="panel-progress" id="panel-progress" aria-hidden="true">
+        <span class="panel-progress-fill" id="panel-progress-fill"></span>
       </div>
 
       <!-- 底部状态条: 倒计时 / 等待按键 / 按错 / 阶段切换 -->
@@ -113,6 +125,23 @@
               title="解锁悬浮窗" aria-label="解锁悬浮窗（可拖动 / 调节）">
         <span class="oc-ico" data-oc="lock"></span>
       </button>
+
+      <!-- 调整面板: 背景 / 内容 / 指针透明度、指针位置与缩放。
+           注意: 必须位于所有可拖动兄弟节点之后: Windows 上 Electron 的拖拽区域按文档顺序叠加，
+           若本面板排在轨道视口 / 状态条之前，面板的 no-drag 会被后面的 drag 区域覆盖，导致滑块拖动变成拖动窗口。 -->
+      <div class="adjust-panel" id="adjust-panel" hidden>
+        <div class="adjust-head">
+          <span class="adjust-title">外观与位置</span>
+          <button class="adjust-close" id="btn-adjust-close" type="button" title="收起调整面板">×</button>
+        </div>
+        <div class="adjust-grid">
+          <label class="adjust-row">背景<input type="range" id="slider-bg" min="0" max="100" step="1" value="0"><span class="adjust-val" id="adj-bg-val">0%</span></label>
+          <label class="adjust-row">内容<input type="range" id="slider-content" min="0" max="100" step="1" value="90"><span class="adjust-val" id="adj-content-val">90%</span></label>
+          <label class="adjust-row">指针<input type="range" id="slider-pointer" min="0" max="100" step="1" value="100"><span class="adjust-val" id="adj-pointer-val">100%</span></label>
+          <label class="adjust-row">指针位<input type="range" id="slider-ratio" min="20" max="40" step="1" value="30"><span class="adjust-val" id="adj-ratio-val">30%</span></label>
+          <label class="adjust-row adjust-row-wide">缩放<input type="range" id="slider-scale" min="50" max="150" step="5" value="100"><span class="adjust-val" id="adj-scale-val">100%</span></label>
+        </div>
+      </div>
 
     </div>
   </div>
@@ -127,11 +156,16 @@
   <script src="../js/axis-file.js"></script>
   <script src="../js/i18n-rules.js"></script>
   <script src="../js/i18n.js"></script>
+<script src="../js/gamepad-glyphs.js"></script>
   <script src="../js/overlay-appearance.js"></script>
   <script src="../js/character-packs.js"></script>
   <script src="../js/image-fallback.js"></script>
   <script src="../js/escape.js"></script>
   <script src="core.js"></script>
+  <script src="view.js"></script>
+  <script src="role-colors.js"></script>
+  <script src="role-segments.js"></script>
+  <script src="role-motion.js"></script>
   <script src="render.js"></script>
   <script src="pointer.js"></script>
   <script src="play.js"></script>

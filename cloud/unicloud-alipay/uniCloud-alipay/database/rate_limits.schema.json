@@ -1,0 +1,25 @@
+{
+  "bsonType": "object",
+  "description": "WWAxis 云端分享限频计数；仅云函数可访问",
+  "permission": {
+    "read": false,
+    "create": false,
+    "update": false,
+    "delete": false,
+    "count": false
+  },
+  "properties": {
+    "_id": {
+      "description": "系统记录 ID"
+    },
+    "key": {
+      "description": "bucket + 来源哈希 + 窗口起点，唯一索引"
+    },
+    "window_start": {
+      "description": "固定窗口起点，Unix 秒"
+    },
+    "count": {
+      "description": "当前窗口计数"
+    }
+  }
+}

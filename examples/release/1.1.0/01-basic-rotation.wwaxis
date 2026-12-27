@@ -1,0 +1,194 @@
+{
+  "format": "wwaxis",
+  "version": 4,
+  "name": "教学 01 · 基础三人轮切",
+  "team": [
+    "yinlin",
+    "changli",
+    "jiyan"
+  ],
+  "startupSteps": [
+    {
+      "type": "note",
+      "text": "教学 01：先手吟霖铺协同，再切长离、忌炎。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "声骸起手（Q）",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "共鸣技能（E）",
+      "input": "KeyE"
+    },
+    {
+      "type": "switch",
+      "to": "changli",
+      "hint": "切长离",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "共鸣技能",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "心眼重击",
+      "input": "Mouse0"
+    },
+    {
+      "type": "switch",
+      "to": "jiyan",
+      "hint": "切忌炎",
+      "duration": 0.5,
+      "input": "Digit3"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "共鸣解放（R）",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "破阵窗口重击",
+      "input": "Mouse0"
+    },
+    {
+      "type": "note",
+      "text": "启动段结束，进入循环段。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "switch",
+      "to": "yinlin",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit1"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyE"
+    },
+    {
+      "type": "switch",
+      "to": "changli",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit2"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "",
+      "input": "Mouse0"
+    },
+    {
+      "type": "switch",
+      "to": "jiyan",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit3"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "",
+      "input": "Mouse0"
+    },
+    {
+      "type": "note",
+      "text": "循环回到吟霖；若未满变奏，步骤卡会提示。",
+      "hint": "",
+      "advance": "auto",
+      "duration": 0.5,
+      "input": "F10"
+    }
+  ],
+  "loop": true,
+  "variables": {},
+  "conditions": [],
+  "loopCount": 1,
+  "settings": {
+    "pointerRatio": 0.3,
+    "scale": 1,
+    "timeoutSec": null,
+    "ignoreMismatch": null,
+    "advanceOnMismatch": null
+  },
+  "created": 1798329600000,
+  "author": "WWAxis 教学示例"
+}

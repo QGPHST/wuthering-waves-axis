@@ -1,0 +1,15 @@
+{
+  "name": "合成 · 单步",
+  "team": [
+    "yinlin"
+  ],
+  "startupSteps": [],
+  "loopSteps": [
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal"
+    }
+  ],
+  "iconStyle": "action"
+}

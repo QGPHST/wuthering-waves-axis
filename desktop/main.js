@@ -16,14 +16,22 @@ const { app, BrowserWindow, Menu } = require('electron');
 const path = require('path');
 const { createAppServer } = require('../server/server');
 const Settings = require('./settings');
+const { createGamepadService } = require('./gamepad/service');
 const Windows = require('./window-manager');
 const InputMonitor = require('./input-monitor');
 const Hotkey = require('./hotkey');
 const { createRuntimeController } = require('./runtime-controller');
+const { createDataGuard } = require('./update-data');
 const registerAllIpc = require('./ipc/register-all');
 
 let backend = null;
 let controller = null;
+let tray = null;
+
+function createMainWindow() {
+  const win = Windows.createMainWindow();
+  tray.attach(win);
+}
 
 function sendToOverlay(channel, payload) {
   const win = Windows.getOverlayWindow();
@@ -46,7 +54,10 @@ async function startBackend() {
 
 function initApp() {
   Settings.init();
-  controller = createRuntimeController({ Settings, Windows, sendToOverlay });
+  const service = createGamepadService(app.isPackaged ? {} : {
+    native: { resourcesPath: require('node:path').resolve(__dirname, '../build') }
+  });
+  controller = createRuntimeController({ Settings, Windows, sendToOverlay, service });
   controller.initRuntime();
 
   startBackend()
@@ -58,13 +69,19 @@ function initApp() {
         sendToOverlay('overlay:hotkey', { action: map[action] || 'toggle-play' });
       });
       Hotkey.setDesired(Settings.get().hotkey || {});
-      Windows.setVisibilityHook(visible => Hotkey.setVisible(visible));
-      const updateApi = registerAllIpc({ app, backend, controller, sendToOverlay });
+      const dataGuard = createDataGuard({
+        userDataDir: app.getPath('userData'), installDir: path.dirname(app.getPath('exe')),
+        storeDir: backend.storeDir, appVersion: app.getVersion(), port, originalPort: 3789
+      });
+      const services = registerAllIpc({ app, backend, controller, sendToOverlay, dataGuard });
+      tray = services.tray;
+      Windows.setVisibilityHook(visible => {
+        Hotkey.setVisible(visible);
+        tray.refreshMenu();
+      });
       Menu.setApplicationMenu(null);
-      Windows.createMainWindow();
-      updateApi.ensureAutoUpdate();
-      // 不阻塞启动; 没配置清单地址时直接跳过
-      updateApi.autoCheck().catch(err => console.warn('[update] 自动检查失败:', err.message));
+      createMainWindow();
+      services.ensureAutoUpdate();
     })
     .catch(err => {
       console.error('[electron] 启动失败:', err);
@@ -105,14 +122,11 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   applyEarlyGpuFlags();
   app.on('second-instance', () => {
-    let win = Windows.getMainWindow();
+    if (!tray) return;
+    const win = Windows.getMainWindow();
     // 主窗口已被关闭但进程仍在时, 重新创建而不是静默失败
-    if (!win || win.isDestroyed()) win = Windows.createMainWindow();
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
-    }
+    if (!win || win.isDestroyed()) createMainWindow();
+    else tray.showMain();
   });
 
   app.whenReady().then(initApp);
@@ -120,11 +134,12 @@ if (!app.requestSingleInstanceLock()) {
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) {
-    if (!Windows.getMainWindow()) Windows.createMainWindow();
+    if (tray && !Windows.getMainWindow()) createMainWindow();
   }
 });
 
 app.on('will-quit', () => {
+  app.releaseSingleInstanceLock();
   InputMonitor.stop();
   Hotkey.dispose();
   if (controller) controller.dispose();

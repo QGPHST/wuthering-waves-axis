@@ -12,6 +12,7 @@ const { app } = require('electron');
 const { DEFAULT_MOUSE_SWITCH, normalizeMouseSwitch } = require('./team-slot');
 const OverlayAppearance = require('../js/overlay-appearance');
 
+const PadSettings = require('../js/gamepad-settings-model');
 const DEFAULTS = {
   // 配置版本: 1 = 默认安全计时; 2 = 默认识别键鼠; 3 = 循环轴结束立即继续;
   // 4 = 新增语言 / 自动更新开关（当前）
@@ -20,6 +21,7 @@ const DEFAULTS = {
   app: {
     language: 'zh',
     iconStyle: 'game',
+    closeAction: 'ask',
     // auto = 硬件加速（默认）; no-raster = 关闭 GPU 光栅化; compat = --disable-gpu 兼容模式
     gpuMode: 'auto'
   },
@@ -55,6 +57,7 @@ const DEFAULTS = {
   },
   // P2 输入跟随: 默认开启 = 识别键鼠（只读监听，不可用时自动降级计时）
   inputFollow: {
+    gamepad: PadSettings.defaultSettings(),
     enabled: true,
     // 鼠标点队伍栏切人: 只读坐标, 不注入游戏
     mouseSwitch: Object.assign({}, DEFAULT_MOUSE_SWITCH)
@@ -78,7 +81,7 @@ const DEFAULTS = {
     advanceOnMismatch: false, // true = 忽略并继续（按错直接推进到下一步）
     loopCountdown: false     // true = 循环轴重开前 3 秒倒计时; false = 立即回到第 1 步继续（默认）
   },
-  // P4 版本检查: 配置 update.json 清单地址后才会联网检查
+  // 更新源固定在官方仓库，旧 manifestUrl 仅保留兼容读取。
   update: {
     manifestUrl: '',   // 更新清单地址, 留空 = 不检查更新
     lastCheckAt: 0,    // 上次检查时间戳 (ms), 用于 24 小时节流
@@ -98,8 +101,11 @@ const DEFAULTS = {
 
 let file = null;
 let cache = null;
+let frozen = false;
+let dirty = false;
 
 function init() {
+  frozen = dirty = false;
   file = path.join(app.getPath('userData'), 'overlay-settings.json');
   cache = null;
 }
@@ -121,6 +127,7 @@ function read() {
         loaded.app = Object.assign({}, DEFAULTS.app, raw.app || {});
         if (loaded.app.language !== 'en') loaded.app.language = 'zh';
         if (loaded.app.iconStyle !== 'action') loaded.app.iconStyle = 'game';
+        if (!['tray', 'quit'].includes(loaded.app.closeAction)) loaded.app.closeAction = 'ask';
         if (!['auto', 'no-raster', 'compat'].includes(loaded.app.gpuMode)) loaded.app.gpuMode = 'auto';
         loaded.overlay = Object.assign({}, DEFAULTS.overlay, raw.overlay || {});
         loaded.overlay.appearance = OverlayAppearance.sanitize(
@@ -128,6 +135,7 @@ function read() {
           DEFAULTS.overlay.appearance
         );
         loaded.inputFollow = Object.assign({}, DEFAULTS.inputFollow, raw.inputFollow || {});
+        loaded.inputFollow.gamepad = PadSettings.normalize(loaded.inputFollow.gamepad);
         loaded.inputFollow.mouseSwitch = normalizeMouseSwitch(Object.assign(
           {},
           DEFAULT_MOUSE_SWITCH,
@@ -182,14 +190,18 @@ function read() {
 }
 
 function persist() {
-  if (!file) return;
+  if (!file || frozen) return false;
+  dirty = true;
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(cache, null, 2), 'utf8');
     fs.renameSync(tmp, file);
+    dirty = false;
+    return true;
   } catch (err) {
     console.warn('[settings] 保存失败:', err.message);
+    return false;
   }
 }
 
@@ -198,11 +210,13 @@ function get() {
 }
 
 function patch(partial) {
+  if (frozen) return get();
   const current = read();
   if (partial && partial.app && typeof partial.app === 'object') {
     current.app = Object.assign({}, current.app, partial.app);
     if (current.app.language !== 'en') current.app.language = 'zh';
     if (current.app.iconStyle !== 'action') current.app.iconStyle = 'game';
+    if (!['tray', 'quit'].includes(current.app.closeAction)) current.app.closeAction = 'ask';
     if (!['auto', 'no-raster', 'compat'].includes(current.app.gpuMode)) current.app.gpuMode = 'auto';
   }
   if (partial && partial.theme && typeof partial.theme === 'object') {
@@ -219,7 +233,8 @@ function patch(partial) {
   }
   if (partial && partial.inputFollow && typeof partial.inputFollow === 'object') {
     const follow = partial.inputFollow;
-    current.inputFollow = Object.assign({}, current.inputFollow, follow);
+    const gamepad = PadSettings.normalize({ ...current.inputFollow.gamepad, ...follow.gamepad });
+    current.inputFollow = Object.assign({}, current.inputFollow, follow, { gamepad });
     if (follow.mouseSwitch && typeof follow.mouseSwitch === 'object') {
       current.inputFollow.mouseSwitch = normalizeMouseSwitch(Object.assign(
         {},
@@ -252,4 +267,21 @@ function patch(partial) {
   return clone(current);
 }
 
-module.exports = { init, get, patch };
+function patchChecked(partial) {
+  if (frozen) throw new Error('正在保护数据');
+  const previous = get();
+  const wasDirty = dirty;
+  const value = patch(partial);
+  if (dirty) {
+    cache = previous;
+    dirty = wasDirty;
+    throw new Error('无法保存设置');
+  }
+  return value;
+}
+
+module.exports = {
+  init, get, patch, patchChecked,
+  flushChecked: () => !dirty || persist(),
+  freezeWrites: value => { frozen = value; }
+};

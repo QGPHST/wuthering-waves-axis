@@ -15,10 +15,12 @@ const OverlayPlay = (function () {
     els, state, hasAPI, clamp, counts, stepsOf, firstPhase, phaseLabel,
     domIndex, ACTION_KEY
   } = OverlayCore;
+  const Motion = typeof OverlayRoleMotion !== 'undefined' ? OverlayRoleMotion : null;
 
   let playTimer = null;
   let statusTimer = null;
   let audioCtx = null;
+  let gamepadNotice = '';
 
   /* ---------- 步骤提示音（本地合成, 不联网） ---------- */
 
@@ -52,30 +54,17 @@ const OverlayPlay = (function () {
     return step && Number.isFinite(step.duration) ? step.duration : 0;
   }
 
-  // 已用时间: 循环段播放时包含前面整段启动轴
-  function usedSeconds(phase, index) {
-    let total = 0;
-    if (phase !== 'startup') stepsOf('startup').forEach(s => { total += durationOf(s); });
-    const list = stepsOf(phase);
-    for (let i = 0; i < list.length && i <= index; i += 1) total += durationOf(list[i]);
-    return total;
-  }
-
-  function fullAxisSeconds() {
-    const sum = list => list.reduce((acc, s) => acc + durationOf(s), 0);
-    return sum(stepsOf('startup')) + sum(stepsOf('loop'));
-  }
-
-  // 目标轴长: 优先使用设置值, 未设置时用整轴实际时长
+  // 与编辑器一致，启动和每一轮循环均从零开始，超时后仍显示原目标。
   function lengthLabel(phase, index) {
-    const used = usedSeconds(phase, index);
-    const configured = OverlayCore.targetLength();
-    const total = Math.max(configured, fullAxisSeconds());
+    const list = stepsOf(phase);
+    let used = 0;
+    for (let i = 0; i < list.length && i <= index; i += 1) used += durationOf(list[i]);
+    const total = OverlayCore.targetLength();
     return {
       used,
       total,
-      over: used > total + 0.05,
-      text: `已用 ${used.toFixed(1)}s / ${total.toFixed(1)}s`
+      over: used > total + 1e-8,
+      text: I18n.t('已用 {used}s / {total}s', { used: used.toFixed(1), total: total.toFixed(1) })
     };
   }
 
@@ -116,6 +105,7 @@ const OverlayPlay = (function () {
     els.phaseChip.dataset.phase = chipPhase;
     els.phaseProgress.textContent = total ? `${Math.min(index + 1, total)} / ${total}` : '';
     els.root.dataset.phase = chipPhase;
+    if (typeof OverlayRender !== 'undefined' && OverlayRender.updateHead) OverlayRender.updateHead();
   }
 
   function updatePlayButton() {
@@ -166,9 +156,11 @@ const OverlayPlay = (function () {
   function localAdvance() {
     const c = counts();
     const list = stepsOf(state.localPhase);
+    const prevStep = list[state.localIndex];
 
     if (state.localIndex + 1 < list.length) {
       state.localIndex += 1;
+      if (Motion) Motion.noteLocalStep(state.localPhase, state.localIndex, prevStep);
       OverlayPointer.alignTo(domIndex(state.localPhase, state.localIndex), true);
       return true;
     }
@@ -177,15 +169,18 @@ const OverlayPlay = (function () {
     if (state.localPhase === 'startup' && c.loop > 0) {
       state.localPhase = 'loop';
       state.localIndex = 0;
+      if (Motion) Motion.noteLocalStep('loop', 0, prevStep);
       OverlayPointer.alignTo(domIndex('loop', 0), true);
       flashStatus('✓ 启动轴完成 · 进入循环轴', 'phase', 1600);
       return true;
     }
 
-    // 循环轴结束 → 循环开关决定是否重开
+    // 循环轴结束 → 循环开关决定是否重开（沿用滑动衔接，下一轮不整轨倒滑）
     if (state.localPhase === 'loop' && state.loop) {
       state.localIndex = 0;
-      OverlayPointer.alignTo(domIndex('loop', 0), false);
+      if (Motion) Motion.noteLocalStep('loop', 0, prevStep);
+      OverlayPointer.alignTo(domIndex('loop', 0), true);
+      updateChrome();
       return true;
     }
 
@@ -226,6 +221,7 @@ const OverlayPlay = (function () {
       OverlayPointer.alignTo(domIndex(state.localPhase, 0), false);
     }
 
+    if (Motion) Motion.resetClock();
     state.playing = true;
     updatePlayButton();
     updateChrome();
@@ -236,6 +232,7 @@ const OverlayPlay = (function () {
   function pausePlayback() {
     state.playing = false;
     clearTimeout(playTimer);
+    if (Motion) Motion.resetClock();
     updatePlayButton();
     updateChrome();
     updateStatusPill();
@@ -275,6 +272,7 @@ const OverlayPlay = (function () {
     if (!list.length) return;
     state.localPhase = phase;
     state.localIndex = clamp(target, 0, list.length - 1);
+    if (Motion) Motion.noteAdvance('manual:' + phase + ':' + state.localIndex, null);
     OverlayPointer.alignTo(domIndex(phase, state.localIndex), true);
     updateChrome();
     if (loopRestart) flashStatus('↻ 循环轴 · 回到第 1 步', 'phase', 900);
@@ -311,16 +309,16 @@ const OverlayPlay = (function () {
 
   // 步骤提示: 优先用状态机快照（与当前步严格对应）, 浏览器预览时回退轴数据
   function currentStepHint() {
-    if (state.runtimeStep) {
-      return typeof state.runtimeStep.hint === 'string' ? state.runtimeStep.hint : '';
-    }
-    const step = stepsOf(state.runtimePhase)[state.runtimeIndex];
-    return step && typeof step.hint === 'string' ? step.hint : '';
+    const step = stepsOf(currentPhase())[currentIndex()];
+    const hint = state.runtimeStep ? state.runtimeStep.hint : step?.hint;
+    const note = step?.type === 'note' ? step.text : '';
+    return [note, hint !== note && hint].filter(Boolean).join(' · ');
   }
 
   function setStatus(text, tone) {
     if (!els.playStatus) return;
-    els.playStatus.textContent = text || '';
+    els.playStatus.textContent = I18n.t(text || '');
+    els.playStatus.classList.toggle('has-hint', !!currentStepHint());
     els.playStatus.dataset.tone = tone || 'info';
     els.playStatus.classList.add('show');
   }
@@ -341,7 +339,7 @@ const OverlayPlay = (function () {
     }
 
     const phase = currentPhase();
-    const label = phaseLabel(phase);
+    const label = I18n.t(phaseLabel(phase));
 
     if (!hasAPI) {
       if (state.playing) {
@@ -355,11 +353,15 @@ const OverlayPlay = (function () {
     const st = state.runtimeState || 'idle';
 
     if (st === 'armed') {
-      setStatus(`⏱ ${state.countdown || 3} 秒后开始 · ${label}`, 'armed');
+      setStatus(I18n.t('⏱ {n} 秒后开始 · {phase}', { n: state.countdown || 3, phase: label }), 'armed');
       return;
     }
     if (st === 'paused') {
-      setStatus(`⏸ 已暂停 · ${label}`, 'paused');
+      if (gamepadNotice) {
+        setStatus('⏸ ' + I18n.t(gamepadNotice), 'warn');
+        return;
+      }
+      setStatus(I18n.t('⏸ 已暂停 · {phase}', { phase: label }), 'paused');
       return;
     }
     if (st === 'finished') {
@@ -372,17 +374,20 @@ const OverlayPlay = (function () {
       if (isInputMode()) {
         // 循环末步注释: 不需要按键, 展示完自动回到第 1 步
         if (OverlayPointer.isTerminalWrap()) {
-          setStatus(`${label} · 循环结束，即将回到第 1 步 · ${length.text}`, tone);
+          setStatus(I18n.t('{phase} · 循环结束，即将回到第 1 步 · {time}', { phase: label, time: length.text }), tone);
           return;
         }
         const key = OverlayPointer.expectedStepLabel();
         const hint = currentStepHint();
-        const tail = hint || '只读监听';
-        setStatus(key
-          ? `${label} · 等待 ${key} · ${tail} · ${length.text}`
-          : `${label} · 等待输入 · ${tail} · ${length.text}`, tone);
+        const tail = hint || I18n.t('只读监听');
+        const waiting = key ? I18n.t('等待 {key}', { key }) : I18n.t('等待输入');
+        setStatus(`${label} · ${waiting} · ${tail} · ${length.text}`, tone);
       } else {
-        setStatus(`安全模式 · ${label} 按步骤时长自动推进 · ${length.text}`, length.over ? 'warn' : 'timed');
+        const timed = I18n.t('安全模式 · {phase} 按步骤时长自动推进 · {time}', {
+          phase: label, time: length.text
+        });
+        const hint = currentStepHint();
+        setStatus(hint ? `${hint} · ${timed}` : timed, length.over ? 'warn' : 'timed');
       }
       return;
     }
@@ -406,6 +411,11 @@ const OverlayPlay = (function () {
     const first = state.runtimeState == null;
     const next = snapshot.state || 'idle';
     const prevPhase = state.runtimePhase;
+    const prevIndex = state.runtimeIndex;
+    // A keyboard or timer fallback can also resume playback without a connected pad.
+    const recovered = !!gamepadNotice && next === 'running' && snapshot.mode === 'input' &&
+      snapshot.monitor?.gamepad?.active !== false;
+    if (gamepadNotice && (next === 'running' || next === 'idle' || next === 'finished' || next === 'armed')) gamepadNotice = '';
     state.runtimeState = next;
     state.runtimeMode = snapshot.mode === 'input' ? 'input' : 'timed';
     state.runtimePhase = runtimePhaseOf(snapshot);
@@ -414,6 +424,13 @@ const OverlayPlay = (function () {
     if (Number.isFinite(snapshot.total)) state.runtimeTotal = snapshot.total;
     state.runtimeStep = snapshot.step && typeof snapshot.step === 'object' ? snapshot.step : null;
     if (next !== 'armed') state.countdown = 0;
+
+    if (Motion && !first && (state.runtimePhase !== prevPhase || state.runtimeIndex !== prevIndex)) {
+      const prevStep = stepsOf(prevPhase)[prevIndex];
+      Motion.noteAdvance(state.runtimePhase + ':' + state.runtimeIndex,
+        snapshot.mode === 'timed' && prevStep && Number.isFinite(prevStep.duration) ? prevStep.duration * 1000 : null);
+    }
+    if (Motion && (next === 'paused' || next === 'armed')) Motion.resetClock();
 
     // 启动轴 → 循环轴: 明确提示一次
     if (!first && prevPhase === 'startup' && state.runtimePhase === 'loop' && next === 'running') {
@@ -442,6 +459,7 @@ const OverlayPlay = (function () {
     updateChrome();
     syncPlayAttr();
     updateStatusPill();
+    if (recovered) flashStatus('✓ 手柄已恢复 · 继续播放', 'phase', 1800);
   }
 
   function applyProgress(payload) {
@@ -451,11 +469,18 @@ const OverlayPlay = (function () {
       ? payload.phase
       : (state.runtimePhase || firstPhase());
     const phaseChanged = !!payload.phaseChanged || phase !== state.runtimePhase;
+    const prevPhase = state.runtimePhase;
+    const prevIndex = state.runtimeIndex;
+    const prevStep = stepsOf(prevPhase)[prevIndex];
 
     state.runtimePhase = phase;
     state.runtimeIndex = payload.index;
     if (Number.isFinite(payload.total)) state.runtimeTotal = payload.total;
     state.runtimeStep = null;
+    if (Motion) {
+      Motion.noteAdvance(phase + ':' + payload.index, state.runtimeMode === 'timed' &&
+        prevStep && Number.isFinite(prevStep.duration) ? prevStep.duration * 1000 : null);
+    }
 
     OverlayPointer.alignTo(domIndex(phase, payload.index), true);
     playCue();
@@ -500,6 +525,18 @@ const OverlayPlay = (function () {
   function applyWarning(payload) {
     if (payload && payload.kind === 'ignored') {
       flashStatus('↷ 已忽略按错 · 继续下一步', 'info', 900);
+      return;
+    }
+    if (payload && payload.kind === 'gamepad') {
+      const text = String(payload.message || '手柄已断开，请重新连接后继续');
+      if (payload.recovered === true || payload.tone === 'ok' || payload.tone === 'phase') {
+        gamepadNotice = '';
+        flashStatus('✓ ' + I18n.t(text), 'phase', 2200);
+      } else {
+        gamepadNotice = text;
+        clearTimeout(statusTimer);
+        setStatus('⏸ ' + I18n.t(text), 'warn');
+      }
       return;
     }
 

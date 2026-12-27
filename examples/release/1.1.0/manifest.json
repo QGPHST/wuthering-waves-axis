@@ -1,0 +1,269 @@
+{
+  "format": "wwaxis-release-examples",
+  "formatVersion": 1,
+  "appVersion": "1.1.0",
+  "compatibility": "WWAxis 1.1.0+ / .wwaxis v4",
+  "generatedAt": "2026-12-27T00:00:00.000Z",
+  "generator": "tools/build-release-examples.cjs",
+  "license": "LicenseRef-MITNC-1.0",
+  "disclaimer": "合成教学示例，非实战最优轴；未经游戏实测；仅用于熟悉操作与输入形式。",
+  "distribution": {
+    "autoImport": false,
+    "writesUserData": false,
+    "readOnly": true,
+    "note": "示例目录只读；用户必须主动选择文件导入，不得自动覆盖队伍、个人轴库或草稿。"
+  },
+  "examples": [
+    {
+      "file": "01-basic-rotation.wwaxis",
+      "id": "basic-rotation",
+      "name": "教学 01 · 基础三人轮切",
+      "scenario": "基础三人轮切",
+      "difficulty": "入门",
+      "team": [
+        "yinlin",
+        "changli",
+        "jiyan"
+      ],
+      "teamName": "吟霖 / 长离 / 忌炎",
+      "characters": [
+        "吟霖",
+        "长离",
+        "忌炎"
+      ],
+      "modes": {},
+      "startupSteps": 10,
+      "loopSteps": 10,
+      "loop": true,
+      "loopCount": 1,
+      "tags": [
+        "基础",
+        "轮切",
+        "启动与循环"
+      ],
+      "summary": "吟霖铺协同、长离过渡、忌炎重击收尾的三人轮切节奏。",
+      "instructions": [
+        "打开「导入轴」选择文件，确认队伍后再播放；不会自动覆盖当前队伍。",
+        "先看启动段，再以 0.5x–1.0x 速度跟练循环段。",
+        "这是合成教学示例，不代表实战最优输出；请按自身练度调整。"
+      ],
+      "requirements": "队伍含吟霖 / 长离 / 忌炎；无需特定武器或声骸；循环段演示 1 轮。",
+      "source": {
+        "type": "synthetic-teaching",
+        "author": "WWAxis contributors",
+        "license": "LicenseRef-MITNC-1.0",
+        "gameVerified": false,
+        "note": "为操作教学专门编写；不含个人轴、第三方作者轴或游戏美术资源。"
+      },
+      "gameVerified": false,
+      "compatibility": "WWAxis 1.1.0+ / .wwaxis v4",
+      "bytes": 3838,
+      "sha256": "2f66cd9b663da055f511f4755975eb847b5b6a5b60abd2b2841044173e50418e",
+      "shareBytes": 1376,
+      "shareMaxBytes": 131072
+    },
+    {
+      "file": "02-startup-loop.wwaxis",
+      "id": "startup-loop",
+      "name": "教学 02 · 启动轴与循环轴",
+      "scenario": "启动轴与循环轴",
+      "difficulty": "进阶",
+      "team": [
+        "mornye",
+        "aemeath",
+        "denia"
+      ],
+      "teamName": "莫宁 / 爱弥斯 / 达妮娅",
+      "characters": [
+        "莫宁",
+        "爱弥斯",
+        "达妮娅"
+      ],
+      "modes": {
+        "aemeath": "fusion",
+        "denia": "jixie"
+      },
+      "startupSteps": 16,
+      "loopSteps": 11,
+      "loop": true,
+      "loopCount": 1,
+      "tags": [
+        "启动轴",
+        "循环轴",
+        "聚爆",
+        "集谐"
+      ],
+      "summary": "莫宁铺增伤，爱弥斯聚爆形态爆发，达妮娅集谐收尾的两段式演示。",
+      "instructions": [
+        "导入后先确认爱弥斯为聚爆、达妮娅为集谐模态。",
+        "启动段包含形态切换与解放二段，循环段只保留主干。",
+        "合成教学示例，未经过游戏实测，不作为伤害最优轴。"
+      ],
+      "requirements": "队伍含莫宁 / 爱弥斯 / 达妮娅；爱弥斯选聚爆、达妮娅选集谐；循环段 1 轮。",
+      "source": {
+        "type": "synthetic-teaching",
+        "author": "WWAxis contributors",
+        "license": "LicenseRef-MITNC-1.0",
+        "gameVerified": false,
+        "note": "为操作教学专门编写；不含个人轴、第三方作者轴或游戏美术资源。"
+      },
+      "gameVerified": false,
+      "compatibility": "WWAxis 1.1.0+ / .wwaxis v4",
+      "bytes": 5582,
+      "sha256": "e7168b6b077c745a9abdbc7920169710eb29240bdff4078551e44750866459f3",
+      "shareBytes": 2332,
+      "shareMaxBytes": 131072
+    },
+    {
+      "file": "03-multiform.wwaxis",
+      "id": "multiform",
+      "name": "教学 03 · 多形态与多模态",
+      "scenario": "多形态技能与共鸣模态",
+      "difficulty": "进阶",
+      "team": [
+        "aemeath",
+        "mornye",
+        "anna"
+      ],
+      "teamName": "爱弥斯 / 莫宁 / 安娜",
+      "characters": [
+        "爱弥斯",
+        "莫宁",
+        "安娜"
+      ],
+      "modes": {
+        "aemeath": "fusion",
+        "anna": "hengxie"
+      },
+      "startupSteps": 15,
+      "loopSteps": 9,
+      "loop": true,
+      "loopCount": 1,
+      "tags": [
+        "多形态",
+        "多模态",
+        "聚爆",
+        "恒谐"
+      ],
+      "summary": "爱弥斯双形态、安娜恒谐/震谐切换与莫宁增伤的组合演示。",
+      "instructions": [
+        "注意形态切换步骤的图标会随形态键变化。",
+        "安娜的恒谐/震谐是轴级模态，不是战斗中的形态切换。",
+        "合成教学示例，未经过游戏实测；不构成抽卡或配队建议。"
+      ],
+      "requirements": "队伍含爱弥斯 / 莫宁 / 安娜；爱弥斯选聚爆、安娜选恒谐；循环段 1 轮。",
+      "source": {
+        "type": "synthetic-teaching",
+        "author": "WWAxis contributors",
+        "license": "LicenseRef-MITNC-1.0",
+        "gameVerified": false,
+        "note": "为操作教学专门编写；不含个人轴、第三方作者轴或游戏美术资源。"
+      },
+      "gameVerified": false,
+      "compatibility": "WWAxis 1.1.0+ / .wwaxis v4",
+      "bytes": 4997,
+      "sha256": "b97b899720616a9444cfaaa111f062ba9018604b9006cbc8a8d636958af72965",
+      "shareBytes": 2076,
+      "shareMaxBytes": 131072
+    },
+    {
+      "file": "04-concert.wwaxis",
+      "id": "concert-mode",
+      "name": "教学 04 · 同奏模态轮切",
+      "scenario": "共鸣模态角色（同奏）",
+      "difficulty": "进阶",
+      "team": [
+        "xin",
+        "suoming",
+        "jinhsi"
+      ],
+      "teamName": "心 / 锁暝 / 今汐",
+      "characters": [
+        "心",
+        "锁暝",
+        "今汐"
+      ],
+      "modes": {
+        "xin": "concert"
+      },
+      "startupSteps": 14,
+      "loopSteps": 11,
+      "loop": true,
+      "loopCount": 1,
+      "tags": [
+        "同奏",
+        "共鸣模态",
+        "轮切"
+      ],
+      "summary": "心开启同奏，锁暝与今汐响应同奏的三人轮切演示。",
+      "instructions": [
+        "导入后确认心为同奏模态；电磁模态会改变机制标记。",
+        "同奏依赖切人响应，按步骤顺序练习切人节奏。",
+        "合成教学示例，未经过游戏实测。"
+      ],
+      "requirements": "队伍含心 / 锁暝 / 今汐；心选择同奏模态；循环段 1 轮。",
+      "source": {
+        "type": "synthetic-teaching",
+        "author": "WWAxis contributors",
+        "license": "LicenseRef-MITNC-1.0",
+        "gameVerified": false,
+        "note": "为操作教学专门编写；不含个人轴、第三方作者轴或游戏美术资源。"
+      },
+      "gameVerified": false,
+      "compatibility": "WWAxis 1.1.0+ / .wwaxis v4",
+      "bytes": 5115,
+      "sha256": "509b6f58e59e1e5cbc76385214fc01676e67387e1e392b7cf13c1bbb0afcf01b",
+      "shareBytes": 2120,
+      "shareMaxBytes": 131072
+    },
+    {
+      "file": "05-hold-combo.wwaxis",
+      "id": "hold-combo",
+      "name": "教学 05 · 长按与组合键",
+      "scenario": "长按与组合操作",
+      "difficulty": "入门",
+      "team": [
+        "changli",
+        "yinlin",
+        "verina"
+      ],
+      "teamName": "长离 / 吟霖 / 维里奈",
+      "characters": [
+        "长离",
+        "吟霖",
+        "维里奈"
+      ],
+      "modes": {},
+      "startupSteps": 10,
+      "loopSteps": 7,
+      "loop": true,
+      "loopCount": 1,
+      "tags": [
+        "长按",
+        "组合键",
+        "手柄跟练"
+      ],
+      "summary": "长按重击、Ctrl 组合键与双键任一的输入教学。",
+      "instructions": [
+        "长按步骤会显示 holdMs；组合键步骤会显示 Ctrl+E。",
+        "双键步骤表示任一键都可触发，不是要求同时按。",
+        "只演示输入形式，不代表实战循环或最优操作。"
+      ],
+      "requirements": "队伍含长离 / 吟霖 / 维里奈；键盘或鼠标；循环段 1 轮。",
+      "gamepadNote": "手柄用户可在「设置 → 手柄绑定」把重击/共鸣技能映射到同一动作；本轴不包含手柄专用按键。",
+      "source": {
+        "type": "synthetic-teaching",
+        "author": "WWAxis contributors",
+        "license": "LicenseRef-MITNC-1.0",
+        "gameVerified": false,
+        "note": "为操作教学专门编写；不含个人轴、第三方作者轴或游戏美术资源。"
+      },
+      "gameVerified": false,
+      "compatibility": "WWAxis 1.1.0+ / .wwaxis v4",
+      "bytes": 3306,
+      "sha256": "d7433aea74f389050be38a0a8e998ffb29812052a41c6fd2e354927b1f408bbf",
+      "shareBytes": 1164,
+      "shareMaxBytes": 131072
+    }
+  ]
+}

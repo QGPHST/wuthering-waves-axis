@@ -4,7 +4,7 @@
  *
  * 用最小假 DOM 覆盖单元测试里拿不到的分支:
  *   translate + apply 遍历文本节点 / setLang 还原 / title / html lang
- *   placeholder / title / aria-label 属性翻译与动态改值
+ *   placeholder / title / aria-label / data-tip 属性翻译与动态改值
  *   data-i18n-skip 与 script 跳过 / 未知文案回退
  *   localStorage 读写异常 / 无 document 环境
  *   角色数据缺字段、技能摘要缺译文时字典合并不报错
@@ -127,7 +127,8 @@ function buildDoc() {
   const main = makeEl('DIV', {
     title: '主页',
     placeholder: '搜索角色名',
-    'aria-label': '关于'
+    'aria-label': '关于',
+    'data-tip': '主页'
   });
   const homeText = makeText('主页', main);
   const span = makeEl('SPAN');
@@ -248,6 +249,7 @@ eq('嵌套文本节点翻译', dom.aboutText.nodeValue, 'About');
 eq('title 属性翻译', dom.main.getAttribute('title'), 'Home');
 eq('placeholder 属性翻译', dom.main.getAttribute('placeholder'), 'Search characters');
 eq('aria-label 属性翻译', dom.main.getAttribute('aria-label'), 'About');
+eq('data-tip 属性翻译', dom.main.getAttribute('data-tip'), 'Home');
 eq('script 文本不翻译', dom.scriptText.nodeValue, '主页');
 eq('data-i18n-skip 子树不翻译', dom.skipText.nodeValue, '主页');
 eq('语言切换事件只发一次', dom.doc.events.length, 1);
@@ -294,6 +296,7 @@ eq('文本还原', dom.homeText.nodeValue, '主页');
 eq('动态改过的文本还原为改后的原文', dom.aboutText.nodeValue, '设置');
 eq('属性还原', dom.main.getAttribute('title'), '关于');
 eq('placeholder 还原', dom.main.getAttribute('placeholder'), '搜索角色名');
+eq('data-tip 还原', dom.main.getAttribute('data-tip'), '主页');
 eq('切回中文事件', dom.doc.events.length, 2);
 eq('切回中文事件详情', dom.doc.events[1].detail.lang, 'zh');
 

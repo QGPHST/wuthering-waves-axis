@@ -1,0 +1,230 @@
+/* ============================================================
+ * 应用内更新 · 安装准备与安装入口
+ *
+ * 只在安装版 downloaded 状态接受安装；先等待主进程注入的
+ * prepareInstall({ version })，只有明确返回 { ok: true } 才调用
+ * updater.quitAndInstall。准备失败保留已验证下载以便重试。
+ * ============================================================ */
+
+'use strict';
+
+const Constants = require('./constants');
+const Errors = require('./errors');
+
+function createInstaller(ctx) {
+  function notifyInstallError(payload) {
+    if (typeof ctx.onInstallError !== 'function') return;
+    try {
+      ctx.onInstallError(payload);
+    } catch (err) {
+      ctx.logger.warn('[auto-update] 安装失败回调异常:', err && err.message);
+    }
+  }
+
+  function handleInstallFailure(err) {
+    if (ctx.state !== 'installing' && !ctx.installTask) return false;
+    const version = ctx.installTask && ctx.installTask.candidate
+      ? ctx.installTask.candidate.version
+      : (ctx.candidate ? ctx.candidate.version : null);
+    const message = Errors.errorMessage(err, '安装器启动失败');
+    ctx.installTask = null;
+    ctx.state = 'downloaded';
+    ctx.errorCode = 'install';
+    ctx.error = message;
+    ctx.lastInstallFailure = { errorCode: 'install', error: message };
+    ctx.emit();
+    notifyInstallError({ errorCode: 'install', error: message, version: version });
+    return true;
+  }
+
+  function onErrorEvent(err) {
+    if (ctx.state === 'installing' && ctx.installTask) {
+      handleInstallFailure(err);
+    }
+    // 检查 / 下载失败以 Promise 结果为准，忽略迟到或重复的 error 事件
+  }
+
+  function withTimeout(promise, ms, message) {
+    if (!(ms > 0)) return promise;
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const timer = ctx.clock.setTimeout(() => {
+        if (done) return;
+        done = true;
+        const err = new Error(message);
+        err.code = 'ERR_UPDATE_TIMEOUT';
+        reject(err);
+      }, ms);
+      if (timer && typeof timer.unref === 'function') timer.unref();
+      promise.then(
+        value => {
+          if (done) return;
+          done = true;
+          ctx.clock.clearTimeout(timer);
+          resolve(value);
+        },
+        err => {
+          if (done) return;
+          done = true;
+          ctx.clock.clearTimeout(timer);
+          reject(err);
+        }
+      );
+    });
+  }
+
+  async function install() {
+    if (!ctx.updater) {
+      return { ok: false, errorCode: 'unsupported', error: '更新组件不可用' };
+    }
+    if (ctx.mode !== 'installed') {
+      return {
+        ok: false,
+        errorCode: 'unsupported',
+        error: ctx.mode === 'portable'
+          ? '便携版不支持应用内安装，请使用官方便携版下载入口'
+          : '当前环境不支持应用内安装'
+      };
+    }
+    if (ctx.installTask || ctx.state === 'preparing' || ctx.state === 'installing') {
+      return { ok: false, errorCode: 'busy', error: '正在安装更新' };
+    }
+    if (ctx.state !== 'downloaded' || !ctx.candidate || ctx.candidate.verified !== true) {
+      return { ok: false, errorCode: 'busy', error: '没有已下载并校验的更新' };
+    }
+    if (typeof ctx.prepareInstall !== 'function') {
+      ctx.errorCode = 'install';
+      ctx.error = '缺少安装前准备回调，无法安装更新';
+      ctx.emit();
+      return { ok: false, errorCode: 'install', error: ctx.error };
+    }
+    const locked = ctx.candidate;
+    const task = { id: ++ctx.taskSeq, candidate: locked };
+    ctx.installTask = task;
+    ctx.state = 'preparing';
+    ctx.error = null;
+    ctx.errorCode = null;
+    ctx.emit();
+
+    // “稍后”可能跨越很长时间。重新读取缓存，损坏或丢失时不得开始保存和退出。
+    const file = ctx.downloadedPath;
+    let verified = false;
+    try {
+      verified = !!file && await ctx.verifyDownloadedFile(file, locked.sha512) === true;
+    } catch (err) { /* 缓存不可读时需重新检查 */ }
+    if (ctx.installTask !== task) return { ok: false, errorCode: 'busy', error: '安装状态已变化' };
+    if (!verified) {
+      ctx.installTask = ctx.downloadedPath = ctx.candidate = ctx.info = null;
+      ctx.state = 'error';
+      ctx.errorCode = 'integrity';
+      ctx.error = '更新文件完整性校验失败，请重新检查更新';
+      if (file) {
+        try { ctx.removeFile(file); } catch (err) { /* 缓存清理失败仍应阻止安装 */ }
+      }
+      ctx.emit();
+      return { ok: false, errorCode: ctx.errorCode, error: ctx.error };
+    }
+
+    let prepared;
+    try {
+      prepared = await withTimeout(
+        Promise.resolve().then(() => ctx.prepareInstall({ version: locked.version })),
+        ctx.prepareTimeoutMs,
+        '安装前准备超时'
+      );
+    } catch (err) {
+      if (!ctx.installTask || ctx.installTask.id !== task.id) {
+        return { ok: false, errorCode: 'busy', error: '安装状态已变化' };
+      }
+      ctx.installTask = null;
+      ctx.state = 'downloaded';
+      ctx.errorCode = 'install';
+      ctx.error = Errors.errorMessage(err, '安装前准备失败');
+      notifyInstallError({ errorCode: 'install', error: ctx.error, version: locked.version });
+      ctx.emit();
+      return { ok: false, errorCode: 'install', error: ctx.error };
+    }
+    if (!ctx.installTask || ctx.installTask.id !== task.id || ctx.state !== 'preparing') {
+      return { ok: false, errorCode: 'busy', error: '安装状态已变化' };
+    }
+    if (!prepared || prepared.ok !== true) {
+      ctx.installTask = null;
+      ctx.state = 'downloaded';
+      ctx.errorCode = Constants.isValidErrorCode(prepared && prepared.errorCode)
+        ? prepared.errorCode
+        : 'install';
+      ctx.error = prepared && typeof prepared.error === 'string' && prepared.error
+        ? prepared.error
+        : '安装前准备未通过';
+      ctx.emit();
+      return { ok: false, errorCode: ctx.errorCode, error: ctx.error };
+    }
+    if (!ctx.candidate || ctx.candidate !== locked || ctx.candidate.verified !== true) {
+      ctx.installTask = null;
+      ctx.state = 'downloaded';
+      ctx.errorCode = 'manifest';
+      ctx.error = '更新候选已变化，请重新检查更新';
+      ctx.emit();
+      return { ok: false, errorCode: 'manifest', error: ctx.error };
+    }
+
+    ctx.state = 'installing';
+    ctx.error = null;
+    ctx.errorCode = null;
+    ctx.emit();
+    ctx.lastInstallFailure = null;
+    let launchResult;
+    try {
+      launchResult = ctx.updater.quitAndInstall.apply(ctx.updater, ctx.installArgs);
+    } catch (err) {
+      handleInstallFailure(err);
+      const failure = ctx.lastInstallFailure;
+      ctx.lastInstallFailure = null;
+      return {
+        ok: false,
+        errorCode: 'install',
+        error: failure ? failure.error : Errors.errorMessage(err, '安装器启动失败')
+      };
+    }
+    if (ctx.lastInstallFailure) {
+      const failure = ctx.lastInstallFailure;
+      ctx.lastInstallFailure = null;
+      return { ok: false, errorCode: 'install', error: failure.error };
+    }
+    if (launchResult === false) {
+      handleInstallFailure(new Error('安装器启动失败'));
+      const failure = ctx.lastInstallFailure;
+      ctx.lastInstallFailure = null;
+      return { ok: false, errorCode: 'install', error: failure ? failure.error : '安装器启动失败' };
+    }
+    return { ok: true };
+  }
+
+  function abortInstall(payload) {
+    if (ctx.state !== 'preparing' && ctx.state !== 'installing') {
+      return { ok: false, errorCode: 'busy', error: '当前没有正在进行的安装准备' };
+    }
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const code = Constants.isValidErrorCode(p.errorCode) ? p.errorCode : 'install';
+    const message = typeof p.error === 'string' && p.error ? p.error : '安装已中止';
+    const version = ctx.installTask && ctx.installTask.candidate ? ctx.installTask.candidate.version : null;
+    ctx.installTask = null;
+    ctx.state = 'downloaded';
+    ctx.errorCode = code;
+    ctx.error = message;
+    ctx.emit();
+    notifyInstallError({ errorCode: code, error: message, version: version });
+    return { ok: true };
+  }
+
+  return {
+    install,
+    abortInstall,
+    handleInstallFailure,
+    onErrorEvent
+  };
+}
+
+module.exports = {
+  createInstaller
+};

@@ -1,0 +1,1204 @@
+{
+  "cursor": 199,
+  "activeSegment": "loop",
+  "d198": 0.5,
+  "d199": 0.5,
+  "curText": "99.5",
+  "canUndo": false,
+  "badge": null,
+  "adjusting": false,
+  "scrollLeft": 19152,
+  "clientWidth": 1150,
+  "scrollWidth": 20302,
+  "mounted": 20,
+  "metaRange": [
+    180,
+    200
+  ],
+  "hitNow": "lane-skill",
+  "probe": {
+    "selected": 11,
+    "down": {
+      "t": 16,
+      "rect": [
+        1090.578125,
+        262.328125,
+        48,
+        48
+      ],
+      "scrollLeft": 19152,
+      "hit": "lane-skill"
+    },
+    "ev": [
+      [
+        "pointerdown",
+        17,
+        1,
+        "lane-skill",
+        1,
+        1115,
+        286
+      ],
+      [
+        "pointermove",
+        35,
+        1,
+        "tl-step lane-step",
+        1,
+        1091,
+        286
+      ],
+      [
+        "gotpointercapture",
+        39,
+        1,
+        "timeline-container show-lanes adjusting-time",
+        1,
+        1091,
+        286
+      ],
+      [
+        "lostpointercapture",
+        45,
+        1,
+        "timeline-container show-lanes",
+        0,
+        1091,
+        286
+      ],
+      [
+        "pointerup",
+        46,
+        1,
+        "tl-step lane-step",
+        0,
+        1091,
+        286
+      ]
+    ],
+    "scroll": [
+      [
+        40,
+        19152
+      ]
+    ],
+    "raf": [
+      [
+        0,
+        0,
+        4,
+        false,
+        null,
+        null
+      ],
+      [
+        43,
+        19152,
+        20,
+        true,
+        180,
+        200
+      ],
+      [
+        49,
+        19152,
+        20,
+        true,
+        180,
+        200
+      ]
+    ],
+    "mut": [
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "timeline-container show-lanes",
+        "added": [],
+        "removed": [
+          "tl-summary",
+          "lane-board"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "timeline-container show-lanes",
+        "added": [
+          "tl-summary"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "tl-summary",
+        "added": [
+          "lane-current"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "timeline-container show-lanes",
+        "added": [
+          "lane-board"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#0"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#1"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#2"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#3"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#4"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#5"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#6"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#7"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#8"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#9"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#10"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#11"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#12"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#13"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#14"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#15"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#16"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#17"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#18"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "sum-total",
+        "added": [
+          "undefined"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#0"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#1"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#2"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#3"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#4"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#5"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#6"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#7"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#8"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#9"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#10"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#11"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#12"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#13"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#14"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#15"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#16"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#17"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [],
+        "removed": [
+          "lane-column#18"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [],
+        "removed": [
+          "[object SVGAnimatedString]",
+          "[object SVGAnimatedString]",
+          "[object SVGAnimatedString]",
+          "[object SVGAnimatedString]",
+          "[object SVGAnimatedString]",
+          "[object SVGAnimatedString]"
+        ]
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": {},
+        "added": [
+          "[object SVGAnimatedString]"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#180"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#181"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#182"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#183"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#184"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#185"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#186"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#187"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#188"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#189"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#190"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#191"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#192"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#193"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#194"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#195"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#196"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#197"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column#198"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-track virtual",
+        "added": [
+          "lane-column current#199"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 12,
+        "type": "childList",
+        "target": "lane-current",
+        "added": [
+          "undefined"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 36,
+        "type": "childList",
+        "target": "tl-step lane-step",
+        "added": [
+          "lane-shift"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 36,
+        "type": "attributes",
+        "attr": "class",
+        "target": "lane-column current timing",
+        "index": "199"
+      },
+      {
+        "dt": 36,
+        "type": "attributes",
+        "attr": "class",
+        "target": "timeline-container show-lanes adjusting-time",
+        "index": null
+      },
+      {
+        "dt": 36,
+        "type": "childList",
+        "target": "lane-time",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      },
+      {
+        "dt": 36,
+        "type": "childList",
+        "target": "lane-shift",
+        "added": [
+          "undefined"
+        ],
+        "removed": []
+      },
+      {
+        "dt": 36,
+        "type": "childList",
+        "target": "lane-current",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      },
+      {
+        "dt": 36,
+        "type": "childList",
+        "target": "sum-chip seg",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      },
+      {
+        "dt": 36,
+        "type": "childList",
+        "target": "sum-total",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      },
+      {
+        "dt": 40,
+        "type": "childList",
+        "target": "lane-time",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      },
+      {
+        "dt": 40,
+        "type": "childList",
+        "target": "lane-current",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      },
+      {
+        "dt": 40,
+        "type": "childList",
+        "target": "sum-chip seg",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      },
+      {
+        "dt": 40,
+        "type": "childList",
+        "target": "sum-total",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      },
+      {
+        "dt": 40,
+        "type": "childList",
+        "target": "tl-step lane-step",
+        "added": [],
+        "removed": [
+          "lane-shift"
+        ]
+      },
+      {
+        "dt": 40,
+        "type": "attributes",
+        "attr": "class",
+        "target": "lane-column current",
+        "index": "199"
+      },
+      {
+        "dt": 49,
+        "type": "childList",
+        "target": "lane-current",
+        "added": [
+          "undefined"
+        ],
+        "removed": [
+          "undefined"
+        ]
+      }
+    ]
+  },
+  "trackTitle": "loop/200"
+}

@@ -10,6 +10,8 @@
  * 录制时悬浮窗切到锁定态（鼠标穿透），录制面板悬停时才临时接管点击。
  * ============================================================ */
 
+const GamepadRecording = require('../gamepad-recording');
+const Model = require('../../js/gamepad-settings-model');
 const Recorder = require('../recorder');
 
 // 模块级入口: 供悬浮窗 IPC 在切轴 / 隐藏时主动中止录制并恢复悬浮窗原状态
@@ -25,6 +27,7 @@ module.exports = function registerRecordIpc(ctx) {
   let compactBefore = false;
 
   function sendState(snapshot) {
+    ctx.pad?.sync(snapshot.recording);
     sendToOverlay('record:state', snapshot);
   }
 
@@ -59,6 +62,7 @@ module.exports = function registerRecordIpc(ctx) {
   }
 
   function cleanup() {
+    GamepadRecording.disarm();
     stopMonitor();
     restoreOverlay();
   }
@@ -74,16 +78,19 @@ module.exports = function registerRecordIpc(ctx) {
 
   ipcMain.handle('record:start', (_event, payload) => {
     if (Recorder.status().recording) return { ok: false, error: '已经在记录中' };
-    if (!InputMonitor.available()) {
+    const saved = Settings.get();
+    const gp = Model.normalize(saved.inputFollow?.gamepad);
+    const canListen = InputMonitor.available();
+    if (!canListen && (!ctx.pad || gp.source === 'keyboard')) {
       return { ok: false, error: '原生键鼠监听不可用（未安装 uiohook-napi），无法记录操作' };
     }
 
+    ctx.pad?.stopTest();
     // 播放中不允许同时录制：先停状态机，再接管只读钩子
     if (runtime && (runtime.state === 'running' || runtime.state === 'armed')) runtime.stop();
     stopMonitor();
 
     const data = payload && typeof payload === 'object' ? payload : {};
-    const saved = Settings.get();
     const status = Windows.getStatus();
     overlayWasVisible = !!(status && status.visible);
     editingBefore = !!(status && status.editing);
@@ -95,6 +102,10 @@ module.exports = function registerRecordIpc(ctx) {
 
     const started = Recorder.start({
       team: data.team,
+      now: () => performance.now(),
+      displayStart: Date.now(),
+      duplicateKeyboard: id => ctx.pad?.duplicateKeyboard?.(id),
+      gamepadHeavyShared: Model.getBinding(gp.bindings, 'normal') === Model.getBinding(gp.bindings, 'heavy'),
       keymap: saved.keymap,
       startSlot: data.startSlot,
       heavyHoldMs: (saved.play || {}).heavyHoldMs,
@@ -111,7 +122,16 @@ module.exports = function registerRecordIpc(ctx) {
       return started;
     }
 
-    if (!InputMonitor.start(event => {
+    const pad = ctx.pad?.status();
+    const padOnly = pad?.source === 'gamepad';
+    if (padOnly && !pad.active) {
+      Recorder.cancel();
+      cleanup();
+      return { ok: false, error: '手柄不可用，请重新检测或切换到键鼠' };
+    }
+    if (pad?.active) GamepadRecording.arm({ sessionId: started.sessionId });
+    const listening = canListen && InputMonitor.start(event => {
+      if (padOnly && event.code !== Recorder.STOP_KEY) return;
       // 鼠标悬停在悬浮窗控制区（停止 / 取消等）时，这次点击属于操作悬浮窗，
       // 不应写进录制轴；其余按键与鼠标照常记录
       if (event.type === 'mousedown' || event.type === 'mouseup') {
@@ -119,7 +139,8 @@ module.exports = function registerRecordIpc(ctx) {
         if (status && status.interactive) return;
       }
       Recorder.feed(event);
-    })) {
+    });
+    if (!listening && !pad?.active) {
       Recorder.cancel();
       cleanup();
       return { ok: false, error: '全局键鼠监听启动失败，请检查系统权限后重试' };
@@ -128,7 +149,7 @@ module.exports = function registerRecordIpc(ctx) {
     sendState(Recorder.status());
     // 悬浮窗新建时可能还在加载, 延迟再推一次保证录制面板一定出现
     setTimeout(() => {
-      if (Recorder.status().recording) sendState(Recorder.status());
+      if (Recorder.getSessionId() === started.sessionId) sendState(Recorder.status());
     }, 600);
     return { ok: true, status: Recorder.status() };
   });

@@ -13,9 +13,15 @@ const Updater = require('../updater');
 const TeamSlot = require('../team-slot');
 const AxisFiles = require('../axis-files');
 const Hotkey = require('../hotkey');
+const { createTrayController } = require('../tray');
 const { normalizeKeymap } = require('../axis-runtime');
 
+const { createUpdateLifecycle } = require('../update/lifecycle');
+const registerUpdateDataIpc = require('../update-data/ipc');
+const Recorder = require('../recorder');
 const registerWindowIpc = require('./window-ipc');
+const registerAppLinksIpc = require('./app-links-ipc');
+const registerCloudShareIpc = require('./cloud-share-ipc');
 const registerOverlayIpc = require('./overlay-ipc');
 const registerRuntimeIpc = require('./runtime-ipc');
 const registerRecordIpc = require('./record-ipc');
@@ -24,17 +30,26 @@ const registerHotkeyIpc = require('./hotkey-ipc');
 const registerUpdateIpc = require('./update-ipc');
 const registerPacksIpc = require('./packs-ipc');
 
-module.exports = function registerAllIpc({ app, backend, controller, sendToOverlay }) {
+module.exports = function registerAllIpc({ app, backend, controller, sendToOverlay, dataGuard, cloudShareOptions }) {
   const trustedPrefix = `http://127.0.0.1:${backend.port}/`;
   const trustedSender = event => {
     const frame = event && event.senderFrame;
     const url = frame && frame.url;
     return typeof url === 'string' && url.startsWith(trustedPrefix);
   };
+  const lifecycle = dataGuard && createUpdateLifecycle({
+    app, Windows, Settings, backend, guard: dataGuard,
+    isBusy: () => Recorder.status().recording || ['running', 'armed', 'paused'].includes(controller.getRuntime()?.state)
+  });
   const ipcMain = {
     handle(channel, listener) {
       rawIpc.handle(channel, (event, ...args) => {
         if (!trustedSender(event)) throw new Error('不允许的 IPC 调用来源');
+        if (channel.startsWith('update:') || channel.startsWith('update-data:')) {
+          const main = Windows.getMainWindow()?.webContents;
+          if (!main || event.sender !== main || event.senderFrame !== main.mainFrame) throw new Error('仅允许主窗口操作更新');
+        }
+        if (lifecycle && !lifecycle.permits(channel)) return { ok: false, errorCode: 'busy' };
         return listener(event, ...args);
       });
     }
@@ -52,6 +67,7 @@ module.exports = function registerAllIpc({ app, backend, controller, sendToOverl
     normalizeKeymap,
     axisFiles: AxisFiles,
     Hotkey,
+    pad: controller.getPad(),
     runtime: controller.getRuntime(),
     sendToOverlay,
     inputFollowStatus: controller.inputFollowStatus,
@@ -61,13 +77,24 @@ module.exports = function registerAllIpc({ app, backend, controller, sendToOverl
     currentMouseSwitch: controller.currentMouseSwitch
   };
 
+  const closeOverlay = registerOverlayIpc(ctx);
+  ctx.tray = createTrayController({ app, Settings, Windows, closeOverlay });
   registerWindowIpc(ctx);
-  registerOverlayIpc(ctx);
+  registerAppLinksIpc(ctx);
+  // 只有独立源码验收入口传入测试配置，发行版始终读取内置配置。
+  registerCloudShareIpc(ctx, app.isPackaged === false ? cloudShareOptions : undefined);
   registerRuntimeIpc(ctx);
   registerRecordIpc(ctx);
   registerAxisFilesIpc(ctx);
   registerHotkeyIpc(ctx);
+  if (lifecycle) {
+    ctx.prepareInstall = lifecycle.prepareInstall;
+    ctx.onUpdateInstallError = lifecycle.release;
+    ctx.restoreBackup = lifecycle.restore;
+    ipcMain.handle('update:prepared', lifecycle.answer);
+    registerUpdateDataIpc(ctx, dataGuard);
+  }
   const updateApi = registerUpdateIpc(ctx);
   registerPacksIpc(ctx);
-  return updateApi;
+  return { ...updateApi, tray: ctx.tray };
 };

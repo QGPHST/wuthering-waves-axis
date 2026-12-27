@@ -35,6 +35,10 @@ const CharacterPacks = (function () {
   const ID_RE = /^[a-z][a-z0-9-]{1,39}$/;
 
   const loaded = [];
+  // 角色表版本号：供警告分析等缓存判断角色包增删 / 覆盖后需要重算
+  let revision = 0;
+  function bumpRevision() { revision += 1; }
+  function getRevision() { return revision; }
 
   function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -205,6 +209,7 @@ const CharacterPacks = (function () {
     const prior = loaded.findIndex(item => item.pack === record.pack);
     if (prior >= 0) loaded[prior] = record;
     else loaded.push(record);
+    bumpRevision();
 
     return { ok: true, errors: [], added, replaced, record };
   }
@@ -213,6 +218,8 @@ const CharacterPacks = (function () {
     const packs = Array.isArray(list) ? list : [];
     if (typeof resetCharacterRegistry === 'function') resetCharacterRegistry();
     const results = packs.map(item => apply(item));
+    // 即使空包列表 / 全部校验失败, 角色表也可能已被重置, 统一推进版本
+    if (!results.length || !results.some(item => item.ok)) bumpRevision();
     return {
       ok: results.every(item => item.ok),
       loaded: results.filter(item => item.ok).length,
@@ -228,6 +235,7 @@ const CharacterPacks = (function () {
   function reset() {
     loaded.length = 0;
     if (typeof resetCharacterRegistry === 'function') resetCharacterRegistry();
+    bumpRevision();
   }
 
   function parse(text) {
@@ -252,7 +260,8 @@ const CharacterPacks = (function () {
 
   return {
     FORMAT, VERSION, MAX_CHARACTERS, MAX_BYTES, ELEMENTS, WEAPONS, ROLES, ROLE_TAGS,
-    normalizeCharacter, normalizePack, apply, applyAll, list, reset, parse, suggestFileName
+    normalizeCharacter, normalizePack, apply, applyAll, list, reset, parse, suggestFileName,
+    getRevision
   };
 })();
 

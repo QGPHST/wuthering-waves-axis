@@ -72,9 +72,9 @@ if (!T) {
 
 section('配队库数据');
 
-eq('原始行数', ROWS.length, 118);
-eq('解析后队伍数', T.all().length, 118);
-eq('梯队分布', T.stats().byTier, { T0: 11, 'T0.5': 22, T1: 20, T2: 18, T3: 47 });
+eq('原始行数', ROWS.length, 126);
+eq('解析后队伍数', T.all().length, 126);
+eq('梯队分布', T.stats().byTier, { T0: 13, 'T0.5': 25, T1: 23, T2: 18, T3: 47 });
 
 const badMembers = T.all().filter(team =>
   team.memberIds.length !== 3 || new Set(team.memberIds).size !== 3);
@@ -151,8 +151,21 @@ check('空队伍初始排序包含 T0 角色',
   ranked.length > 0 && ranked[0].best.tier === 'T0',
   ranked[0] && ranked[0].best && ranked[0].best.name);
 
-eq('T0 队伍数', T.byTier('T0').length, 11);
+eq('T0 队伍数', T.byTier('T0').length, 13);
 check('梯队排序 T0 在 T1 前', T.tierRank('T0') < T.tierRank('T1'));
+
+const annaTeams = T.byCharacter('anna').map(team => team.name);
+check('安娜可查到 4.0 补录队伍，含爱安露 / 锁安露 / 安娜露莫',
+  annaTeams.includes('爱安露') && annaTeams.includes('锁安露') && annaTeams.includes('安娜露莫'),
+  annaTeams.join(','));
+check('露希尔最佳队伍为 T0 爱安露，安娜 + 爱弥斯补位优先露希尔',
+  T.bestFor('lucielle') && T.bestFor('lucielle').tier === 'T0' &&
+  (T.candidates(['aemeath', 'anna'])[0] || {}).id === 'lucielle',
+  JSON.stringify(T.candidates(['aemeath', 'anna']).slice(0, 3)));
+check('4.0 新角色全部队伍可用',
+  T.all().filter(team => team.memberIds.some(id => ['anna', 'lucielle'].includes(id)))
+    .every(team => team.available !== false),
+  T.stats().missingMembers.join(','));
 
 /* ---------- 汇总 ---------- */
 

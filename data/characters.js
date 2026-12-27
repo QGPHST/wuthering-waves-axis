@@ -1,7 +1,7 @@
 /* ============================================================
  * 鸣潮可视化排轴器 · 角色原始数据
  *
- * 61 个角色: 五星 49 + 四星 12（4.0 数据档案）
+ * 63 个角色: 五星 51 + 四星 12（4.0 数据档案）
  * 字段: id / name / rarity / element / weapon / role / marks? / notes?
  * 说明: 默认值(rotation/skills/effects 等)由 character-index.js 补全
  *       版本 / 梯队 / 定位标签 / 特殊体系见文件末尾 CHARACTER_META
@@ -55,8 +55,9 @@ const FIVE_STAR = [
     marks:['同奏','电磁'],
     notes:['主力输出','协同攻击','同奏机制','电磁异常','共鸣技能伤害','模态切换'] },
   { id:'suoming',    name:'锁暝',     rarity:5, element:'electro', weapon:'sword',    role:'output',
+    noAnomaly: true,
     marks:['同奏'],
-    notes:['快速协奏','普攻伤害','同奏机制','导电伤害加深','共鸣技能伤害加深'] },
+    notes:['快速协奏','普攻伤害','同奏机制','导电伤害加深','共鸣技能伤害加深','无电磁效应'] },
 
   /* ========== 热熔 Fusion ========== */
   { id:'jingran',    name:'景燃',     rarity:5, element:'fusion', weapon:'longblade', role:'output',
@@ -80,6 +81,9 @@ const FIVE_STAR = [
   { id:'mornye',     name:'莫宁',     rarity:5, element:'fusion', weapon:'longblade', role:'buffer',
     marks:['震谐响应','集谐响应'],
     notes:['生存治疗','伤害加深','震谐/集谐响应'] },
+  { id:'anna',       name:'安娜',     rarity:5, element:'fusion', weapon:'instrument', role:'output',
+    marks:['震谐响应','恒谐响应'],
+    notes:['副C','伤害加深','普攻伤害加深','谐度破坏增幅'] },
 
   /* ========== 冷凝 Glacio ========== */
   { id:'lingyang',   name:'凌阳',     rarity:5, element:'glacio', weapon:'gauntlet',  role:'output',
@@ -138,7 +142,10 @@ const FIVE_STAR = [
     notes:['主力输出','重击伤害','骇破响应','联动限定'] },
   { id:'zani',       name:'赞妮',     rarity:5, element:'spectro', weapon:'gauntlet', role:'output',
     marks:['光噪'],
-    notes:['副C','协同攻击','光噪异常','衍射伤害加深'] },
+    notes:['主C','协同攻击','光噪异常','衍射伤害加深'] },
+  { id:'lucielle',   name:'露希尔',   rarity:5, element:'spectro', weapon:'pistol', role:'buffer',
+    marks:['震谐响应','恒谐响应'],
+    notes:['生存治疗','伤害加深','震谐/恒谐响应','偏谐值累积效率'] },
 
   /* ========== 漂泊者 (五星,迅刀) ========== */
   { id:'rover-spectro', name:'漂泊者·衍射', rarity:5, element:'spectro', weapon:'sword', role:'output',
@@ -244,6 +251,7 @@ const CHARACTER_META = {
   galbrena:           { version:'2.7', tier:'T1',   roles:['main'], systems:['声骸技能', '重击'] },
   lupa:               { version:'2.4', tier:'T0.5', roles:['main'], systems:['热熔增幅'] },
   mornye:             { version:'3.0', tier:'T0',   roles:['support', 'healer'], systems:['震谐', '集谐', '治疗'] },
+  anna:               { version:'4.0', tier:'T0.5', roles:['sub', 'support'], systems:['震谐', '恒谐', '普攻增幅'], forms:['恒谐', '震谐'] },
   chixia:             { version:'1.0', tier:'T3',   roles:['main', 'sub'] },
   motefei:            { version:'1.0', tier:'T2',   roles:['sub'], systems:['协同攻击'] },
 
@@ -278,7 +286,8 @@ const CHARACTER_META = {
   lynas:              { version:'3.0', tier:'T0',   roles:['sub', 'support'], systems:['震谐', '集谐'], forms:['震谐', '集谐'] },
   lili:               { version:'3.8', tier:'T0',   roles:['healer', 'support'], systems:['牵引', '治疗'] },
   lucy:               { version:'3.4', tier:'T1',   roles:['main'], systems:['骇破'] },
-  zani:               { version:'2.3', tier:'T1',   roles:['sub', 'main'], systems:['光噪效应', '协同攻击'] },
+  zani:               { version:'2.3', tier:'T1',   roles:['main'], systems:['光噪效应', '协同攻击'] },
+  lucielle:           { version:'4.0', tier:'T0',   roles:['healer', 'support'], systems:['震谐', '恒谐', '偏谐值', '治疗'] },
   'rover-spectro':    { version:'1.0', tier:'T2',   roles:['sub', 'support'], systems:['光噪效应'] },
   'rover-aero':       { version:'2.2', tier:'T2',   roles:['support', 'healer'], systems:['风蚀效应', '治疗'] }
 };
@@ -336,6 +345,7 @@ const CHARACTER_CD_ROWS = [
   ['galbrena', 5, 25],
   ['lupa', 12, 20],
   ['mornye', 5, 25],
+  ['anna', 12, 25],
   ['chixia', 9, 20],
   ['motefei', 14, 20],
 
@@ -371,6 +381,7 @@ const CHARACTER_CD_ROWS = [
   ['lili', 13, 25],
   ['lucy', 15, 25],
   ['zani', 5, 25],
+  ['lucielle', 16, 25],
   ['rover-spectro', 6, 20]
 ];
 

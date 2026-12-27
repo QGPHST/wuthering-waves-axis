@@ -1,0 +1,1857 @@
+{
+  "format": "wwaxis",
+  "version": 4,
+  "name": "合成 · 长轴 200 步",
+  "team": [
+    "yinlin",
+    "changli",
+    "jiyan"
+  ],
+  "startupSteps": [
+    {
+      "type": "switch",
+      "to": "yinlin",
+      "hint": "",
+      "duration": 0.5,
+      "input": "Digit1"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "启动一步",
+      "input": "KeyE"
+    }
+  ],
+  "loopSteps": [
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第1步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第2步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第3步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第4步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第5步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第6步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第7步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第8步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第9步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第10步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第11步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第12步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第13步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第14步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第15步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第16步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第17步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第18步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第19步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第20步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第21步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第22步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第23步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第24步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第25步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第26步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第27步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第28步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第29步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第30步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第31步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第32步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第33步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第34步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第35步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第36步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第37步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第38步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第39步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第40步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第41步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第42步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第43步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第44步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第45步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第46步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第47步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第48步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第49步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第50步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第51步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第52步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第53步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第54步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第55步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第56步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第57步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第58步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第59步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第60步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第61步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第62步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第63步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第64步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第65步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第66步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第67步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第68步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第69步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第70步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第71步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第72步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第73步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第74步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第75步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第76步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第77步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第78步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第79步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第80步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第81步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第82步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第83步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第84步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第85步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第86步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第87步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第88步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第89步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第90步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第91步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第92步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第93步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第94步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第95步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第96步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第97步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第98步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第99步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第100步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第101步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第102步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第103步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第104步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第105步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第106步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第107步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第108步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第109步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第110步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第111步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第112步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第113步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第114步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第115步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第116步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第117步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第118步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第119步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第120步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第121步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第122步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第123步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第124步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第125步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第126步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第127步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第128步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第129步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第130步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第131步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第132步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第133步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第134步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第135步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第136步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第137步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第138步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第139步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第140步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第141步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第142步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第143步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第144步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第145步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第146步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第147步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第148步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第149步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第150步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第151步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第152步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第153步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第154步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第155步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第156步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第157步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第158步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第159步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第160步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第161步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第162步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第163步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第164步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第165步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第166步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第167步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第168步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第169步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第170步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第171步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第172步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第173步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第174步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第175步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第176步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第177步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第178步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第179步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第180步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第181步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第182步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第183步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第184步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第185步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第186步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第187步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第188步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第189步",
+      "variant": "enhanced-ultimate",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第190步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第191步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第192步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第193步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第194步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第195步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "normal",
+      "duration": 0.2,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第196步",
+      "input": "Mouse0"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "resonance",
+      "duration": 1.6,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第197步",
+      "input": "KeyE"
+    },
+    {
+      "type": "skill",
+      "charId": "jiyan",
+      "action": "echo",
+      "duration": 0.1,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第198步",
+      "input": "KeyQ"
+    },
+    {
+      "type": "skill",
+      "charId": "yinlin",
+      "action": "ultimate",
+      "duration": 2.8,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第199步",
+      "input": "KeyR"
+    },
+    {
+      "type": "skill",
+      "charId": "changli",
+      "action": "heavy",
+      "duration": 0.3,
+      "holdMs": 0,
+      "hint": "鸣潮排轴批注·第200步",
+      "input": "Mouse0"
+    }
+  ],
+  "loop": true,
+  "variables": {
+    "ready": false
+  },
+  "conditions": [],
+  "loopCount": 0,
+  "settings": {
+    "pointerRatio": 0.3,
+    "scale": 1,
+    "timeoutSec": null,
+    "ignoreMismatch": null,
+    "advanceOnMismatch": null
+  },
+  "created": 1798371023422
+}

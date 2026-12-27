@@ -27,6 +27,18 @@ const OverlayCore = (function () {
     phaseChip: document.getElementById('phase-chip'),
     phaseProgress: document.getElementById('phase-progress'),
     compactKey: document.getElementById('compact-key'),
+    headAvatar: document.getElementById('head-avatar'),
+    headAvatarImg: document.getElementById('head-avatar-img'),
+    headAvatarFallback: document.getElementById('head-avatar-fallback'),
+    headChar: document.getElementById('head-char'),
+    headAction: document.getElementById('head-action'),
+    headNext: document.getElementById('head-next'),
+    panelProgress: document.getElementById('panel-progress'),
+    panelProgressFill: document.getElementById('panel-progress-fill'),
+    adjustPanel: document.getElementById('adjust-panel'),
+    btnAdjust: document.getElementById('btn-adjust'),
+    btnAdjustClose: document.getElementById('btn-adjust-close'),
+    sliderScale: document.getElementById('slider-scale'),
     btnPrev: document.getElementById('btn-prev'),
     btnNext: document.getElementById('btn-next'),
     btnPlay: document.getElementById('btn-play'),
@@ -143,9 +155,9 @@ const OverlayCore = (function () {
   }
 
   // 图标来源遵循「设置 → 图标风格」: 游戏原图优先，缺图 / 自绘模式回退动作图标
-  function skillIconPath(id, action) {
+  function skillIconPath(id, action, variant) {
     try {
-      if (typeof resolveSkillIcon === 'function') return resolveSkillIcon(id, action);
+      if (typeof resolveSkillIcon === 'function') return resolveSkillIcon(id, action, variant);
       const gameIcon = typeof getSkillIconPath === 'function' ? getSkillIconPath(id, action) : null;
       if (gameIcon) return gameIcon;
       return typeof ACTION_ICON_PATH !== 'undefined' ? (ACTION_ICON_PATH[action] || null) : null;
@@ -192,6 +204,19 @@ const OverlayCore = (function () {
       }
     } catch (err) { /* 轴文件模块缺失时用默认键帽 */ }
     return fallback;
+  }
+
+  // 当前步快照: 本地预览与主进程状态机快照统一入口（只读）
+  function currentStepInfo() {
+    const phase = hasAPI ? state.runtimePhase : state.localPhase;
+    const index = hasAPI ? state.runtimeIndex : state.localIndex;
+    const p = phase === 'startup' || phase === 'loop' ? phase : firstPhase();
+    const list = stepsOf(p);
+    return {
+      phase: p,
+      index: list.length ? clamp(index, 0, list.length - 1) : 0,
+      step: list[list.length ? clamp(index, 0, list.length - 1) : 0] || null
+    };
   }
 
   /* ---------- 双段数据 ---------- */
@@ -268,7 +293,7 @@ const OverlayCore = (function () {
   return {
     els, state, hasAPI, UI_BASE_WIDTH, ACTION_KEY, ACTION_NAME,
     clamp, esc, safeChar, avatarPath, skillIconPath, assetUrl,
-    elementColor, isLightColor, keyLabel,
+    elementColor, isLightColor, keyLabel, currentStepInfo,
     normalizeAxis, counts, stepsOf, firstPhase, phaseLabel, domIndex,
     targetLength, applyUiScale
   };

@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="57 45 1150 1150" width="1024" height="1024" role="img" aria-labelledby="title">
+  <title id="title">WWAxis · 透明品牌图标</title>
+  <defs>
+    <linearGradient id="bt-gold" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#b8791b"/>
+      <stop offset=".22" stop-color="#f5c35d"/>
+      <stop offset=".5" stop-color="#ffe0a0"/>
+      <stop offset=".78" stop-color="#f5c35d"/>
+      <stop offset="1" stop-color="#b8791b"/>
+    </linearGradient>
+    <linearGradient id="bt-silver" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#5e7894"/>
+      <stop offset=".26" stop-color="#9fb6d1"/>
+      <stop offset=".5" stop-color="#dfeafa"/>
+      <stop offset=".74" stop-color="#9fb6d1"/>
+      <stop offset="1" stop-color="#5e7894"/>
+    </linearGradient>
+    <linearGradient id="bt-left" x1=".36" y1="0" x2=".55" y2="1">
+      <stop stop-color="#2f5f9e"/>
+      <stop offset=".2" stop-color="#3f7fc8"/>
+      <stop offset=".4" stop-color="#3aa7f5"/>
+      <stop offset=".62" stop-color="#7fd0ff"/>
+      <stop offset=".84" stop-color="#d9efff"/>
+      <stop offset="1" stop-color="#f4f9ff"/>
+    </linearGradient>
+    <linearGradient id="bt-ice" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#d7ecff"/>
+      <stop offset=".45" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#b9dcff"/>
+    </linearGradient>
+    <linearGradient id="bt-champagne" x1=".35" y1="0" x2=".68" y2="1">
+      <stop stop-color="#ffe3a8"/>
+      <stop offset=".24" stop-color="#ffd489"/>
+      <stop offset=".58" stop-color="#f2ba5d"/>
+      <stop offset=".86" stop-color="#d99934"/>
+      <stop offset="1" stop-color="#e8ae4e"/>
+    </linearGradient>
+    <linearGradient id="bt-cursor" x2="1" y2=".3">
+      <stop stop-color="#ffcc1a"/>
+      <stop offset=".55" stop-color="#ffd94a"/>
+      <stop offset="1" stop-color="#ffb300"/>
+    </linearGradient>
+    <mask id="bt-gap" maskUnits="userSpaceOnUse" x="0" y="0" width="1254" height="1254">
+      <rect width="1254" height="1254" fill="#fff"/>
+      <path d="M639 321 H782 L720 401 L643 592 H726 L532 879 Q525 885 527 877 L615 643 H539 L695 401Z"
+            fill="#000" stroke="#000" stroke-width="34" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <g id="resonance">
+    <path fill="url(#bt-gold)" d="M215 316 C421 26 824 26 1032 316 C824 76 421 76 215 316Z"/>
+    <path fill="url(#bt-silver)" d="M312 296 C480 107 770 107 937 296 C770 148 480 148 312 296Z"/>
+    <path fill="url(#bt-gold)" d="M218 923 C431 1174 823 1174 1036 923 C823 1213 431 1213 218 923Z"/>
+    <path fill="url(#bt-silver)" d="M303 932 C463 1102 787 1102 950 932 C787 1152 463 1152 303 932Z"/>
+  </g>
+  <g id="wwaxis" mask="url(#bt-gap)">
+    <path fill="none" stroke="#142f52" stroke-width="40" stroke-linejoin="round"
+      d="M101 407 H235 Q256 407 258 428 L286 655 L403 431 Q415 407 435 407 H673 L511 658 H593 L517 859 Q511 877 494 877 H476 Q461 877 457 861 L413 666 L316 860 Q309 877 290 877 H209 Q191 877 187 862 L81 431 Q77 407 101 407Z"/>
+    <path id="left-w" fill="url(#bt-left)" stroke="url(#bt-ice)" stroke-width="14" stroke-linejoin="round"
+      d="M101 407 H235 Q256 407 258 428 L286 655 L403 431 Q415 407 435 407 H673 L511 658 H593 L517 859 Q511 877 494 877 H476 Q461 877 457 861 L413 666 L316 860 Q309 877 290 877 H209 Q191 877 187 862 L81 431 Q77 407 101 407Z"/>
+    <path fill="none" stroke="#704514" stroke-width="38" stroke-linejoin="round"
+      d="M549 881 L748 580 H660 L727 419 Q733 403 751 403 H850 Q869 403 873 421 L908 658 L1018 420 Q1026 403 1044 403 H1162 Q1176 403 1182 414 Q1186 422 1180 433 L976 863 Q967 881 948 881 H846 Q828 881 822 863 L777 688 L690 864 Q681 881 663 881Z"/>
+    <path id="right-w" fill="url(#bt-champagne)" stroke="#ffe7b8" stroke-width="8" stroke-linejoin="round"
+      d="M549 881 L748 580 H660 L727 419 Q733 403 751 403 H850 Q869 403 873 421 L908 658 L1018 420 Q1026 403 1044 403 H1162 Q1176 403 1182 414 Q1186 422 1180 433 L976 863 Q967 881 948 881 H846 Q828 881 822 863 L777 688 L690 864 Q681 881 663 881Z"/>
+  </g>
+  <path id="playhead" fill="url(#bt-cursor)" stroke="#6b3f00" stroke-width="22" stroke-linejoin="round"
+    d="M639 321 H782 L720 401 L643 592 H726 L532 879 Q525 885 527 877 L615 643 H539 L695 401Z"/>
+</svg>

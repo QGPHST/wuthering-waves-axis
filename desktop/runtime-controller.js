@@ -10,7 +10,10 @@ const Recorder = require('./recorder');
 const TeamSlot = require('./team-slot');
 const { AxisRuntime } = require('./axis-runtime');
 
-function createRuntimeController({ Settings, Windows, sendToOverlay }) {
+const { createPadController } = require('./gamepad/controller');
+
+function createRuntimeController({ Settings, Windows, sendToOverlay, service }) {
+  let pad;
   let runtime = null;
   let mouseSwitchCache = null;
 
@@ -18,12 +21,14 @@ function createRuntimeController({ Settings, Windows, sendToOverlay }) {
     const saved = Settings.get().inputFollow || {};
     const monitor = InputMonitor.status();
     const requested = !!saved.enabled;
+    const gamepad = pad.status();
+    const available = monitor.available || gamepad.source !== 'keyboard';
     return {
       requested,
-      active: requested && monitor.available,
-      available: monitor.available,
-      running: monitor.running,
-      backend: monitor.backend,
+      active: requested && available,
+      available, gamepad,
+      running: monitor.running || gamepad.active,
+      backend: gamepad.active ? 'SDL3' : monitor.backend,
       error: monitor.error,
       mouseSwitch: currentMouseSwitch(),
       mode: runtime ? runtime.mode : 'timed'
@@ -81,18 +86,18 @@ function createRuntimeController({ Settings, Windows, sendToOverlay }) {
     const active = runtime.mode === 'input' &&
       (runtime.state === 'running' || runtime.state === 'armed');
 
+    const source = pad.sync(active);
     if (!active) {
       InputMonitor.stop();
       return;
     }
-    if (!InputMonitor.start(event => {
-      const slot = detectTeamClick(event);
-      if (slot) {
-        runtime.feedTeamSwitch(slot);
-        return;
-      }
-      runtime.feed(event);
-    })) {
+    // Gamepad-only uses the existing hook only for an explicit manual confirmation.
+    if (source === 'gamepad' && runtime.steps[runtime.index]?.type !== 'note') {
+      InputMonitor.stop();
+      return;
+    }
+    if (!InputMonitor.start(event => pad.keyboard(event, detectTeamClick(event))) &&
+        source !== 'gamepad' && !pad.status().active) {
       runtime.setMode('timed');
       sendToOverlay('axis:monitor', inputFollowStatus());
     }
@@ -100,7 +105,7 @@ function createRuntimeController({ Settings, Windows, sendToOverlay }) {
 
   function applyInputFollow(requested) {
     const want = !!requested;
-    const available = InputMonitor.available();
+    const available = pad.status().source !== 'keyboard' || InputMonitor.available();
 
     runtime.setMode(want && available ? 'input' : 'timed');
     if (!Recorder.status().recording) {
@@ -120,6 +125,9 @@ function createRuntimeController({ Settings, Windows, sendToOverlay }) {
       keymap: saved.keymap
     }, saved.play || {}));
 
+    pad = createPadController({ service: service || require('./gamepad/service').createGamepadService(),
+      Settings, Windows, runtime, sendToOverlay,
+      recording: () => Recorder.status().recording });
     runtime.on('state', snapshot => {
       syncMonitor();
       sendToOverlay('axis:state', Object.assign({}, snapshot, {
@@ -186,7 +194,9 @@ function createRuntimeController({ Settings, Windows, sendToOverlay }) {
     saveMouseSwitch,
     currentMouseSwitch,
     getRuntime: () => runtime,
+    getPad: () => pad,
     dispose: () => {
+      pad?.dispose();
       if (runtime) runtime.dispose();
     }
   };

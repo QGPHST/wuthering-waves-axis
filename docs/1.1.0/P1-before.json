@@ -1,0 +1,3258 @@
+{
+  "label": "P1 优化前基线",
+  "tool": "tests/perf/memory-profile.js + tests/perf/measure.js (budget.mjs)",
+  "environment": {
+    "os": "win32 x64",
+    "electron": "unknown",
+    "node": "v26.13.1",
+    "timezone": "Asia/Shanghai",
+    "window": "1180x760 (memory-profile) / 1280x800 (measure)",
+    "team": [
+      "camellya",
+      "sanhua",
+      "shorekeeper"
+    ]
+  },
+  "method": {
+    "natural": "自然运行读数（不主动触发 GC）",
+    "gc": "通过 DevTools 协议执行 HeapProfiler.collectGarbage 后等待 900ms（仅测量辅助，生产代码不执行 GC）",
+    "workingSet": "app.getAppMetrics().memory.workingSetSize（Windows 工作集，含共享页, 进程相加可能重复计共享内存）",
+    "privateBytes": "app.getAppMetrics().memory.privateBytes（私有提交, 更能反映真实归属）",
+    "jsHeap": "CDP Runtime.getHeapUsage（renderer 主 isolate；performance.memory 在 Electron 中恒定分桶，仅作参考）"
+  },
+  "profile": {
+    "runCount": 3,
+    "runs": [
+      {
+        "at": "2026-12-20T11:12:38.386Z",
+        "hotFirstPaintMs": 52,
+        "coldFirstPaintMs": 648,
+        "stages": {
+          "hotStart": {
+            "naturalMemoryMB": 228.9,
+            "naturalAllMB": 399.1,
+            "gcMemoryMB": 227.3,
+            "gcAllMB": 397.5
+          },
+          "emptyTeamEmptyAxis": {
+            "naturalMemoryMB": 227.4,
+            "naturalAllMB": 398.1,
+            "gcMemoryMB": 227.7,
+            "gcAllMB": 398.1
+          },
+          "team10Loop": {
+            "naturalMemoryMB": 234.3,
+            "naturalAllMB": 411,
+            "gcMemoryMB": 234.5,
+            "gcAllMB": 412.6
+          },
+          "practiceBefore": {
+            "naturalMemoryMB": 234.5,
+            "naturalAllMB": 412.6,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "practice30": {
+            "naturalMemoryMB": 263,
+            "naturalAllMB": 444.8,
+            "gcMemoryMB": 245.5,
+            "gcAllMB": 427.3
+          },
+          "drawerBefore": {
+            "naturalMemoryMB": 245.5,
+            "naturalAllMB": 427.3,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawerOpen": {
+            "naturalMemoryMB": 250.6,
+            "naturalAllMB": 435.3,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawerClosed": {
+            "naturalMemoryMB": 250.8,
+            "naturalAllMB": 434.9,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawer30": {
+            "naturalMemoryMB": 321.1,
+            "naturalAllMB": 505.5,
+            "gcMemoryMB": 258.2,
+            "gcAllMB": 442.6
+          },
+          "charDetailOpen": {
+            "naturalMemoryMB": 258.9,
+            "naturalAllMB": 447.1,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "charDetailClosed": {
+            "naturalMemoryMB": 259,
+            "naturalAllMB": 447.2,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langEn": {
+            "naturalMemoryMB": 268.3,
+            "naturalAllMB": 458.8,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langEnThemeDark": {
+            "naturalMemoryMB": 271,
+            "naturalAllMB": 465.6,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langThemeRestored": {
+            "naturalMemoryMB": 274.8,
+            "naturalAllMB": 471.2,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "editUndoRedo": {
+            "naturalMemoryMB": 409.3,
+            "naturalAllMB": 604.4,
+            "gcMemoryMB": 293.1,
+            "gcAllMB": 488.2
+          },
+          "lanes200": {
+            "naturalMemoryMB": 295.4,
+            "naturalAllMB": 492,
+            "gcMemoryMB": 283.6,
+            "gcAllMB": 482.1
+          },
+          "keys200": {
+            "naturalMemoryMB": 287.5,
+            "naturalAllMB": 482.2,
+            "gcMemoryMB": 283.7,
+            "gcAllMB": 478.4
+          },
+          "flat200": {
+            "naturalMemoryMB": 289.5,
+            "naturalAllMB": 487.2,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "time200": {
+            "naturalMemoryMB": 290.6,
+            "naturalAllMB": 490.4,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "switchViewsBefore": {
+            "naturalMemoryMB": 291.6,
+            "naturalAllMB": 492.1,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "switchViews30": {
+            "naturalMemoryMB": 332.5,
+            "naturalAllMB": 542.7,
+            "gcMemoryMB": 294.3,
+            "gcAllMB": 504.4
+          },
+          "idle": {
+            "naturalMemoryMB": 292.7,
+            "naturalAllMB": 499.4,
+            "gcMemoryMB": 288.3,
+            "gcAllMB": 494.1
+          }
+        }
+      },
+      {
+        "at": "2026-12-20T11:13:12.623Z",
+        "hotFirstPaintMs": 60,
+        "coldFirstPaintMs": 616,
+        "stages": {
+          "hotStart": {
+            "naturalMemoryMB": 227.4,
+            "naturalAllMB": 397.7,
+            "gcMemoryMB": 227.1,
+            "gcAllMB": 397.4
+          },
+          "emptyTeamEmptyAxis": {
+            "naturalMemoryMB": 227.4,
+            "naturalAllMB": 397.9,
+            "gcMemoryMB": 228,
+            "gcAllMB": 398.7
+          },
+          "team10Loop": {
+            "naturalMemoryMB": 235,
+            "naturalAllMB": 412.3,
+            "gcMemoryMB": 235.1,
+            "gcAllMB": 413.9
+          },
+          "practiceBefore": {
+            "naturalMemoryMB": 235.1,
+            "naturalAllMB": 413.9,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "practice30": {
+            "naturalMemoryMB": 257.3,
+            "naturalAllMB": 439.1,
+            "gcMemoryMB": 245.1,
+            "gcAllMB": 426.8
+          },
+          "drawerBefore": {
+            "naturalMemoryMB": 245.1,
+            "naturalAllMB": 426.8,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawerOpen": {
+            "naturalMemoryMB": 250.2,
+            "naturalAllMB": 434.5,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawerClosed": {
+            "naturalMemoryMB": 250.4,
+            "naturalAllMB": 434.7,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawer30": {
+            "naturalMemoryMB": 295.3,
+            "naturalAllMB": 481.4,
+            "gcMemoryMB": 257.5,
+            "gcAllMB": 443.5
+          },
+          "charDetailOpen": {
+            "naturalMemoryMB": 256.3,
+            "naturalAllMB": 445,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "charDetailClosed": {
+            "naturalMemoryMB": 256.4,
+            "naturalAllMB": 445.1,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langEn": {
+            "naturalMemoryMB": 263.5,
+            "naturalAllMB": 454.5,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langEnThemeDark": {
+            "naturalMemoryMB": 267.4,
+            "naturalAllMB": 463.8,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langThemeRestored": {
+            "naturalMemoryMB": 272.3,
+            "naturalAllMB": 470.1,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "editUndoRedo": {
+            "naturalMemoryMB": 405.7,
+            "naturalAllMB": 602.1,
+            "gcMemoryMB": 292.5,
+            "gcAllMB": 488.9
+          },
+          "lanes200": {
+            "naturalMemoryMB": 293.5,
+            "naturalAllMB": 491.4,
+            "gcMemoryMB": 282,
+            "gcAllMB": 479.8
+          },
+          "keys200": {
+            "naturalMemoryMB": 286.6,
+            "naturalAllMB": 481.3,
+            "gcMemoryMB": 283.4,
+            "gcAllMB": 477.7
+          },
+          "flat200": {
+            "naturalMemoryMB": 288.2,
+            "naturalAllMB": 484.6,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "time200": {
+            "naturalMemoryMB": 289.3,
+            "naturalAllMB": 487.8,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "switchViewsBefore": {
+            "naturalMemoryMB": 290.2,
+            "naturalAllMB": 489.4,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "switchViews30": {
+            "naturalMemoryMB": 374.7,
+            "naturalAllMB": 586.1,
+            "gcMemoryMB": 302.9,
+            "gcAllMB": 515
+          },
+          "idle": {
+            "naturalMemoryMB": 302.5,
+            "naturalAllMB": 511.7,
+            "gcMemoryMB": 296.5,
+            "gcAllMB": 505.1
+          }
+        }
+      },
+      {
+        "at": "2026-12-20T11:13:47.041Z",
+        "hotFirstPaintMs": 56,
+        "coldFirstPaintMs": 632,
+        "stages": {
+          "hotStart": {
+            "naturalMemoryMB": 230.7,
+            "naturalAllMB": 401,
+            "gcMemoryMB": 230.7,
+            "gcAllMB": 401
+          },
+          "emptyTeamEmptyAxis": {
+            "naturalMemoryMB": 230.9,
+            "naturalAllMB": 401.6,
+            "gcMemoryMB": 231.5,
+            "gcAllMB": 402.3
+          },
+          "team10Loop": {
+            "naturalMemoryMB": 239.2,
+            "naturalAllMB": 418.5,
+            "gcMemoryMB": 238.9,
+            "gcAllMB": 418.1
+          },
+          "practiceBefore": {
+            "naturalMemoryMB": 239,
+            "naturalAllMB": 418.2,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "practice30": {
+            "naturalMemoryMB": 263.9,
+            "naturalAllMB": 447.3,
+            "gcMemoryMB": 248.9,
+            "gcAllMB": 432.2
+          },
+          "drawerBefore": {
+            "naturalMemoryMB": 248.9,
+            "naturalAllMB": 432.3,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawerOpen": {
+            "naturalMemoryMB": 253.8,
+            "naturalAllMB": 439.5,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawerClosed": {
+            "naturalMemoryMB": 254,
+            "naturalAllMB": 439.7,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "drawer30": {
+            "naturalMemoryMB": 293.6,
+            "naturalAllMB": 479.8,
+            "gcMemoryMB": 259,
+            "gcAllMB": 445.3
+          },
+          "charDetailOpen": {
+            "naturalMemoryMB": 261,
+            "naturalAllMB": 451,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "charDetailClosed": {
+            "naturalMemoryMB": 261.1,
+            "naturalAllMB": 451.1,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langEn": {
+            "naturalMemoryMB": 268.9,
+            "naturalAllMB": 460.6,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langEnThemeDark": {
+            "naturalMemoryMB": 272.7,
+            "naturalAllMB": 469.4,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "langThemeRestored": {
+            "naturalMemoryMB": 276.7,
+            "naturalAllMB": 474.4,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "editUndoRedo": {
+            "naturalMemoryMB": 407.8,
+            "naturalAllMB": 599,
+            "gcMemoryMB": 293.1,
+            "gcAllMB": 484.3
+          },
+          "lanes200": {
+            "naturalMemoryMB": 294.7,
+            "naturalAllMB": 487.1,
+            "gcMemoryMB": 282.5,
+            "gcAllMB": 474.7
+          },
+          "keys200": {
+            "naturalMemoryMB": 286.8,
+            "naturalAllMB": 476.8,
+            "gcMemoryMB": 283.4,
+            "gcAllMB": 473.4
+          },
+          "flat200": {
+            "naturalMemoryMB": 287.5,
+            "naturalAllMB": 479.3,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "time200": {
+            "naturalMemoryMB": 288.8,
+            "naturalAllMB": 482.7,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "switchViewsBefore": {
+            "naturalMemoryMB": 289.8,
+            "naturalAllMB": 485.1,
+            "gcMemoryMB": null,
+            "gcAllMB": null
+          },
+          "switchViews30": {
+            "naturalMemoryMB": 329.7,
+            "naturalAllMB": 535.9,
+            "gcMemoryMB": 297.6,
+            "gcAllMB": 503.4
+          },
+          "idle": {
+            "naturalMemoryMB": 297.7,
+            "naturalAllMB": 494.1,
+            "gcMemoryMB": 293.1,
+            "gcAllMB": 489.2
+          }
+        }
+      }
+    ]
+  },
+  "aggregate": {
+    "runs": 3,
+    "firstPaint": {
+      "hot": 56,
+      "cold": 632
+    },
+    "stages": {
+      "hotStart": {
+        "memoryMB": {
+          "median": 228.9,
+          "min": 227.4,
+          "max": 230.7
+        },
+        "memoryAllMB": {
+          "median": 399.1,
+          "min": 397.7,
+          "max": 401
+        },
+        "memoryMainMB": {
+          "median": 103.7,
+          "min": 102.7,
+          "max": 105.7
+        },
+        "memoryRendererMB": {
+          "median": 125,
+          "min": 123.7,
+          "max": 126.2
+        },
+        "memoryGpuMB": {
+          "median": 118.6,
+          "min": 118.1,
+          "max": 118.7
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 107.1,
+          "min": 104.6,
+          "max": 107.4
+        },
+        "memoryMBGc": {
+          "median": 227.3,
+          "min": 227.1,
+          "max": 230.7
+        },
+        "memoryAllMBGc": {
+          "median": 397.5,
+          "min": 397.4,
+          "max": 401
+        },
+        "memoryRendererMBGc": {
+          "median": 124,
+          "min": 123.3,
+          "max": 124.6
+        },
+        "memoryGpuMBGc": {
+          "median": 118.6,
+          "min": 118.1,
+          "max": 118.7
+        },
+        "memoryMainMBGc": {
+          "median": 103.8,
+          "min": 102.8,
+          "max": 106.8
+        },
+        "privateMBGc": {
+          "median": 103.8,
+          "min": 103.2,
+          "max": 105.9
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 1.7,
+          "min": 1.7,
+          "max": 1.7
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 3
+        },
+        "domNodes": {
+          "median": 1837,
+          "min": 1837,
+          "max": 1837
+        },
+        "timelineNodes": {
+          "median": 16,
+          "min": 16,
+          "max": 16
+        },
+        "images": {
+          "median": 73,
+          "min": 73,
+          "max": 73
+        },
+        "imagesLoaded": {
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "decodedPixels": {
+          "median": 196608,
+          "min": 196608,
+          "max": 196608
+        },
+        "listeners": {
+          "median": 793,
+          "min": 793,
+          "max": 793
+        },
+        "cdpNodes": {
+          "median": 5108,
+          "min": 5108,
+          "max": 5108
+        },
+        "cpuPercent": {
+          "median": 0.6,
+          "min": 0.5,
+          "max": 1.4
+        }
+      },
+      "emptyTeamEmptyAxis": {
+        "memoryMB": {
+          "median": 227.4,
+          "min": 227.4,
+          "max": 230.9
+        },
+        "memoryAllMB": {
+          "median": 398.1,
+          "min": 397.9,
+          "max": 401.6
+        },
+        "memoryMainMB": {
+          "median": 103.9,
+          "min": 102.8,
+          "max": 106.8
+        },
+        "memoryRendererMB": {
+          "median": 124.1,
+          "min": 123.6,
+          "max": 124.6
+        },
+        "memoryGpuMB": {
+          "median": 118.9,
+          "min": 118.5,
+          "max": 119.2
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 103.9,
+          "min": 103.3,
+          "max": 106.1
+        },
+        "memoryMBGc": {
+          "median": 228,
+          "min": 227.7,
+          "max": 231.5
+        },
+        "memoryAllMBGc": {
+          "median": 398.7,
+          "min": 398.1,
+          "max": 402.3
+        },
+        "memoryRendererMBGc": {
+          "median": 124.6,
+          "min": 124.1,
+          "max": 124.8
+        },
+        "memoryGpuMBGc": {
+          "median": 118.9,
+          "min": 118.6,
+          "max": 119
+        },
+        "memoryMainMBGc": {
+          "median": 103.9,
+          "min": 102.9,
+          "max": 106.9
+        },
+        "privateMBGc": {
+          "median": 103.8,
+          "min": 103.6,
+          "max": 106.4
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 1.8,
+          "min": 1.8,
+          "max": 1.8
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 2.8
+        },
+        "domNodes": {
+          "median": 1837,
+          "min": 1837,
+          "max": 1837
+        },
+        "timelineNodes": {
+          "median": 16,
+          "min": 16,
+          "max": 16
+        },
+        "images": {
+          "median": 73,
+          "min": 73,
+          "max": 73
+        },
+        "imagesLoaded": {
+          "median": 12,
+          "min": 12,
+          "max": 12
+        },
+        "decodedPixels": {
+          "median": 196608,
+          "min": 196608,
+          "max": 196608
+        },
+        "listeners": {
+          "median": 793,
+          "min": 793,
+          "max": 793
+        },
+        "cdpNodes": {
+          "median": 5104,
+          "min": 5104,
+          "max": 5104
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "team10Loop": {
+        "memoryMB": {
+          "median": 235,
+          "min": 234.3,
+          "max": 239.2
+        },
+        "memoryAllMB": {
+          "median": 412.3,
+          "min": 411,
+          "max": 418.5
+        },
+        "memoryMainMB": {
+          "median": 103.7,
+          "min": 102.5,
+          "max": 107.5
+        },
+        "memoryRendererMB": {
+          "median": 131.8,
+          "min": 131.3,
+          "max": 131.8
+        },
+        "memoryGpuMB": {
+          "median": 125.6,
+          "min": 125.1,
+          "max": 127.1
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 107.9,
+          "min": 107.5,
+          "max": 111.3
+        },
+        "memoryMBGc": {
+          "median": 235.1,
+          "min": 234.5,
+          "max": 238.9
+        },
+        "memoryAllMBGc": {
+          "median": 413.9,
+          "min": 412.6,
+          "max": 418.1
+        },
+        "memoryRendererMBGc": {
+          "median": 131.5,
+          "min": 131.4,
+          "max": 132
+        },
+        "memoryGpuMBGc": {
+          "median": 127.1,
+          "min": 126.5,
+          "max": 127.2
+        },
+        "memoryMainMBGc": {
+          "median": 103.7,
+          "min": 102.5,
+          "max": 107.5
+        },
+        "privateMBGc": {
+          "median": 107.7,
+          "min": 107.7,
+          "max": 110.9
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 1.9,
+          "min": 1.9,
+          "max": 1.9
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 2.8
+        },
+        "domNodes": {
+          "median": 2110,
+          "min": 2110,
+          "max": 2110
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 97,
+          "min": 97,
+          "max": 97
+        },
+        "imagesLoaded": {
+          "median": 36,
+          "min": 36,
+          "max": 36
+        },
+        "decodedPixels": {
+          "median": 601672,
+          "min": 601672,
+          "max": 601672
+        },
+        "listeners": {
+          "median": 916,
+          "min": 916,
+          "max": 916
+        },
+        "cdpNodes": {
+          "median": 5744,
+          "min": 5743,
+          "max": 5744
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "practiceBefore": {
+        "memoryMB": {
+          "median": 235.1,
+          "min": 234.5,
+          "max": 239
+        },
+        "memoryAllMB": {
+          "median": 413.9,
+          "min": 412.6,
+          "max": 418.2
+        },
+        "memoryMainMB": {
+          "median": 103.7,
+          "min": 102.5,
+          "max": 107.5
+        },
+        "memoryRendererMB": {
+          "median": 131.5,
+          "min": 131.4,
+          "max": 132
+        },
+        "memoryGpuMB": {
+          "median": 127.1,
+          "min": 126.5,
+          "max": 127.2
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 107.8,
+          "min": 107.7,
+          "max": 111
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 1.9,
+          "min": 1.9,
+          "max": 1.9
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 2.8
+        },
+        "domNodes": {
+          "median": 2110,
+          "min": 2110,
+          "max": 2110
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 97,
+          "min": 97,
+          "max": 97
+        },
+        "imagesLoaded": {
+          "median": 36,
+          "min": 36,
+          "max": 36
+        },
+        "decodedPixels": {
+          "median": 601672,
+          "min": 601672,
+          "max": 601672
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "practice30": {
+        "memoryMB": {
+          "median": 263,
+          "min": 257.3,
+          "max": 263.9
+        },
+        "memoryAllMB": {
+          "median": 444.8,
+          "min": 439.1,
+          "max": 447.3
+        },
+        "memoryMainMB": {
+          "median": 104.4,
+          "min": 102.6,
+          "max": 107.5
+        },
+        "memoryRendererMB": {
+          "median": 156.3,
+          "min": 152.9,
+          "max": 160.4
+        },
+        "memoryGpuMB": {
+          "median": 130.2,
+          "min": 130.1,
+          "max": 131.3
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 136.3,
+          "min": 130,
+          "max": 136.4
+        },
+        "memoryMBGc": {
+          "median": 245.5,
+          "min": 245.1,
+          "max": 248.9
+        },
+        "memoryAllMBGc": {
+          "median": 427.3,
+          "min": 426.8,
+          "max": 432.2
+        },
+        "memoryRendererMBGc": {
+          "median": 141.4,
+          "min": 140.7,
+          "max": 142.9
+        },
+        "memoryGpuMBGc": {
+          "median": 130.2,
+          "min": 130.1,
+          "max": 131.2
+        },
+        "memoryMainMBGc": {
+          "median": 104.4,
+          "min": 102.6,
+          "max": 107.5
+        },
+        "privateMBGc": {
+          "median": 118.9,
+          "min": 117.5,
+          "max": 121.4
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2,
+          "min": 2,
+          "max": 2
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 3
+        },
+        "domNodes": {
+          "median": 2109,
+          "min": 2109,
+          "max": 2109
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 97,
+          "min": 97,
+          "max": 97
+        },
+        "imagesLoaded": {
+          "median": 36,
+          "min": 36,
+          "max": 36
+        },
+        "decodedPixels": {
+          "median": 601672,
+          "min": 601672,
+          "max": 601672
+        },
+        "listeners": {
+          "median": 916,
+          "min": 916,
+          "max": 916
+        },
+        "cdpNodes": {
+          "median": 5754,
+          "min": 5754,
+          "max": 5754
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "drawerBefore": {
+        "memoryMB": {
+          "median": 245.5,
+          "min": 245.1,
+          "max": 248.9
+        },
+        "memoryAllMB": {
+          "median": 427.3,
+          "min": 426.8,
+          "max": 432.3
+        },
+        "memoryMainMB": {
+          "median": 104.4,
+          "min": 102.6,
+          "max": 107.5
+        },
+        "memoryRendererMB": {
+          "median": 141.4,
+          "min": 140.7,
+          "max": 142.9
+        },
+        "memoryGpuMB": {
+          "median": 130.2,
+          "min": 130.1,
+          "max": 131.2
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 118.9,
+          "min": 117.5,
+          "max": 121.4
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2,
+          "min": 2,
+          "max": 2
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 3
+        },
+        "domNodes": {
+          "median": 2109,
+          "min": 2109,
+          "max": 2109
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 97,
+          "min": 97,
+          "max": 97
+        },
+        "imagesLoaded": {
+          "median": 36,
+          "min": 36,
+          "max": 36
+        },
+        "decodedPixels": {
+          "median": 601672,
+          "min": 601672,
+          "max": 601672
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "drawerOpen": {
+        "memoryMB": {
+          "median": 250.6,
+          "min": 250.2,
+          "max": 253.8
+        },
+        "memoryAllMB": {
+          "median": 435.3,
+          "min": 434.5,
+          "max": 439.5
+        },
+        "memoryMainMB": {
+          "median": 105.3,
+          "min": 103.5,
+          "max": 108.1
+        },
+        "memoryRendererMB": {
+          "median": 145.7,
+          "min": 144.9,
+          "max": 147.1
+        },
+        "memoryGpuMB": {
+          "median": 133.1,
+          "min": 132.6,
+          "max": 133.6
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 123.5,
+          "min": 122,
+          "max": 125.6
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.2,
+          "min": 2.2,
+          "max": 2.2
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 3
+        },
+        "domNodes": {
+          "median": 2812,
+          "min": 2812,
+          "max": 2812
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 161,
+          "min": 161,
+          "max": 161
+        },
+        "imagesLoaded": {
+          "median": 67,
+          "min": 67,
+          "max": 67
+        },
+        "decodedPixels": {
+          "median": 1109576,
+          "min": 1109576,
+          "max": 1109576
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "drawerClosed": {
+        "memoryMB": {
+          "median": 250.8,
+          "min": 250.4,
+          "max": 254
+        },
+        "memoryAllMB": {
+          "median": 434.9,
+          "min": 434.7,
+          "max": 439.7
+        },
+        "memoryMainMB": {
+          "median": 105.3,
+          "min": 103.5,
+          "max": 108.2
+        },
+        "memoryRendererMB": {
+          "median": 145.8,
+          "min": 145.1,
+          "max": 147.3
+        },
+        "memoryGpuMB": {
+          "median": 132.7,
+          "min": 132.5,
+          "max": 133.6
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 123.6,
+          "min": 122.1,
+          "max": 125.7
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.2,
+          "min": 2.2,
+          "max": 2.2
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 3
+        },
+        "domNodes": {
+          "median": 2812,
+          "min": 2812,
+          "max": 2812
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 161,
+          "min": 161,
+          "max": 161
+        },
+        "imagesLoaded": {
+          "median": 67,
+          "min": 67,
+          "max": 67
+        },
+        "decodedPixels": {
+          "median": 1109576,
+          "min": 1109576,
+          "max": 1109576
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "drawer30": {
+        "memoryMB": {
+          "median": 295.3,
+          "min": 293.6,
+          "max": 321.1
+        },
+        "memoryAllMB": {
+          "median": 481.4,
+          "min": 479.8,
+          "max": 505.5
+        },
+        "memoryMainMB": {
+          "median": 105.4,
+          "min": 103.6,
+          "max": 108.2
+        },
+        "memoryRendererMB": {
+          "median": 189.9,
+          "min": 185.4,
+          "max": 217.5
+        },
+        "memoryGpuMB": {
+          "median": 134.1,
+          "min": 132.8,
+          "max": 134.4
+        },
+        "memoryUtilityMB": {
+          "median": 51.6,
+          "min": 51.6,
+          "max": 52.1
+        },
+        "privateMB": {
+          "median": 166.4,
+          "min": 164.5,
+          "max": 195.9
+        },
+        "memoryMBGc": {
+          "median": 258.2,
+          "min": 257.5,
+          "max": 259
+        },
+        "memoryAllMBGc": {
+          "median": 443.5,
+          "min": 442.6,
+          "max": 445.3
+        },
+        "memoryRendererMBGc": {
+          "median": 152.1,
+          "min": 150.8,
+          "max": 154.6
+        },
+        "memoryGpuMBGc": {
+          "median": 134.1,
+          "min": 132.8,
+          "max": 134.4
+        },
+        "memoryMainMBGc": {
+          "median": 105.4,
+          "min": 103.6,
+          "max": 108.2
+        },
+        "privateMBGc": {
+          "median": 129.1,
+          "min": 127.8,
+          "max": 131.5
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.1,
+          "min": 2.1,
+          "max": 2.1
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 3
+        },
+        "domNodes": {
+          "median": 2812,
+          "min": 2812,
+          "max": 2812
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 161,
+          "min": 161,
+          "max": 161
+        },
+        "imagesLoaded": {
+          "median": 67,
+          "min": 67,
+          "max": 67
+        },
+        "decodedPixels": {
+          "median": 1109576,
+          "min": 1109576,
+          "max": 1109576
+        },
+        "listeners": {
+          "median": 916,
+          "min": 916,
+          "max": 916
+        },
+        "cdpNodes": {
+          "median": 7582,
+          "min": 7582,
+          "max": 7582
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "charDetailOpen": {
+        "memoryMB": {
+          "median": 258.9,
+          "min": 256.3,
+          "max": 261
+        },
+        "memoryAllMB": {
+          "median": 447.1,
+          "min": 445,
+          "max": 451
+        },
+        "memoryMainMB": {
+          "median": 105.4,
+          "min": 103.6,
+          "max": 108.2
+        },
+        "memoryRendererMB": {
+          "median": 152.8,
+          "min": 150.9,
+          "max": 155.3
+        },
+        "memoryGpuMB": {
+          "median": 137,
+          "min": 136.6,
+          "max": 137.8
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 131,
+          "min": 126.2,
+          "max": 131.9
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.1,
+          "min": 2.1,
+          "max": 2.2
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 3
+        },
+        "domNodes": {
+          "median": 2931,
+          "min": 2931,
+          "max": 2931
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 174,
+          "min": 174,
+          "max": 174
+        },
+        "imagesLoaded": {
+          "median": 80,
+          "min": 80,
+          "max": 80
+        },
+        "decodedPixels": {
+          "median": 1322312,
+          "min": 1322312,
+          "max": 1322312
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "charDetailClosed": {
+        "memoryMB": {
+          "median": 259,
+          "min": 256.4,
+          "max": 261.1
+        },
+        "memoryAllMB": {
+          "median": 447.2,
+          "min": 445.1,
+          "max": 451.1
+        },
+        "memoryMainMB": {
+          "median": 105.4,
+          "min": 103.6,
+          "max": 108.2
+        },
+        "memoryRendererMB": {
+          "median": 152.9,
+          "min": 151,
+          "max": 155.4
+        },
+        "memoryGpuMB": {
+          "median": 137,
+          "min": 136.6,
+          "max": 137.8
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 131,
+          "min": 126.2,
+          "max": 132
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.2,
+          "min": 2.2,
+          "max": 2.2
+        },
+        "heapTotalMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 3
+        },
+        "domNodes": {
+          "median": 2812,
+          "min": 2812,
+          "max": 2812
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 161,
+          "min": 161,
+          "max": 161
+        },
+        "imagesLoaded": {
+          "median": 67,
+          "min": 67,
+          "max": 67
+        },
+        "decodedPixels": {
+          "median": 1109576,
+          "min": 1109576,
+          "max": 1109576
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "langEn": {
+        "memoryMB": {
+          "median": 268.3,
+          "min": 263.5,
+          "max": 268.9
+        },
+        "memoryAllMB": {
+          "median": 458.8,
+          "min": 454.5,
+          "max": 460.6
+        },
+        "memoryMainMB": {
+          "median": 105.5,
+          "min": 103.7,
+          "max": 108.3
+        },
+        "memoryRendererMB": {
+          "median": 160.6,
+          "min": 158,
+          "max": 164.6
+        },
+        "memoryGpuMB": {
+          "median": 139.4,
+          "min": 138.9,
+          "max": 139.6
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 136.8,
+          "min": 131.4,
+          "max": 137.8
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.6,
+          "min": 2.6,
+          "max": 2.6
+        },
+        "heapTotalMB": {
+          "median": 5.4,
+          "min": 5.4,
+          "max": 5.4
+        },
+        "domNodes": {
+          "median": 2812,
+          "min": 2812,
+          "max": 2812
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 161,
+          "min": 161,
+          "max": 161
+        },
+        "imagesLoaded": {
+          "median": 67,
+          "min": 67,
+          "max": 67
+        },
+        "decodedPixels": {
+          "median": 1109576,
+          "min": 1109576,
+          "max": 1109576
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "langEnThemeDark": {
+        "memoryMB": {
+          "median": 271,
+          "min": 267.4,
+          "max": 272.7
+        },
+        "memoryAllMB": {
+          "median": 465.6,
+          "min": 463.8,
+          "max": 469.4
+        },
+        "memoryMainMB": {
+          "median": 105.5,
+          "min": 103.7,
+          "max": 108.3
+        },
+        "memoryRendererMB": {
+          "median": 164.4,
+          "min": 161.9,
+          "max": 167.3
+        },
+        "memoryGpuMB": {
+          "median": 144.5,
+          "min": 143,
+          "max": 144.7
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 137.7,
+          "min": 132.2,
+          "max": 138.5
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.7,
+          "min": 2.7,
+          "max": 2.7
+        },
+        "heapTotalMB": {
+          "median": 5.4,
+          "min": 5.4,
+          "max": 5.4
+        },
+        "domNodes": {
+          "median": 2812,
+          "min": 2812,
+          "max": 2812
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 161,
+          "min": 161,
+          "max": 161
+        },
+        "imagesLoaded": {
+          "median": 67,
+          "min": 67,
+          "max": 67
+        },
+        "decodedPixels": {
+          "median": 1109576,
+          "min": 1109576,
+          "max": 1109576
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "langThemeRestored": {
+        "memoryMB": {
+          "median": 274.8,
+          "min": 272.3,
+          "max": 276.7
+        },
+        "memoryAllMB": {
+          "median": 471.2,
+          "min": 470.1,
+          "max": 474.4
+        },
+        "memoryMainMB": {
+          "median": 105.5,
+          "min": 103.7,
+          "max": 108.3
+        },
+        "memoryRendererMB": {
+          "median": 168.4,
+          "min": 166.7,
+          "max": 171.1
+        },
+        "memoryGpuMB": {
+          "median": 145.5,
+          "min": 144.8,
+          "max": 146.2
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 141.6,
+          "min": 137,
+          "max": 141.9
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.8,
+          "min": 2.8,
+          "max": 2.8
+        },
+        "heapTotalMB": {
+          "median": 5.4,
+          "min": 5.4,
+          "max": 5.4
+        },
+        "domNodes": {
+          "median": 2812,
+          "min": 2812,
+          "max": 2812
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 161,
+          "min": 161,
+          "max": 161
+        },
+        "imagesLoaded": {
+          "median": 67,
+          "min": 67,
+          "max": 67
+        },
+        "decodedPixels": {
+          "median": 1109576,
+          "min": 1109576,
+          "max": 1109576
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "editUndoRedo": {
+        "memoryMB": {
+          "median": 407.8,
+          "min": 405.7,
+          "max": 409.3
+        },
+        "memoryAllMB": {
+          "median": 602.1,
+          "min": 599,
+          "max": 604.4
+        },
+        "memoryMainMB": {
+          "median": 105.5,
+          "min": 103.7,
+          "max": 108.3
+        },
+        "memoryRendererMB": {
+          "median": 300.1,
+          "min": 299.4,
+          "max": 305.6
+        },
+        "memoryGpuMB": {
+          "median": 143.5,
+          "min": 139.1,
+          "max": 144.8
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 273.2,
+          "min": 271.6,
+          "max": 276
+        },
+        "memoryMBGc": {
+          "median": 293.1,
+          "min": 292.5,
+          "max": 293.1
+        },
+        "memoryAllMBGc": {
+          "median": 488.2,
+          "min": 484.3,
+          "max": 488.9
+        },
+        "memoryRendererMBGc": {
+          "median": 186.9,
+          "min": 184.8,
+          "max": 189.3
+        },
+        "memoryGpuMBGc": {
+          "median": 143.5,
+          "min": 139.1,
+          "max": 144.8
+        },
+        "memoryMainMBGc": {
+          "median": 105.5,
+          "min": 103.7,
+          "max": 108.3
+        },
+        "privateMBGc": {
+          "median": 157.7,
+          "min": 157.5,
+          "max": 159.7
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.9,
+          "min": 2.8,
+          "max": 2.9
+        },
+        "heapTotalMB": {
+          "median": 3.9,
+          "min": 3.6,
+          "max": 4.4
+        },
+        "domNodes": {
+          "median": 2812,
+          "min": 2812,
+          "max": 2812
+        },
+        "timelineNodes": {
+          "median": 123,
+          "min": 123,
+          "max": 123
+        },
+        "images": {
+          "median": 161,
+          "min": 161,
+          "max": 161
+        },
+        "imagesLoaded": {
+          "median": 67,
+          "min": 67,
+          "max": 67
+        },
+        "decodedPixels": {
+          "median": 1109576,
+          "min": 1109576,
+          "max": 1109576
+        },
+        "listeners": {
+          "median": 916,
+          "min": 916,
+          "max": 916
+        },
+        "cdpNodes": {
+          "median": 7595,
+          "min": 7595,
+          "max": 7595
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "lanes200": {
+        "memoryMB": {
+          "median": 294.7,
+          "min": 293.5,
+          "max": 295.4
+        },
+        "memoryAllMB": {
+          "median": 491.4,
+          "min": 487.1,
+          "max": 492
+        },
+        "memoryMainMB": {
+          "median": 105.5,
+          "min": 104,
+          "max": 108.4
+        },
+        "memoryRendererMB": {
+          "median": 188,
+          "min": 186.4,
+          "max": 191.4
+        },
+        "memoryGpuMB": {
+          "median": 145.1,
+          "min": 140.1,
+          "max": 146.2
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 159.3,
+          "min": 158.3,
+          "max": 162.1
+        },
+        "memoryMBGc": {
+          "median": 282.5,
+          "min": 282,
+          "max": 283.6
+        },
+        "memoryAllMBGc": {
+          "median": 479.8,
+          "min": 474.7,
+          "max": 482.1
+        },
+        "memoryRendererMBGc": {
+          "median": 176.5,
+          "min": 174.1,
+          "max": 179.5
+        },
+        "memoryGpuMBGc": {
+          "median": 146.1,
+          "min": 140.1,
+          "max": 146.9
+        },
+        "memoryMainMBGc": {
+          "median": 105.6,
+          "min": 104.1,
+          "max": 108.4
+        },
+        "privateMBGc": {
+          "median": 146.7,
+          "min": 146.4,
+          "max": 149.6
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 2.9,
+          "min": 2.9,
+          "max": 2.9
+        },
+        "heapTotalMB": {
+          "median": 3.6,
+          "min": 3.6,
+          "max": 3.6
+        },
+        "domNodes": {
+          "median": 2874,
+          "min": 2874,
+          "max": 2874
+        },
+        "timelineNodes": {
+          "median": 187,
+          "min": 187,
+          "max": 187
+        },
+        "images": {
+          "median": 173,
+          "min": 173,
+          "max": 173
+        },
+        "imagesLoaded": {
+          "median": 79,
+          "min": 79,
+          "max": 79
+        },
+        "decodedPixels": {
+          "median": 1305928,
+          "min": 1305928,
+          "max": 1305928
+        },
+        "listeners": {
+          "median": 980,
+          "min": 980,
+          "max": 980
+        },
+        "cdpNodes": {
+          "median": 7732,
+          "min": 7732,
+          "max": 7922
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "keys200": {
+        "memoryMB": {
+          "median": 286.8,
+          "min": 286.6,
+          "max": 287.5
+        },
+        "memoryAllMB": {
+          "median": 481.3,
+          "min": 476.8,
+          "max": 482.2
+        },
+        "memoryMainMB": {
+          "median": 105.7,
+          "min": 104.3,
+          "max": 108.5
+        },
+        "memoryRendererMB": {
+          "median": 181,
+          "min": 178.3,
+          "max": 183.2
+        },
+        "memoryGpuMB": {
+          "median": 143.1,
+          "min": 137.8,
+          "max": 143.2
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 154.6,
+          "min": 154.3,
+          "max": 156.7
+        },
+        "memoryMBGc": {
+          "median": 283.4,
+          "min": 283.4,
+          "max": 283.7
+        },
+        "memoryAllMBGc": {
+          "median": 477.7,
+          "min": 473.4,
+          "max": 478.4
+        },
+        "memoryRendererMBGc": {
+          "median": 177.6,
+          "min": 174.9,
+          "max": 179.4
+        },
+        "memoryGpuMBGc": {
+          "median": 142.7,
+          "min": 137.8,
+          "max": 143.1
+        },
+        "memoryMainMBGc": {
+          "median": 105.7,
+          "min": 104.3,
+          "max": 108.6
+        },
+        "privateMBGc": {
+          "median": 151.2,
+          "min": 150.9,
+          "max": 152.8
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 3,
+          "min": 3,
+          "max": 3
+        },
+        "heapTotalMB": {
+          "median": 3.9,
+          "min": 3.6,
+          "max": 3.9
+        },
+        "domNodes": {
+          "median": 3633,
+          "min": 3633,
+          "max": 3633
+        },
+        "timelineNodes": {
+          "median": 944,
+          "min": 944,
+          "max": 944
+        },
+        "images": {
+          "median": 191,
+          "min": 191,
+          "max": 191
+        },
+        "imagesLoaded": {
+          "median": 97,
+          "min": 97,
+          "max": 97
+        },
+        "decodedPixels": {
+          "median": 1601224,
+          "min": 1601224,
+          "max": 1601224
+        },
+        "listeners": {
+          "median": 1839,
+          "min": 1839,
+          "max": 1839
+        },
+        "cdpNodes": {
+          "median": 9083,
+          "min": 9083,
+          "max": 9084
+        },
+        "cpuPercent": {
+          "median": 0.4,
+          "min": 0.4,
+          "max": 0.5
+        }
+      },
+      "flat200": {
+        "memoryMB": {
+          "median": 288.2,
+          "min": 287.5,
+          "max": 289.5
+        },
+        "memoryAllMB": {
+          "median": 484.6,
+          "min": 479.3,
+          "max": 487.2
+        },
+        "memoryMainMB": {
+          "median": 107.3,
+          "min": 105.9,
+          "max": 110.1
+        },
+        "memoryRendererMB": {
+          "median": 180.9,
+          "min": 177.4,
+          "max": 183.6
+        },
+        "memoryGpuMB": {
+          "median": 144.7,
+          "min": 139.6,
+          "max": 146.2
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 153.8,
+          "min": 152.7,
+          "max": 156.6
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 3.4,
+          "min": 3.4,
+          "max": 3.4
+        },
+        "heapTotalMB": {
+          "median": 4.1,
+          "min": 3.9,
+          "max": 4.1
+        },
+        "domNodes": {
+          "median": 2831,
+          "min": 2831,
+          "max": 2831
+        },
+        "timelineNodes": {
+          "median": 142,
+          "min": 142,
+          "max": 142
+        },
+        "images": {
+          "median": 165,
+          "min": 165,
+          "max": 165
+        },
+        "imagesLoaded": {
+          "median": 71,
+          "min": 71,
+          "max": 71
+        },
+        "decodedPixels": {
+          "median": 1175240,
+          "min": 1175240,
+          "max": 1175240
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "time200": {
+        "memoryMB": {
+          "median": 289.3,
+          "min": 288.8,
+          "max": 290.6
+        },
+        "memoryAllMB": {
+          "median": 487.8,
+          "min": 482.7,
+          "max": 490.4
+        },
+        "memoryMainMB": {
+          "median": 107.3,
+          "min": 105.9,
+          "max": 110.1
+        },
+        "memoryRendererMB": {
+          "median": 182,
+          "min": 178.7,
+          "max": 184.7
+        },
+        "memoryGpuMB": {
+          "median": 146.8,
+          "min": 141.8,
+          "max": 148.2
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 155,
+          "min": 154.4,
+          "max": 158.1
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 3.2,
+          "min": 3.2,
+          "max": 3.2
+        },
+        "heapTotalMB": {
+          "median": 4.9,
+          "min": 4.9,
+          "max": 5.1
+        },
+        "domNodes": {
+          "median": 2891,
+          "min": 2891,
+          "max": 2891
+        },
+        "timelineNodes": {
+          "median": 202,
+          "min": 202,
+          "max": 202
+        },
+        "images": {
+          "median": 171,
+          "min": 171,
+          "max": 171
+        },
+        "imagesLoaded": {
+          "median": 77,
+          "min": 77,
+          "max": 77
+        },
+        "decodedPixels": {
+          "median": 1273544,
+          "min": 1273544,
+          "max": 1273544
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "switchViewsBefore": {
+        "memoryMB": {
+          "median": 290.2,
+          "min": 289.8,
+          "max": 291.6
+        },
+        "memoryAllMB": {
+          "median": 489.4,
+          "min": 485.1,
+          "max": 492.1
+        },
+        "memoryMainMB": {
+          "median": 107.3,
+          "min": 105.9,
+          "max": 110.1
+        },
+        "memoryRendererMB": {
+          "median": 182.8,
+          "min": 179.7,
+          "max": 185.7
+        },
+        "memoryGpuMB": {
+          "median": 147.6,
+          "min": 143.1,
+          "max": 149
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 156.4,
+          "min": 155.6,
+          "max": 158.9
+        },
+        "memoryMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryAllMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryRendererMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "memoryMainMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 3.6,
+          "min": 3.6,
+          "max": 3.6
+        },
+        "heapTotalMB": {
+          "median": 5.6,
+          "min": 5.4,
+          "max": 5.6
+        },
+        "domNodes": {
+          "median": 2893,
+          "min": 2893,
+          "max": 2893
+        },
+        "timelineNodes": {
+          "median": 204,
+          "min": 204,
+          "max": 204
+        },
+        "images": {
+          "median": 169,
+          "min": 169,
+          "max": 169
+        },
+        "imagesLoaded": {
+          "median": 75,
+          "min": 75,
+          "max": 75
+        },
+        "decodedPixels": {
+          "median": 1240520,
+          "min": 1240520,
+          "max": 1240520
+        },
+        "listeners": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cdpNodes": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "switchViews30": {
+        "memoryMB": {
+          "median": 332.5,
+          "min": 329.7,
+          "max": 374.7
+        },
+        "memoryAllMB": {
+          "median": 542.7,
+          "min": 535.9,
+          "max": 586.1
+        },
+        "memoryMainMB": {
+          "median": 107.9,
+          "min": 105.9,
+          "max": 110.2
+        },
+        "memoryRendererMB": {
+          "median": 226.6,
+          "min": 219.5,
+          "max": 266.9
+        },
+        "memoryGpuMB": {
+          "median": 158.6,
+          "min": 154,
+          "max": 159.7
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.2
+        },
+        "privateMB": {
+          "median": 198.8,
+          "min": 195.3,
+          "max": 239.1
+        },
+        "memoryMBGc": {
+          "median": 297.6,
+          "min": 294.3,
+          "max": 302.9
+        },
+        "memoryAllMBGc": {
+          "median": 504.4,
+          "min": 503.4,
+          "max": 515
+        },
+        "memoryRendererMBGc": {
+          "median": 188.4,
+          "min": 187.5,
+          "max": 194.9
+        },
+        "memoryGpuMBGc": {
+          "median": 158.5,
+          "min": 153.6,
+          "max": 160.4
+        },
+        "memoryMainMBGc": {
+          "median": 108,
+          "min": 105.9,
+          "max": 110.2
+        },
+        "privateMBGc": {
+          "median": 162.6,
+          "min": 160.6,
+          "max": 165.7
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 3.1,
+          "min": 3.1,
+          "max": 3.1
+        },
+        "heapTotalMB": {
+          "median": 4.1,
+          "min": 3.9,
+          "max": 4.1
+        },
+        "domNodes": {
+          "median": 2891,
+          "min": 2891,
+          "max": 2891
+        },
+        "timelineNodes": {
+          "median": 202,
+          "min": 202,
+          "max": 202
+        },
+        "images": {
+          "median": 171,
+          "min": 171,
+          "max": 171
+        },
+        "imagesLoaded": {
+          "median": 77,
+          "min": 77,
+          "max": 77
+        },
+        "decodedPixels": {
+          "median": 1273544,
+          "min": 1273544,
+          "max": 1273544
+        },
+        "listeners": {
+          "median": 2008,
+          "min": 2008,
+          "max": 2008
+        },
+        "cdpNodes": {
+          "median": 9444,
+          "min": 9444,
+          "max": 9444
+        },
+        "cpuPercent": {
+          "median": null,
+          "min": null,
+          "max": null
+        }
+      },
+      "idle": {
+        "memoryMB": {
+          "median": 297.7,
+          "min": 292.7,
+          "max": 302.5
+        },
+        "memoryAllMB": {
+          "median": 499.4,
+          "min": 494.1,
+          "max": 511.7
+        },
+        "memoryMainMB": {
+          "median": 108.1,
+          "min": 105.9,
+          "max": 110.3
+        },
+        "memoryRendererMB": {
+          "median": 187.4,
+          "min": 186.8,
+          "max": 194.4
+        },
+        "memoryGpuMB": {
+          "median": 155.1,
+          "min": 144.2,
+          "max": 157.4
+        },
+        "memoryUtilityMB": {
+          "median": 51.7,
+          "min": 51.6,
+          "max": 52.3
+        },
+        "privateMB": {
+          "median": 164,
+          "min": 160.6,
+          "max": 166.9
+        },
+        "memoryMBGc": {
+          "median": 293.1,
+          "min": 288.3,
+          "max": 296.5
+        },
+        "memoryAllMBGc": {
+          "median": 494.1,
+          "min": 489.2,
+          "max": 505.1
+        },
+        "memoryRendererMBGc": {
+          "median": 183.3,
+          "min": 182.9,
+          "max": 188.4
+        },
+        "memoryGpuMBGc": {
+          "median": 154.2,
+          "min": 143.7,
+          "max": 156.8
+        },
+        "memoryMainMBGc": {
+          "median": 108.2,
+          "min": 105,
+          "max": 110.3
+        },
+        "privateMBGc": {
+          "median": 158.8,
+          "min": 154.4,
+          "max": 161
+        },
+        "privateGpuMBGc": {
+          "median": null,
+          "min": null,
+          "max": null
+        },
+        "heapUsedMB": {
+          "median": 3.2,
+          "min": 3.2,
+          "max": 3.2
+        },
+        "heapTotalMB": {
+          "median": 3.9,
+          "min": 3.9,
+          "max": 3.9
+        },
+        "domNodes": {
+          "median": 2893,
+          "min": 2893,
+          "max": 2893
+        },
+        "timelineNodes": {
+          "median": 204,
+          "min": 204,
+          "max": 204
+        },
+        "images": {
+          "median": 169,
+          "min": 169,
+          "max": 169
+        },
+        "imagesLoaded": {
+          "median": 75,
+          "min": 75,
+          "max": 75
+        },
+        "decodedPixels": {
+          "median": 1240520,
+          "min": 1240520,
+          "max": 1240520
+        },
+        "listeners": {
+          "median": 1981,
+          "min": 1981,
+          "max": 1981
+        },
+        "cdpNodes": {
+          "median": 9258,
+          "min": 9238,
+          "max": 9258
+        },
+        "cpuPercent": {
+          "median": 0.4,
+          "min": 0.4,
+          "max": 1.5
+        }
+      }
+    }
+  },
+  "measure": {
+    "runCount": 3,
+    "fields": {
+      "firstPaintMs": {
+        "median": 60,
+        "min": 60,
+        "max": 68
+      },
+      "coldFirstPaintMs": {
+        "median": 652,
+        "min": 620,
+        "max": 668
+      },
+      "loadMs": {
+        "median": 146,
+        "min": 143,
+        "max": 164
+      },
+      "lanesFps": {
+        "median": 240,
+        "min": 234.1,
+        "max": 240
+      },
+      "keysFps": {
+        "median": 240.1,
+        "min": 232.6,
+        "max": 240.2
+      },
+      "memoryMB": {
+        "median": 242.9,
+        "min": 242.3,
+        "max": 246.7
+      },
+      "memoryAllMB": {
+        "median": 431.2,
+        "min": 427.8,
+        "max": 443.8
+      },
+      "memoryMainMB": {
+        "median": 103.4,
+        "min": 101.8,
+        "max": 103.4
+      },
+      "memoryRendererMB": {
+        "median": 140.5,
+        "min": 139.5,
+        "max": 143.3
+      },
+      "memoryGpuMB": {
+        "median": 136.2,
+        "min": 133.7,
+        "max": 144.9
+      },
+      "memoryUtilityMB": {
+        "median": 52,
+        "min": 51.8,
+        "max": 52.2
+      },
+      "initialMemoryMB": {
+        "median": 222.1,
+        "min": 220.7,
+        "max": 223.8
+      },
+      "lanesMemoryMB": {
+        "median": 234.2,
+        "min": 232.5,
+        "max": 235.5
+      },
+      "keysMemoryMB": {
+        "median": 248.4,
+        "min": 246.8,
+        "max": 250.2
+      },
+      "afterSwitchMemoryMB": {
+        "median": 242.9,
+        "min": 242.3,
+        "max": 246.7
+      },
+      "domNodes": {
+        "median": 2919,
+        "min": 2919,
+        "max": 2919
+      },
+      "timelineNodes": {
+        "median": 932,
+        "min": 932,
+        "max": 932
+      }
+    },
+    "runs": [
+      {
+        "firstPaintMs": 68,
+        "lanesFps": 240,
+        "keysFps": 240.1,
+        "memoryMB": 242.3,
+        "memoryAllMB": 427.8,
+        "memoryRendererMB": 140.5,
+        "memoryGpuMB": 133.7
+      },
+      {
+        "firstPaintMs": 60,
+        "lanesFps": 234.1,
+        "keysFps": 240.2,
+        "memoryMB": 242.9,
+        "memoryAllMB": 431.2,
+        "memoryRendererMB": 139.5,
+        "memoryGpuMB": 136.2
+      },
+      {
+        "firstPaintMs": 60,
+        "lanesFps": 240,
+        "keysFps": 232.6,
+        "memoryMB": 246.7,
+        "memoryAllMB": 443.8,
+        "memoryRendererMB": 143.3,
+        "memoryGpuMB": 144.9
+      }
+    ]
+  },
+  "generatedAt": "2026-12-20T11:27:02.723Z"
+}

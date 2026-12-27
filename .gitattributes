@@ -1,0 +1,5 @@
+# Release notes must match byte-for-byte across Windows build and Linux publish jobs.
+.github/release-notes/*.md text eol=lf
+
+# Preserve the exact bytes referenced by the release examples manifest on Windows.
+examples/release/**/*.wwaxis text eol=lf

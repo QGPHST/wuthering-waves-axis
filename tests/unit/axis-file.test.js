@@ -18,6 +18,7 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'axis-file.js'), 'utf8');
 const V4_SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'axis-v4.js'), 'utf8');
 const STEP_MODEL_SOURCE = fs.readFileSync(path.join(ROOT, 'js', 'step-model.js'), 'utf8');
+const CONSTANTS_SOURCE = fs.readFileSync(path.join(ROOT, 'data', 'constants.js'), 'utf8');
 
 /* ---------- 迷你断言 ---------- */
 
@@ -59,6 +60,7 @@ const sandbox = {
 };
 
 vm.createContext(sandbox);
+vm.runInContext(CONSTANTS_SOURCE, sandbox, { filename: 'data/constants.js' });
 vm.runInContext(STEP_MODEL_SOURCE + '\n;globalThis.__StepModel = StepModel;', sandbox, {
   filename: 'js/step-model.js'
 });
@@ -227,15 +229,59 @@ eq('保留合法 input', A.normalizeStep({ ...validStep(), input: 'KeyQ' }, TEAM
 eq('非法 input 回退默认', A.normalizeStep({ ...validStep(), input: 'Mouse9' }, TEAM).input, 'KeyE');
 
 // 旧版默认键位迁移: 共鸣解放 Q → R（Q 让位给声骸技能）
-const legacyUlt = A.normalizeStep({ type: 'skill', charId: 'yinlin', action: 'ultimate', input: 'KeyQ' }, TEAM);
+const legacyUlt = A.normalizeStep({ type: 'skill', charId: 'yinlin', action: 'ultimate', input: 'KeyQ' }, TEAM, true);
 eq('旧版解放键 Q 迁移为 R', legacyUlt.input, 'KeyR');
 const legacyUltMulti = A.normalizeStep({
   type: 'skill', charId: 'yinlin', action: 'ultimate', inputs: ['KeyQ', 'KeyF']
-}, TEAM);
+}, TEAM, true);
 eq('旧版解放容错键剔除 Q', legacyUltMulti.inputs, ['KeyF']);
 eq('解放自定义键保留', A.normalizeStep({
   type: 'skill', charId: 'yinlin', action: 'ultimate', input: 'KeyT'
 }, TEAM).input, 'KeyT');
+
+section('同按键多图标 variant 归一');
+const zaniNormal = A.normalizeStep({
+  type: 'skill', charId: 'zani', action: 'normal', variant: 'enhanced-normal1'
+}, TEAM);
+eq('专属招式 variant 保留', zaniNormal.variant, 'enhanced-normal1');
+eq('强化普攻 沿用普攻基础动作', zaniNormal.action, 'normal');
+eq('强化普攻 沿用普攻默认键位 LMB', zaniNormal.input, 'Mouse0');
+eq('重斩·终夜 归入普攻', A.normalizeStep({
+  type: 'skill', charId: 'zani', action: 'normal', variant: 'heavy-finale'
+}, TEAM).action, 'normal');
+const zaniUlt2 = A.normalizeStep({
+  type: 'skill', charId: 'zani', action: 'normal', variant: 'ultimate2'
+}, TEAM);
+eq('错填 action 时按招式登记的基础动作归一', zaniUlt2.action, 'ultimate');
+eq('共鸣解放二段键位同步为 R', zaniUlt2.input, 'KeyR');
+const zaniRes = A.normalizeStep({
+  type: 'skill', charId: 'zani', action: 'resonance', variant: 'enhanced-resonance'
+}, TEAM);
+eq('强化共鸣技能 保留共鸣技能键位 E', zaniRes.input, 'KeyE');
+const unknownVariant = A.normalizeStep({
+  type: 'skill', charId: 'yinlin', action: 'normal', variant: 'enhanced-normal1'
+}, TEAM);
+eq('非本角色专属招式 variant 被丢弃', unknownVariant.variant === undefined, true);
+for (const [charId, variant] of [['zani', 'enhanced-normal2'], ['yangyang-xuanling', 'normal2']]) {
+  const migrated = A.normalizeStep({ type: 'skill', charId, action: 'normal',
+    params: { variant, input: 'KeyT', duration: 0.35 } }, [charId]);
+  eq(charId + ' 旧形态映射保留自定义键位和耗时',
+    [migrated.variant, migrated.input, migrated.duration], ['enhanced-normal1', 'KeyT', 0.35]);
+}
+const dualNormal = A.normalizeStep({
+  type: 'skill', charId: 'rover-aero', action: 'normal', variant: 'resonance2'
+}, TEAM);
+eq('双键兼容形态保留普攻动作', dualNormal.action, 'normal');
+eq('双键兼容形态沿用普攻默认键位 LMB', dualNormal.input, 'Mouse0');
+const dualRes = A.normalizeStep({
+  type: 'skill', charId: 'rover-aero', action: 'resonance', variant: 'resonance2'
+}, TEAM);
+eq('双键兼容形态保留共鸣技能动作', dualRes.action, 'resonance');
+eq('双键兼容形态沿用共鸣技能默认键位 E', dualRes.input, 'KeyE');
+const dualWrong = A.normalizeStep({
+  type: 'skill', charId: 'rover-aero', action: 'ultimate', variant: 'resonance2'
+}, TEAM);
+eq('双键兼容形态不兼容的动作仍按登记默认动作归一', dualWrong.action, 'normal');
 
 /* ---------- 4. 校验 ---------- */
 
@@ -287,6 +333,7 @@ failsWith('启动轴切人目标不在队伍', raw => {
 }, '不在队伍');
 failsWith('note 文本不是字符串', raw => { raw.loopSteps = [{ type: 'note', text: 42 }]; }, 'text');
 failsWith('非法键名 Mouse9', raw => { raw.loopSteps = [{ ...validStep(), input: 'Mouse9' }]; }, '白名单');
+failsWith('variant 非法字符', raw => { raw.loopSteps = [{ ...validStep(), variant: 'Bad Key!' }]; }, 'variant');
 failsWith('inputs 超过 3 个', raw => {
   raw.loopSteps = [{ ...validStep(), inputs: ['KeyE', 'KeyQ', 'KeyR', 'KeyF'] }];
 }, 'inputs');
@@ -301,6 +348,31 @@ failsWith('settings.advanceOnMismatch 非布尔',
 failsWith('loop 非布尔', raw => { raw.loop = 'yes'; }, 'loop');
 
 const okFile = A.validate(validFile());
+const missingPack = {
+  ...validFile(), version: 4, team: ['yinlin', 'my-pack', 'changli'],
+  startupSteps: [{ type: 'switch', to: 'my-pack' }],
+  loopSteps: [{ type: 'skill', charId: 'my-pack', action: 'ultimate', inputs: ['KeyQ', 'KeyF'] }]
+};
+const editor = { allowMissing: true };
+const recovered = A.parse(JSON.stringify(missingPack), editor);
+eq('缺包报告按 ID 去重', recovered.missing, ['my-pack']);
+eq('缺包不压缩槽位，切人默认键仍为 2', recovered.axis.startupSteps[0].input, 'Digit2');
+eq('v4 解放容错键保留自定义 Q', recovered.axis.loopSteps[0].inputs, ['KeyQ', 'KeyF']);
+eq('旧版文件仍迁移解放默认 Q', A.parse(JSON.stringify({ ...missingPack, version: 3 }), editor).axis.loopSteps[0].inputs, ['KeyF']);
+check('严格读取时仍拒绝缺包文件', !A.parse(JSON.stringify(missingPack)).ok);
+check('迁移前拒绝未知文件版本，不降级重写', !A.parse(JSON.stringify({ ...validFile(), version: 5 }), editor).ok);
+for (const [name, change] of [
+  ['非法 ID', a => { a.team[1] = 'invalid id'; }],
+  ['重复队员', a => { a.team[0] = 'my-pack'; }],
+  ['队外切人', a => { a.startupSteps[0].to = 'other-pack'; }],
+  ['非法动作', a => { a.loopSteps[0].action = 'bad'; }],
+  ['非法键位', a => { a.loopSteps[0].inputs = ['bad']; }],
+  ['超长段', a => { a.loopSteps = Array(201).fill(a.loopSteps[0]); }]
+]) {
+  const candidate = JSON.parse(JSON.stringify(missingPack));
+  change(candidate);
+  check('缺包不能绕过校验 · ' + name, !A.validate(candidate, editor).ok);
+}
 check('合法文件通过', okFile.ok === true, JSON.stringify(okFile.errors || okFile));
 eq('合法文件被归一化（补 input）', okFile.axis && okFile.axis.loopSteps[0].input, 'KeyE');
 

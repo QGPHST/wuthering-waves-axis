@@ -14,7 +14,11 @@ const OverlayEditBar = (function () {
   const { els, state, hasAPI, clamp, esc } = OverlayCore;
 
   let saveTimer = null;
+  let scaleSaveTimer = null;
+  let scaleDragging = false;
+  let scalePreviewValue = null;
   let lockRevealTimer = null;
+  let adjustOpen = false;
   const LOCK_REVEAL_DELAY = 1000;
 
   /* ---------- 设置 ---------- */
@@ -124,10 +128,43 @@ const OverlayEditBar = (function () {
   }
 
   function syncSliders() {
-    document.getElementById('slider-bg').value = String(Math.round(state.bgAlpha * 100));
-    document.getElementById('slider-content').value = String(Math.round(state.contentAlpha * 100));
-    document.getElementById('slider-pointer').value = String(Math.round(state.pointerAlpha * 100));
-    document.getElementById('slider-ratio').value = String(Math.round(state.pointerRatio * 100));
+    const bg = document.getElementById('slider-bg');
+    const content = document.getElementById('slider-content');
+    const pointer = document.getElementById('slider-pointer');
+    const ratio = document.getElementById('slider-ratio');
+    const scale = document.getElementById('slider-scale');
+    // 缩放拖动 / 提交等待期间不要让外部 settings 回写覆盖原生滑块与预览数值
+    const scalePreviewActive = scaleDragging || scalePreviewValue != null;
+    if (bg) bg.value = String(Math.round(state.bgAlpha * 100));
+    if (content) content.value = String(Math.round(state.contentAlpha * 100));
+    if (pointer) pointer.value = String(Math.round(state.pointerAlpha * 100));
+    if (ratio) ratio.value = String(Math.round(state.pointerRatio * 100));
+    if (scale && !scalePreviewActive) {
+      scale.value = String(Math.round(state.scale * 100));
+      scale.setAttribute('aria-valuetext', Math.round(state.scale * 100) + '%');
+    }
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = Math.round(value) + '%';
+    };
+    set('adj-bg-val', state.bgAlpha * 100);
+    set('adj-content-val', state.contentAlpha * 100);
+    set('adj-pointer-val', state.pointerAlpha * 100);
+    set('adj-ratio-val', state.pointerRatio * 100);
+    if (!scalePreviewActive) set('adj-scale-val', state.scale * 100);
+  }
+
+  /* ---------- 调整面板（透明度 / 指针位置 / 缩放） ---------- */
+
+  function setAdjustOpen(open) {
+    adjustOpen = !!open;
+    if (els.adjustPanel) els.adjustPanel.hidden = !adjustOpen;
+    if (els.btnAdjust) {
+      els.btnAdjust.classList.toggle('on', adjustOpen);
+      els.btnAdjust.setAttribute('aria-expanded', adjustOpen ? 'true' : 'false');
+    }
+    if (els.root) els.root.classList.toggle('adjust-open', adjustOpen);
+    if (adjustOpen) syncSliders();
   }
 
   function persistSettings() {
@@ -224,6 +261,7 @@ const OverlayEditBar = (function () {
     hideLockReveal();
     // 进入编辑时自动恢复显示, 避免在隐藏态下调参数
     if (state.editing && state.peeking) setPeek(false);
+    if (!state.editing) setAdjustOpen(false);
     els.root.classList.toggle('editing', state.editing);
     updateLockButton();
     // 进入编辑态时拉取最新轴文件列表
@@ -296,14 +334,101 @@ const OverlayEditBar = (function () {
 
     defs.forEach(def => {
       const input = document.getElementById(def.id);
+      if (!input) return;
       input.addEventListener('input', () => {
         state[def.key] = def.map(Number(input.value));
         applyCss();
+        syncSliders();
         OverlayPointer.updateSpacers();
         OverlayPointer.alignTo(state.index, false);
         persistSettings();
       });
     });
+
+    const scaleInput = document.getElementById('slider-scale');
+    if (scaleInput) {
+      if (hasAPI && window.overlayAPI.onScale) {
+        window.overlayAPI.onScale(value => {
+          if (!Number.isFinite(value)) return;
+          state.scale = clamp(value, 0.5, 1.5);
+          syncSliders();
+        });
+      }
+      const readScale = () => clamp(Number(scaleInput.value) / 100, 0.5, 1.5);
+      const previewScaleLabel = () => {
+        if (scalePreviewValue == null) return;
+        const label = document.getElementById('adj-scale-val');
+        scaleInput.setAttribute('aria-valuetext', Math.round(scalePreviewValue * 100) + '%');
+        if (label) label.textContent = Math.round(scalePreviewValue * 100) + '%';
+      };
+      const applyPendingScale = () => {
+        clearTimeout(scaleSaveTimer);
+        scaleSaveTimer = null;
+        if (scalePreviewValue == null) return;
+        const target = clamp(scalePreviewValue, 0.5, 1.5);
+        scalePreviewValue = null;
+        scaleDragging = false;
+        state.scale = target;
+        syncSliders();
+        if (hasAPI && typeof window.overlayAPI.setScale === 'function') {
+          Promise.resolve(window.overlayAPI.setScale(target)).then(res => {
+            if (res && Number.isFinite(res.scale)) {
+              state.scale = clamp(res.scale, 0.5, 1.5);
+              if (!scaleDragging && scalePreviewValue == null) syncSliders();
+            }
+          }).catch(() => {});
+        }
+      };
+      const scheduleScaleCommit = (delay = 60) => {
+        if (scalePreviewValue == null) return;
+        clearTimeout(scaleSaveTimer);
+        scaleSaveTimer = setTimeout(applyPendingScale, delay);
+      };
+      // 拖动期间只更新百分比与预览，不实时改窗口尺寸：窗口缩放会移动 / 缩放滑块自身，
+      // 在指针按住时造成坐标漂移与数值来回跳变；松手（change）或键盘提交后再一次性改窗口尺寸。
+      // 非指针输入（键盘 / 自动化脚本直接派发 input）仍按原 80ms 防抖提交，保留既有行为。
+      scaleInput.addEventListener('pointerdown', e => {
+        if (e.button === 0) scaleDragging = true;
+      });
+      scaleInput.addEventListener('mousedown', e => {
+        if (e.button === 0) scaleDragging = true;
+      });
+      scaleInput.addEventListener('input', () => {
+        scalePreviewValue = readScale();
+        previewScaleLabel();
+        if (!scaleDragging) scheduleScaleCommit(80);
+      });
+      scaleInput.addEventListener('change', () => {
+        const next = readScale();
+        scaleDragging = false;
+        if (scalePreviewValue == null && Math.abs(state.scale - next) < 0.0005) return;
+        scalePreviewValue = next;
+        previewScaleLabel();
+        scheduleScaleCommit(60);
+      });
+      const finishScalePointer = () => {
+        scaleDragging = false;
+        if (scalePreviewValue == null) return;
+        // change 通常紧随 pointerup / mouseup；等待事件结束后仍无 change 时兜底提交
+        setTimeout(() => {
+          if (scalePreviewValue != null) applyPendingScale();
+        }, 0);
+      };
+      scaleInput.addEventListener('pointerup', finishScalePointer);
+      scaleInput.addEventListener('pointercancel', finishScalePointer);
+      scaleInput.addEventListener('mouseup', finishScalePointer);
+      scaleInput.addEventListener('blur', () => {
+        if (scalePreviewValue != null) applyPendingScale();
+        else scaleDragging = false;
+      });
+    }
+
+    if (els.btnAdjust) {
+      els.btnAdjust.addEventListener('click', () => setAdjustOpen(!adjustOpen));
+    }
+    if (els.btnAdjustClose) {
+      els.btnAdjustClose.addEventListener('click', () => setAdjustOpen(false));
+    }
 
     els.btnRestart.addEventListener('click', () => {
       if (hasAPI) {
@@ -342,7 +467,7 @@ const OverlayEditBar = (function () {
         applyLayout(els.layoutSelect.value, true);
         OverlayPlay.flashStatus(
           els.layoutSelect.value === 'track' ? '布局：完整轨道'
-            : els.layoutSelect.value === 'focus' ? '布局：仅当前步骤' : '布局：极简',
+            : els.layoutSelect.value === 'focus' ? '布局：聚焦' : '布局：极简',
           'info', 900
         );
       });
@@ -379,6 +504,8 @@ const OverlayEditBar = (function () {
     els.btnLoop.addEventListener('click', () => {
       state.loop = !state.loop;
       OverlayPlay.updateLoopButton();
+      OverlayRender.syncPreviews();
+      OverlayPointer.alignTo(state.index, false);
       if (hasAPI) OverlayPlay.control('set-loop', state.loop);
     });
 
@@ -418,6 +545,10 @@ const OverlayEditBar = (function () {
 
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && state.editing) {
+        if (adjustOpen) {
+          setAdjustOpen(false);
+          return;
+        }
         if (hasAPI) window.overlayAPI.setEditing(false);
         else setEditing(false);
         return;
@@ -451,6 +582,7 @@ const OverlayEditBar = (function () {
     setPeek,
     applyCompact,
     updateLockButton,
+    setAdjustOpen,
     bindControls
   };
 })();
