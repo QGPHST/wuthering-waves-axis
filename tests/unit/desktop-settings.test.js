@@ -88,6 +88,7 @@ section('默认配置');
 
 Settings.init();
 const defaults = Settings.get();
+eq('默认普攻推进间隔 150ms', defaults.play.normalRepeatMs, 150);
 eq('默认 schema 4', defaults.schema, 4);
 eq('默认语言中文', defaults.app.language, 'zh');
 eq('未选择过关闭行为时每次询问', defaults.app.closeAction, 'ask');
@@ -119,6 +120,23 @@ check('patch 后写入设置文件', fs.existsSync(settingsFile()));
 const onDisk = JSON.parse(fs.readFileSync(settingsFile(), 'utf8'));
 eq('落盘内容包含补丁', [onDisk.keymap.normal, onDisk.overlay.bgAlpha], ['KeyJ', 0.5]);
 eq('落盘保留默认分区', onDisk.play.heavyHoldMs, 300);
+Settings.patch({ play: { normalRepeatMs: 271.2 } });
+eq('普攻推进间隔保存取整数', JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).play.normalRepeatMs, 271);
+Settings.init();
+eq('普攻推进设置重启后仍生效', Settings.get().play.normalRepeatMs, 271);
+eq('非法普攻推进设置不覆盖已有值', Settings.patch({ play: { normalRepeatMs: '100' } }).play.normalRepeatMs, 271);
+eq('超范围普攻推进设置钳制上限', Settings.patch({ play: { normalRepeatMs: 4000 } }).play.normalRepeatMs, 2000);
+const ipcHandlers = new Map();
+let appliedPlay;
+require('../../desktop/ipc/runtime-ipc.js')({
+  Settings,
+  ipcMain: { handle: (name, handler) => ipcHandlers.set(name, handler) },
+  runtime: { configure: play => { appliedPlay = play; } }
+});
+eq('IPC 读取已保存间隔', ipcHandlers.get('play:get')().normalRepeatMs, 2000);
+const ipcValue = ipcHandlers.get('play:set')(null, { normalRepeatMs: 149.8 });
+eq('IPC 新值取整并通知运行时', [ipcValue.normalRepeatMs, appliedPlay.normalRepeatMs], [150, 150]);
+eq('IPC 变更落盘', JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).play.normalRepeatMs, 150);
 
 Settings.init();
 const reloaded = Settings.get();
@@ -158,6 +176,7 @@ const v1 = Settings.get();
 eq('v1 强制识别人键鼠', v1.inputFollow.enabled, true);
 eq('v1 循环轴立即继续', v1.play.loopCountdown, false);
 eq('v1 升级到 schema 4', v1.schema, 4);
+eq('旧设置自动使用 150ms', v1.play.normalRepeatMs, 150);
 eq('迁移后立即写盘', JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).schema, 4);
 
 writeRaw({ schema: 2, inputFollow: { enabled: false }, play: { loopCountdown: true } });

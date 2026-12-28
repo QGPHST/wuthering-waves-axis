@@ -87,21 +87,6 @@ const Recommend = (function () {
     return profile;
   }
 
-  // 推荐轴用: 判断输出角色的主要输出方式
-  function damageFocus(c) {
-    const text = [(c.kit && c.kit.core) || '', (c.notes || []).join(' ')]
-      .filter(Boolean).join(' ');
-    const priority = ['heavy', 'normal', 'ultimate', 'resonance', 'echo'];
-    const keywords = {
-      heavy: '重击', normal: '普攻', ultimate: '共鸣解放',
-      resonance: '共鸣技能', echo: '声骸技能'
-    };
-    for (const key of priority) {
-      if (text.includes(keywords[key])) return key;
-    }
-    return c.role === 'output' ? 'normal' : '';
-  }
-
   function dedupe(list) {
     return list.filter((item, index) => list.indexOf(item) === index);
   }
@@ -320,112 +305,7 @@ const Recommend = (function () {
     return results.slice(0, 6);
   }
 
-  /* ---------- 一键生成推荐轴 (本地规则, 非 LLM) ---------- */
-  // 思路: 启动轴先让辅助铺声骸/共鸣/延奏, 再切输出核心爆发;
-  //       循环轴遍历队伍(切→Q→E→R→输出补站场→延奏)并回到主 C 循环。
-  // 返回 { startupSteps, loopSteps }, 并保证启动轴、循环轴各自 ≤ 30 秒（两段分开计算）。
-
-  function generateRotation(teamIds) {
-    const ids = (teamIds || []).filter(id => getChar(id));
-    if (!ids.length) return null;
-
-    const chars = ids.map(getChar);
-    const buffers = chars.filter(c => c.role === 'buffer');
-    const outputs = chars.filter(c => c.role === 'output');
-    const mainOutput = outputs[0] || chars[0];
-    const order = [...buffers, ...outputs];
-
-    const startup = buildStartup(order, mainOutput);
-    const loop = buildLoop(order, mainOutput, outputs);
-
-    trimToLimit(startup, loop, ids);
-    // 末步注释只作段落标记: 去掉它, 让循环最后一步落在真实操作上直接回卷
-    stripTrailingNotes(startup);
-    stripTrailingNotes(loop);
-
-    return { startupSteps: startup, loopSteps: loop };
-  }
-
-  function buildStartup(order, mainOutput) {
-    const steps = [];
-    if (order.length > 1) steps.push({ type: 'switch', to: order[0].id });
-
-    order.forEach(c => {
-      steps.push({ type: 'skill', charId: c.id, action: 'echo' });
-      steps.push({ type: 'skill', charId: c.id, action: 'resonance' });
-      if (c.role === 'output') steps.push({ type: 'skill', charId: c.id, action: 'ultimate' });
-      steps.push({ type: 'skill', charId: c.id, action: 'assist' });
-    });
-
-    // 收尾回到主输出做一次爆发
-    if (order.length > 1 && mainOutput.id !== order[order.length - 1].id) {
-      steps.push({ type: 'switch', to: mainOutput.id });
-    }
-    steps.push({ type: 'skill', charId: mainOutput.id, action: 'resonance' });
-    steps.push({ type: 'skill', charId: mainOutput.id, action: 'heavy' });
-    return steps;
-  }
-
-  function buildLoop(order, mainOutput, outputs) {
-    const steps = [];
-    if (order.length > 1) steps.push({ type: 'switch', to: order[0].id });
-
-    order.forEach((c, index) => {
-      if (index > 0) steps.push({ type: 'switch', to: c.id });
-      steps.push({ type: 'skill', charId: c.id, action: 'echo' });
-      steps.push({ type: 'skill', charId: c.id, action: 'resonance' });
-      steps.push({ type: 'skill', charId: c.id, action: 'ultimate' });
-
-      if (c.role === 'output') {
-        const focus = damageFocus(c);
-        steps.push({ type: 'skill', charId: c.id, action: focus === 'normal' ? 'normal' : 'heavy' });
-        steps.push({ type: 'skill', charId: c.id, action: 'normal' });
-      }
-      steps.push({ type: 'skill', charId: c.id, action: 'assist' });
-    });
-
-    if (outputs.length) {
-      steps.push({ type: 'switch', to: mainOutput.id });
-      // 段落标记用自动推进: 不要求玩家在循环中按 F10
-      steps.push({ type: 'note', text: '--- 核心循环 ---', advance: 'auto' });
-      steps.push({ type: 'skill', charId: mainOutput.id, action: 'resonance' });
-      steps.push({ type: 'skill', charId: mainOutput.id, action: 'heavy' });
-    }
-    return steps;
-  }
-
-  function stripTrailingNotes(list) {
-    while (list.length > 1 && list[list.length - 1].type === 'note') list.pop();
-  }
-
-  // 30 秒约束按段计算: 启动轴、循环轴各自独立判定; 超时则从该段末尾往前删掉最次要的站场步骤。
-  const TRIM_ORDER = ['normal', 'heavy', 'assist', 'echo', 'resonance'];
-  const MAX_SEGMENT_SEC = 30;
-
-  function trimSegment(list, ids) {
-    const total = () => Simulator.simulate(list, ids).totalTime;
-
-    for (let round = 0; round < 80 && total() > MAX_SEGMENT_SEC; round++) {
-      let removed = false;
-      for (const action of TRIM_ORDER) {
-        for (let i = list.length - 1; i >= 0; i--) {
-          const s = list[i];
-          if (s.type === 'skill' && s.action === action) {
-            list.splice(i, 1);
-            removed = true;
-            break;
-          }
-        }
-        if (removed) break;
-      }
-      if (!removed) break; // 没有可删的技能步骤, 保底结束
-    }
-  }
-
-  function trimToLimit(startup, loop, ids) {
-    trimSegment(startup, ids);
-    trimSegment(loop, ids);
-  }
+  const generateRotation = RotationPlanner(profileOf);
 
   function reset() {
     profileCache.clear();

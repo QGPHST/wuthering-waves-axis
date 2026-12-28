@@ -74,10 +74,13 @@ const StepWarnings = (function () {
     return { cd, source };
   }
 
-  // 心的强化共鸣解放（enhanced-resonance）归入共鸣解放分支，但不计入共鸣解放（R）冷却
+  // 多段解放只从首段计时，后续段既不报警也不重置冷却。心的强化共鸣解放同样跳过。
   function isNonUltimateCdStep(char, step) {
-    if (!char || !step || step.variant !== 'enhanced-resonance') return false;
-    const extra = typeof getExtraSkillIcon === 'function' ? getExtraSkillIcon(char.id, step.variant) : null;
+    if (step.action !== 'ultimate') return false;
+    const variant = step.params?.variant ?? step.variant;
+    if (variant === 'ultimate2' || variant === 'ultimate3') return true;
+    if (variant !== 'enhanced-resonance') return false;
+    const extra = typeof getExtraSkillIcon === 'function' ? getExtraSkillIcon(char.id, variant) : null;
     return !!(extra && extra.label === '强化共鸣解放');
   }
 

@@ -40,22 +40,6 @@ const AppBackup = (function () {
     });
   }
 
-  function download(text, fileName) {
-    try {
-      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      return true;
-    } catch (err) {
-      ctx.toast('导出失败: ' + err.message);
-      return false;
-    }
-  }
-
   async function exportBackup() {
     const data = await collect();
     const text = SettingsBackup.serialize(data);
@@ -77,25 +61,15 @@ const AppBackup = (function () {
       return true;
     }
 
-    if (download(text, fileName)) {
+    try {
+      BrowserFile.downloadText(text, fileName);
       setStatus('已导出备份（浏览器下载）');
       ctx.toast('设置备份已导出');
       return true;
+    } catch (err) {
+      ctx.toast('导出失败: ' + err.message);
+      return false;
     }
-    return false;
-  }
-
-  function readFile(file) {
-    return new Promise((resolve, reject) => {
-      if (file && typeof file.text === 'function') {
-        file.text().then(resolve, reject);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('文件读取失败'));
-      reader.readAsText(file);
-    });
   }
 
   function pickInBrowser() {
@@ -236,7 +210,7 @@ const AppBackup = (function () {
     } else {
       const file = await pickInBrowser();
       if (!file) return false;
-      text = await readFile(file);
+      text = await BrowserFile.readText(file);
       fileName = file.name || '';
     }
 

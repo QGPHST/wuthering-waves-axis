@@ -6,7 +6,7 @@
 
 **Jump to**　[Workspace](#2-the-new-rotation-workspace) · [Lanes](#3-three-character-lanes-and-timeline) · [Skill variants](#4-skill-variants-and-in-place-icon-replacement) · [Overlay](#7-three-overlay-layouts) · [Gamepad](#8-xbox-and-playstation-gamepad-support) · [Skydive](#skydive-battle-plan-experimental) · [Sharing](#9-six-character-cloud-codes-and-offline-sharing) · [Install](#12-installed-portable-and-source-builds) · [FAQ](#13-faq) · [Development](#15-development-and-testing) · [User guide (Chinese)](guide/index.html)
 
-![Unified editor: three character lanes, skill bar and bottom editing tools](docs/1.1.0/g2-studio-1180.png)
+![Carlotta, Zhezhi and Shorekeeper in the lane editor with switch paths and skill bar](docs/1.1.0/readme/en/editor.png)
 
 ---
 
@@ -40,13 +40,37 @@ WWAxis helps you plan a Wuthering Waves team rotation. Each plan is split into a
 - **Entry**　In the classic layout, click **Edit axis** on the team bar to open the same workspace with the current team, draft and undo history. Click the WWAxis logo at the top-left to open navigation and switch back to the classic layout.
 - **Four views**　Lanes, key sequence, flat and timeline. Switching keeps the selected step, scroll position and undo history.
 - **Character drawer**　Adding a character to an empty slot, swapping slots, replacing a member and team building all reuse the existing search / filter / details / recommender. Clicking a portrait only selects the skill bar; clicking **Switch** writes a character-switch step.
+- **Generate axis (Beta)**　Create editable startup and loop segments for the current team. Some characters use generic sequences. Timings are estimates, so adjust input intervals and character switches based on in-game practice.
 - **Skill bar**　Follows the selected character and offers switch, Resonance Skill, Echo Skill, Resonance Liberation, normal attack, heavy attack, dodge, jump and notes. Characters with dedicated forms get extra variant cards.
 - **Search and warnings**　Search across both segments by character, action, key, hint or note. Warnings jump to the matching segment and original step index.
 - **Practice preview**　**Practice preview** in the top bar plays the current segment using step durations. Space pauses or resumes; Esc ends and restores the previous edit position. Preview does not modify the draft and does not capture player input.
 - **Recording**　Select an input source in the desktop toolbar and choose **Record actions**. Use the configured gamepad buttons or keyboard and mouse. Click **Stop and generate axis** to finish, or press F9 when keyboard monitoring is available. You can split the result into startup and loop segments at any step.
 - **User guide**　Open the book icon in the editor toolbar to search the guide and expand or collapse subsections. The About page also links to the [creator’s Bilibili profile](https://space.bilibili.com/442026030) for optional follows and tips.
 
-![Key sequence](docs/1.1.0/keys.png)　![Warning navigation](docs/1.1.0/warning.png)　![Practice preview](docs/1.1.0/practice.png)
+Expand **Rotation report** above the lanes to see the character order and score breakdown. Here Zhezhi opens and switches to Carlotta. The startup and loop each take an estimated 29.9 seconds.
+
+![Rotation report excerpt showing five appearances and seven scoring criteria](docs/1.1.0/readme/en/report.png)
+
+<details>
+<summary>View the roster, key chart, warning navigation and practice preview</summary>
+
+**Roster** · Expand an element to browse its characters.
+
+![Roster with the Aero group expanded beside the lanes](docs/1.1.0/readme/en/roster.png)
+
+**Key chart** · Each appearance gets a row. Hold inputs have a separate label.
+
+![Inputs and hold labels in appearance order](docs/1.1.0/readme/en/keys.png)
+
+**Warnings** · In this example, Carlotta’s second Liberation at loop step 5 is 21.9 seconds early. Choose **Go to step** to locate it.
+
+![Loop step 5 in Flat view with its cooldown warning](docs/1.1.0/readme/en/warning.png)
+
+**Practice preview** · The strip shows the current action on the left and upcoming inputs on the right.
+
+![Zhezhi’s Liberation and upcoming inputs](docs/1.1.0/readme/en/practice.png)
+
+</details>
 
 ### Skydive battle plan (experimental)
 
@@ -60,6 +84,13 @@ Open **File → Skydive battle plan** for the current battle or one daily quest.
 
 Grouping preserves the original rotation, counts and reference durations. Actual execution speed is unverified. F finishers require a separate opt-in each time you open the preview. **Automated combat may violate game rules and lead to account suspension or a ban.** See the [strategy notes and limitations (Chinese)](guide/index.html#files-share).
 
+<details>
+<summary>View the Skydive preview and export options</summary>
+
+![Task scope, strategy and generated plan in Chinese](docs/1.1.0/readme/en/skydive.png)
+
+</details>
+
 ---
 
 ## 3. Three character lanes and timeline
@@ -70,6 +101,8 @@ Grouping preserves the original rotation, counts and reference durations. Actual
 - **Timing drag**　Drag an icon horizontally to shift its start in 0.1 s increments. The preceding step's duration changes, the dragged step keeps its duration, and later steps in the same segment shift together. The first step stays at zero; release to apply, Esc to cancel, Ctrl+Z to undo the whole drag, Alt-drag to reorder.
 - **Timeline**　Short steps keep a readable width and ticks follow the real accumulated time. Click the seconds badge on a card to edit that step's duration (0.1–60 s). Long key names and notes reveal their full text on hover.
 - **Capacity**　Up to 200 steps per segment. At the limit the editor only warns and keeps the existing steps; a split that would exceed 200 loop steps leaves the original axis intact.
+
+![Startup and loop steps aligned to the timeline in seconds](docs/1.1.0/readme/en/time.png)
 
 ---
 
@@ -82,7 +115,13 @@ The workspace keeps nine main cards in one row. Characters with multiple forms (
 - **Grouping**　Variants are grouped by character and base action even when two actions share a key. Dual-key icons appear under both matching actions.
 - **Legacy axes**　Existing Concerto steps in old axes still play and render normally; the new workspace no longer offers a Concerto entry.
 
-![Zani normal attack variants](docs/1.1.0/skill-branches/zani-normal-1180.png)　![Augusta liberation options](docs/1.1.0/step-icon-replace/augusta-ultimate-options-1180.png)
+**Before insertion** · Choose a variant above Zani’s Basic Attack card.
+
+![Zani’s three Basic Attack variants](docs/1.1.0/readme/en/branches.png)
+
+**After insertion** · Right-click Augusta’s Liberation and choose the icon for the corresponding stage.
+
+![Augusta’s three Liberation icons with the current selection checked](docs/1.1.0/readme/en/replace.png)
 
 ---
 
@@ -92,6 +131,8 @@ The workspace keeps nine main cards in one row. Characters with multiple forms (
 - **Bulk actions**　Right-click a selected step to change durations, add notes or delete the group. Matching skills for the same character can share a new icon.
 - **Copy / move / split**　After a Shift selection you can copy, move or split. Copy and move calculate capacity across the startup and loop segments in order: up to 200 steps in total succeeds; a request that would exceed it is rejected as a whole and leaves the draft untouched.
 - **Undo**　Single-step and batch edits share one undo / redo history. A failed batch does not write the draft or clear the selection.
+
+![Batch toolbar and context menu for four selected loop steps](docs/1.1.0/readme/en/batch.png)
 
 ---
 
@@ -110,6 +151,8 @@ Select a lane portrait and use the switch beside the character's name in the ski
 
 Switching only changes mechanic checks and hints; it does not change actions, icons or durations. Old axes without a recorded mode use the character default. In-battle form changes are still expressed through skill steps.
 
+![Aemeath’s Tune Strain and Fusion Burst switch in the skill bar](docs/1.1.0/readme/en/mode.png)
+
 ---
 
 ## 7. Three overlay layouts
@@ -127,7 +170,19 @@ The overlay switches between **Full**, **Focus** and **Compact** layouts from th
 - **Hotkeys**　Start / pause, lock / unlock and temporary hide default to F7 / F6 / F5. Rebind them to F1–F24 or a Ctrl / Alt / Shift combination, or clear a binding to disable it. Hotkeys are registered only while the overlay is visible.
 - **Two advance modes**　The default **Input** mode listens read-only to E / Q / R / left click / 1-3. **Safe timer** mode advances by step duration and registers no system hook; use it if the native module is missing or you want to avoid input monitoring entirely.
 
-![Full track](docs/1.1.0/o16-track-step12.png)　![Focus layout](docs/1.1.0/o16-focus-step12.png)　![Compact layout](docs/1.1.0/o16-mini-step12.png)
+All three layouts show loop step 10, Shorekeeper’s Resonance Skill (E).
+
+**Full track**
+
+![Current key and surrounding steps](docs/1.1.0/readme/en/track.png)
+
+**Focus**
+
+![Portrait and E key in focus](docs/1.1.0/readme/en/focus.png)
+
+**Compact**
+
+![Single row of inputs and character switches](docs/1.1.0/readme/en/mini.png)
 
 ---
 
@@ -150,9 +205,24 @@ On Windows, you can practice with a gamepad and record actions into a rotation. 
 - **Disconnection**　If the controller disconnects during gamepad practice, the overlay pauses at the current step. Reconnect and confirm to resume. If recording cannot start in Gamepad mode, rescan or switch to keyboard and mouse.
 - **Hardware tested**　Basic input and the test panel were verified with an Xbox Wireless Controller over Bluetooth. Physical PlayStation controllers, overlay practice in a game, hot-plugging and recording still need hardware testing. The separate virtual-device suite passed 63 of 63 checks.
 
+<details>
+<summary>View gamepad settings and bindings (simulated devices)</summary>
+
+![Input source, button legend, action bindings and trigger thresholds](docs/1.1.0/readme/en/pad.png)
+
+</details>
+
 ---
 
 ## 9. Six-character cloud codes and offline sharing
+
+Open **File → Share**, check the team and step counts, then choose **Upload this axis and create a cloud code**. Confirm the upload to copy the six-character code or the full share text.
+
+| Review the axis | Copy the cloud code |
+| --- | --- |
+| ![Cloud sharing and privacy notice](docs/1.1.0/readme/en/cloud-share.png) | ![Six-character code, expiration and copy buttons](docs/1.1.0/readme/en/cloud-code.png) |
+
+These screenshots use a local mock service. The example code `ABC234` cannot import this axis.
 
 | Method | Cross-device | Requires | Notes |
 | --- | --- | --- | --- |
@@ -165,6 +235,13 @@ On Windows, you can practice with a gamepad and record actions into a rotation. 
 - **Service status**　Production runs on a **uniCloud Alipay Cloud free space** (validated over the public internet, two desktop processes and two machines). A Cloudflare Workers + D1 implementation and its local tests remain in the repository, but the network-reachability acceptance failed and it is not used in production. Source builds default to offline mode (no cloud origin); `npm run dist` / `dist:setup` inject the approved origin at build time.
 - **Two entries**　Both cloud codes and legacy local codes may be six characters, but their data source, lifetime and scope differ: cloud codes work across devices for 30 days, while a legacy code only works on the backend that created it. They are separate entries; the app never uploads a local code or silently queries the other source.
 - **Errors**　Invalid codes, expiry, oversized payloads and rate limits are reported separately. If a lookup fails, send the full link or file instead.
+
+<details>
+<summary>View offline sharing in a source build without a cloud endpoint</summary>
+
+![Team, step counts, offline link and file export in the share dialog](docs/1.1.0/readme/en/share.png)
+
+</details>
 
 ---
 
@@ -192,6 +269,10 @@ Starting with 1.1.0, installed builds can check for later stable versions under 
 - **Axis file folder**　**Axis file manager** can change the local `.wwaxis` folder or restore the default. Saving, importing, deleting and overlay axis switching all follow the new folder; existing files are not migrated automatically.
 - **Backup and recovery**　**Settings → Data → Local save protection** can inspect, verify and restore backups. Recovery overwrites matching files and restarts the app; a custom axis folder requires a second confirmation.
 - **Before upgrading**　Export important axes, quit the app, then back up `%APPDATA%/wuthering-waves-axis/` and any custom axis folder. `.wwteam` stores team compositions only, not axes.
+
+Use **Settings → Data** to export or import settings. Back up axis files separately.
+
+![Export and import settings buttons under Data](docs/1.1.0/readme/en/backup.png)
 
 ---
 

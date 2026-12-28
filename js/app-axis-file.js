@@ -17,16 +17,6 @@ const AppAxisFile = (function () {
     ctx = bridge;
   }
 
-  function readFileText(file) {
-    if (typeof file.text === 'function') return file.text();
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('文件读取失败'));
-      reader.readAsText(file);
-    });
-  }
-
   async function importFileObject(file) {
     if (!file) return;
     if (file.name && !/\.(wwaxis|json)$/i.test(file.name)) {
@@ -38,7 +28,7 @@ const AppAxisFile = (function () {
       return;
     }
     try {
-      importAxisFromText(await readFileText(file), file.name || '轴文件');
+      importAxisFromText(await BrowserFile.readText(file), file.name || '轴文件');
     } catch (err) {
       AppShell.alertDialog('导入失败: ' + err.message);
     }
@@ -134,13 +124,7 @@ const AppAxisFile = (function () {
 
     // 浏览器：直接下载
     try {
-      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      BrowserFile.downloadText(text, fileName);
       return true;
     } catch (err) {
       AppShell.alertDialog('导出失败: ' + err.message);

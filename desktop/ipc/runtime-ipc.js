@@ -76,6 +76,7 @@ module.exports = function registerRuntimeIpc(ctx) {
     const next = {};
     const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
+    if (Number.isFinite(p.normalRepeatMs)) next.normalRepeatMs = clamp(Math.round(p.normalRepeatMs), 50, 2000);
     if (Number.isFinite(p.heavyHoldMs)) next.heavyHoldMs = clamp(p.heavyHoldMs, 0, 1500);
     if (Number.isFinite(p.timeoutSec)) {
       next.timeoutSec = p.timeoutSec === 0 ? 0 : clamp(p.timeoutSec, 3, 10);

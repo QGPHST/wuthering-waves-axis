@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="css/settings-gamepad.css">
 <link rel="stylesheet" href="css/gamepad-editor.css">
 <link rel="stylesheet" href="css/cloud-share.css">
+<link rel="stylesheet" href="css/rotation-report.css">
 <!-- 主题需在首屏渲染前应用，放在 head 内同步加载 -->
 <script src="js/theme.js"></script>
 </head>
@@ -710,6 +711,12 @@
           <span></span>
         </div>
         <div class="settings-row">
+          <label for="set-normal-repeat">长按普攻推进间隔</label>
+          <input id="set-normal-repeat" type="number" min="50" max="2000" step="1" value="150" aria-describedby="normal-repeat-help">
+          <span>ms</span>
+        </div>
+        <p class="settings-hint" id="normal-repeat-help">默认 150 ms，键鼠和手柄均生效。只推进悬浮窗里的连续普攻，不向游戏发送按键。</p>
+        <div class="settings-row">
           <label for="set-timeout">超时推进</label>
           <select id="set-timeout">
             <option value="0">关闭（一直等待按键）</option>
@@ -1252,7 +1259,9 @@
 <script src="data/character-index.js"></script>
 <script src="data/teams.js"></script>
 <script src="data/i18n-en-base.js"></script>
+<script src="data/character-operations.js"></script>
 <script src="js/escape.js"></script>
+<script src="js/browser-file.js"></script>
 <script src="js/axis-v4.js"></script>
 <script src="js/step-model.js"></script>
 <script src="js/axis-file.js"></script>
@@ -1275,7 +1284,12 @@
 <script src="js/simulator.js"></script>
 <script src="js/step-warnings.js"></script>
 <script src="js/team-library.js"></script>
+<script src="js/rotation-operations.js"></script>
+<script src="js/rotation-timing.js"></script>
+<script src="js/rotation-strategies.js"></script>
+<script src="js/rotation-planner.js"></script>
 <script src="js/recommend.js"></script>
+<script src="js/rotation-report.js"></script>
 <script src="js/timeline-lanes.js"></script>
 <script src="js/timeline-lane-timing.js"></script>
 <script src="js/timeline-lane-marquee.js"></script>

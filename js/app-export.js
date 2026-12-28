@@ -74,15 +74,7 @@ const AppExport = (function () {
       txt += '\n（没有循环轴，播放会在启动轴结束后停止）\n';
     }
 
-    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `排轴_${names.join('·')}_${Date.now()}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    BrowserFile.downloadText(txt, `排轴_${names.join('·')}_${Date.now()}.txt`, 'text/plain;charset=utf-8');
   }
 
   /* ---------- 图片 ---------- */
@@ -308,14 +300,7 @@ const AppExport = (function () {
       canvas.width = 0;
       canvas.height = 0;
       if (!blob) { AppShell.alertDialog('图片生成失败'); return; }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `鸣潮排轴_${teamNames(teamIds).join('·')}_${Date.now()}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      BrowserFile.download(blob, `鸣潮排轴_${teamNames(teamIds).join('·')}_${Date.now()}.png`);
     }, 'image/png');
   }
 

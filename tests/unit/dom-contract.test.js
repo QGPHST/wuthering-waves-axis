@@ -131,6 +131,11 @@ check('脚本顺序正确（data 在前、关键依赖先后、无重复）', ()
     const ib = scriptSrcs.indexOf(b);
     return ia >= 0 && ib >= 0 && ia < ib;
   };
+  for (const { rel, src } of allFront) {
+    if (/\bBrowserFile\./.test(src)) {
+      assert(before('js/browser-file.js', rel), '浏览器文件模块应先于 ' + rel + ' 加载');
+    }
+  }
   assert(before('js/timeline-virtual.js', 'js/timeline-render.js'),
     'timeline-virtual.js 必须在 timeline-render.js 之前');
   assert(before('js/timeline-time-view.js', 'js/timeline-render.js'),

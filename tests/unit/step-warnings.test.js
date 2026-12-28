@@ -294,6 +294,21 @@ check('跨切人、跨启动与循环段、空启动轴都按相邻使用时间�
   assert.equal(StepWarnings.analyze([], [skill('camellya', 'ultimate')], team).warnings.length, 0);
 });
 
+check('奥古斯塔解放二段、三段不报警也不重置首段冷却，跨轴同样生效', () => {
+  const first = skill('augusta', 'ultimate', { duration: 2 });
+  const second = skill('augusta', 'ultimate', { variant: 'ultimate2', duration: 3 });
+  const third = skill('augusta', 'ultimate', { params: { variant: 'ultimate3', duration: 4 } });
+  const analyze = (startup, loop) => cooldowns(StepWarnings.analyze(startup, loop, ['augusta']));
+  const list = analyze([first], [second, third, first]);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].index, 2);
+  deepEqual(list[0].from, { segment: 'startup', index: 0, global: 0 });
+  assert.equal(list[0].remaining, 16);
+  const filler = skill('augusta', 'normal', { duration: 16 });
+  assert.equal(analyze([], [first, second, third, filler, first]).length, 0);
+  assert.equal(analyze([second], [third, first]).length, 0);
+});
+
 check('刚好冷却完成不报；差 0.1 秒报 0.1；连续多次使用逐对判断', () => {
   const ready = StepWarnings.analyze([], [
     skill('camellya', 'ultimate', { duration: 25 }),

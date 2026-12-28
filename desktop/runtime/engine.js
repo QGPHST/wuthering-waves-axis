@@ -12,7 +12,7 @@
 const { STATES, MODES, PHASES } = require('./states.js');
 const {
   MIN_DURATION, MAX_DURATION, clampNumber,
-  expectedInputs, matchesInput, teamSlotOfStep
+  expectedInputs, matchesInput, teamSlotOfStep, isExplicitNormalFinisher
 } = require('./keymap.js');
 
 const ENGINE_METHODS = {
@@ -21,7 +21,7 @@ const ENGINE_METHODS = {
       : matchesInput(expectedInputs(step), event);
   },
 
-  _scheduleStep() {
+  _scheduleStep(options = {}) {
     clearTimeout(this._stepTimer);
     clearTimeout(this._timeoutTimer);
     this._stepTimer = null;
@@ -47,7 +47,7 @@ const ENGINE_METHODS = {
     }
 
     // P3 超时自动推进（默认关闭）
-    if (this.timeoutSec > 0) {
+    if (this.timeoutSec > 0 && step.advance !== 'auto') {
       this._timeoutTimer = setTimeout(() => {
         if (this.state !== STATES.RUNNING) return;
         this._advance(true, { timeout: true });
@@ -57,7 +57,7 @@ const ENGINE_METHODS = {
     // 普攻按住不放 → 进入重击步骤时直接接着蓄力
     this._maybeChainHeld(step);
     // 预输入: 上一步期间提前按下的键, 在本步开始时补命中
-    this._consumeBuffer();
+    if (!options.normalRepeat) this._consumeBuffer();
   },
 
   // 协奏技能由切人触发: 命中紧跟的切人步骤时, 一次按键同时推进协奏与切人
@@ -84,6 +84,7 @@ const ENGINE_METHODS = {
     this._timeoutTimer = null;
     this._clearHold();
 
+    this._clearNormalRepeat();
     const extra = meta && typeof meta === 'object' ? meta : {};
     const from = this.index;
     const phase = this.phase;
@@ -101,7 +102,7 @@ const ENGINE_METHODS = {
         total: this.steps.length
       }, extra));
       this._setState(STATES.RUNNING);
-      this._scheduleStep();
+      this._scheduleStep(extra);
       return;
     }
 
@@ -118,7 +119,7 @@ const ENGINE_METHODS = {
       }, extra));
       this._switchPhase(PHASES.LOOP);
       this._setState(STATES.RUNNING);
-      this._scheduleStep();
+      this._scheduleStep(extra);
       return;
     }
 
@@ -156,11 +157,62 @@ const ENGINE_METHODS = {
           total: this.steps.length
         }, extra));
         this._setState(STATES.RUNNING);
-        this._scheduleStep();
+        this._scheduleStep(extra);
       }
     } else {
       this._setState(STATES.FINISHED);
     }
+  },
+
+  /* ----- 只读识别普攻长按：每段计时只完成当前一个步骤 ----- */
+
+  _isNormalRepeatStep(step, event) {
+    if (step?.type !== 'skill' || step.advance === 'auto' || step.holdMs > 0 ||
+        step.condition != null || !this._matches(step, event)) return false;
+    if (step.action === 'normal') return true;
+    // 两个已有的收尾步骤明确由最后一次平 A 触发，不是普通 R 键解放。
+    return (event.padBinding || event.code === 'Mouse0') && isExplicitNormalFinisher(step);
+  },
+
+  _normalRepeatPosition() {
+    return { list: this.steps, index: this.index, phase: this.phase, loopDone: this.loopDone };
+  },
+
+  _normalRepeatMovedOne({ list, index, phase, loopDone }) {
+    if (this.state !== STATES.RUNNING) return false;
+    if (index + 1 < list.length) return this.steps === list && this.index === index + 1;
+    if (this.index !== 0 || this.phase !== PHASES.LOOP) return false;
+    return phase === PHASES.STARTUP
+      ? this.loopDone === loopDone
+      : this.steps === list && this.loopDone === loopDone + 1;
+  },
+
+  _armNormalRepeat(event, delay) {
+    this._clearNormalRepeat();
+    const step = this._current();
+    if (this.state !== STATES.RUNNING || this.mode !== MODES.INPUT ||
+        !this._held.has(event.code) || !this._isNormalRepeatStep(step, event)) return;
+    const ticket = { event: { ...event } };
+    this._normalRepeat = ticket;
+    ticket.timer = setTimeout(() => {
+      if (this._normalRepeat !== ticket) return;
+      this._normalRepeat = null;
+      if (this.state !== STATES.RUNNING || this.mode !== MODES.INPUT ||
+          !this._held.has(event.code) || this._current() !== step ||
+          !this._isNormalRepeatStep(step, ticket.event)) return;
+      // 连发抵达重击时，不把这一轮普攻已按住的时长沿用作重击蓄力。
+      this._normalRepeatBlockedHold = event.code;
+      const position = this._normalRepeatPosition();
+      this._advance(true, { normalRepeat: true });
+      if (this._normalRepeatMovedOne(position)) {
+        this._armNormalRepeat(ticket.event, this.normalRepeatMs);
+      }
+    }, delay);
+  },
+
+  _clearNormalRepeat() {
+    if (this._normalRepeat) clearTimeout(this._normalRepeat.timer);
+    this._normalRepeat = null;
   },
 
   /* ----- P3: 重击长按 ----- */
@@ -184,7 +236,7 @@ const ENGINE_METHODS = {
     if (holdMs <= 0) return;
 
     const expected = expectedInputs(step);
-    const code = expected.find(item => this._held.has(item));
+    const code = expected.find(item => this._held.has(item) && item !== this._normalRepeatBlockedHold);
     if (!code) return;
 
     const since = this._heldAt.get(code) || Date.now();

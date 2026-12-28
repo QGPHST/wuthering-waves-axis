@@ -380,17 +380,13 @@ const AppCloudShare = (function () {
     if (!result || !result.ok) { I.fileError = makeError('VALIDATION', { detail: (result && result.errors || []).slice(0, 3).join('；') }); renderImport(); return; }
     I.preview = { source: 'file', code: '', display: result.axis, applyData: result.axis, missing: (result.missing || []).slice() }; renderImport('import-confirm');
   }
-  function readTextFile(file) {
-    if (file && typeof file.text === 'function') return file.text();
-    return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result || '')); reader.onerror = () => reject(new Error('file read')); reader.readAsText(file); });
-  }
   async function previewFileObject(file) {
     if (!I || !file) return;
     const token = I.session; I.fileError = null; I.preview = null; I.previewError = null;
     if (file.name && !/\.(wwaxis|json)$/i.test(file.name)) { I.fileError = makeError('FILE_TYPE'); renderImport(); return; }
     if (Number.isFinite(file.size) && file.size > (typeof AxisFile !== 'undefined' ? AxisFile.MAX_BYTES : 524288)) { I.fileError = makeError('FILE_TOO_LARGE'); renderImport(); return; }
     try {
-      const text = await readTextFile(file); if (!I || I.session !== token || !isImportLive(token)) return;
+      const text = await BrowserFile.readText(file); if (!I || I.session !== token || !isImportLive(token)) return;
       previewFileText(text, file.name || 'axis.wwaxis', token);
     } catch (err) { if (I && I.session === token && isImportLive(token)) { I.fileError = makeError('FILE_READ', { detail: err && err.message }); renderImport(); } }
   }

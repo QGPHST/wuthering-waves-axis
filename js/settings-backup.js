@@ -81,6 +81,7 @@ const SettingsBackup = (function () {
   function pickPlay(raw) {
     const source = isObject(raw) ? raw : {};
     const out = {};
+    if (Number.isFinite(source.normalRepeatMs)) out.normalRepeatMs = clamp(Math.round(source.normalRepeatMs), 50, 2000, 150);
     if (Number.isFinite(source.heavyHoldMs)) out.heavyHoldMs = clamp(source.heavyHoldMs, 0, 1500, 300);
     if (Number.isFinite(source.timeoutSec)) out.timeoutSec = clamp(source.timeoutSec, 0, 60, 0);
     if (typeof source.ignoreMismatch === 'boolean') out.ignoreMismatch = source.ignoreMismatch;

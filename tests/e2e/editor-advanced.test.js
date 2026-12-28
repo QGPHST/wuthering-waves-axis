@@ -1802,8 +1802,12 @@ async function checkStepIconReplace() {
         return { mode: Timeline.getViewMode(), label5, label0, key5, src5, src0, tip5, dur5,
           count: Timeline.getLoopSteps().length, total: Timeline.getLanes('loop').totalTime };
       })()`);
-      const menuView = await run(`(async () => {
+      // 只在检查右键菜单时模拟前台，避免其他窗口抢焦点触发正常的失焦关闭。
+      const menuView = await require('./with-page-focus.js')(win, () => run(`(async () => {
         const wait = ms => new Promise(r => setTimeout(r, ms));
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        await frame();
+        await frame();
         const child = '${mode}' === 'lanes' ? '.lane-image'
           : '${mode}' === 'keys' ? '.keys-keycap' : '${mode}' === 'flat' ? '.step-label' : '.time-action';
         const opened = window.__iv.openStep('l-zani-normal', { child });
@@ -1822,7 +1826,7 @@ async function checkStepIconReplace() {
           labels: items.map(i => i.label), keys: items.map(i => i.key),
           current: items.filter(i => i.current).map(i => i.key).join('|'),
           allHit, inside, closed };
-      })()`);
+      })()`));
       viewResults[mode] = { info, menuView };
     }
     const viewOk = mode => {

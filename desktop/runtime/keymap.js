@@ -214,7 +214,7 @@ function normalizeStep(step, team, keymap) {
       hint: String(step.hint == null ? '' : step.hint).slice(0, 60),
       advance: step.advance === 'auto' ? 'auto' : 'manual',
       duration: clampNumber(step.duration, 0, MAX_DURATION, STEP_DURATION.note)
-    }, pickInput(step, team, keymap), extras);
+    }, step.advance === 'auto' ? {} : pickInput(step, team, keymap), extras);
   }
 
   if (step.type === 'switch') {
@@ -226,6 +226,13 @@ function normalizeStep(step, team, keymap) {
     }, pickInput(step, team, keymap), extras);
   }
 
+  // 旧布兰特强化技能曾登记成重击，直接播放旧轴时也迁移。
+  if (step.charId === 'brant' && step.action === 'heavy' && step.variant === 'enhanced-heavy') {
+    step = { ...step, action: 'resonance', variant: 'enhanced-resonance' };
+    if (step.input === 'Mouse0') delete step.input;
+    if (Array.isArray(step.inputs) && step.inputs.length === 1 &&
+        step.inputs[0] === 'Mouse0') delete step.inputs;
+  }
   const action = ACTION_DURATION[step.action] ? step.action : 'normal';
   // 形态仅供悬浮窗显示，按键与计时仍取基础动作。
   if (action === step.action && typeof step.variant === 'string' && /^[a-z0-9-]{1,40}$/.test(step.variant)) {
@@ -255,6 +262,17 @@ function expectedInputs(step) {
   if (Array.isArray(step.inputs) && step.inputs.length) return step.inputs;
   if (step.input) return [step.input];
   return [];
+}
+
+// 两个解放收尾虽用 ultimate 图标，但已明确指定单独的平 A 输入。
+function isExplicitNormalFinisher(step) {
+  const flat = flattenParams(step);
+  if (!flat || flat.type !== 'skill' || flat.action !== 'ultimate' ||
+      flat.advance === 'auto' || flat.holdMs > 0) return false;
+  const inputs = expectedInputs(flat);
+  return inputs.length === 1 && inputs[0] === 'Mouse0' &&
+    ((flat.charId === 'carlotta' && flat.variant === 'ultimate2') ||
+     (flat.charId === 'augusta' && flat.variant === 'ultimate3'));
 }
 
 function splitSpec(spec) {
@@ -303,6 +321,7 @@ module.exports = {
   normalizeStep,
   normalizeSteps,
   expectedInputs,
+  isExplicitNormalFinisher,
   splitSpec,
   matchesInput
 };

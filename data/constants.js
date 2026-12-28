@@ -261,7 +261,7 @@ const CHARACTER_EXTRA_ICONS = {
   ],
   brant: [
     ['resonance2', '共鸣技能二段', 'resonance'],
-    ['enhanced-heavy', '强化重击', 'heavy']
+    ['enhanced-resonance', '强化共鸣技能', 'resonance']
   ],
   aemeath: [
     ['form-switch1', '切换形态1', 'resonance'],
@@ -493,6 +493,7 @@ function getExtraSkillIcon(id, key) {
   // 旧轴、草稿和分享链接中的重复图标沿用同图的保留项。
   if ((id === 'zani' && key === 'enhanced-normal2') ||
       (id === 'yangyang-xuanling' && key === 'normal2')) key = 'enhanced-normal1';
+  if (id === 'brant' && key === 'enhanced-heavy') key = 'enhanced-resonance';
   return getCharacterExtraIcons(id).find(item => item.key === key) || null;
 }
 

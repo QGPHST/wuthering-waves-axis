@@ -1,0 +1,142 @@
+/* ============================================================
+ * 推荐轴生成报告面板（任务 D）
+ * 折叠条位于排轴区上方，不遮挡编辑器；配色全部走主题变量，深浅主题通用。
+ * ============================================================ */
+
+/* 外层保持裁切（overflow:hidden），但自身是纵向 flex：
+ * 摘要固定高度、正文占剩余空间并自行滚动。
+ * 之前外层是 block 且正文自带 max-height，父级 flex 压缩外层时正文不跟着缩，
+ * 于是正文下半段被外层裁掉、最后一行永远读不到。 */
+.rot-report {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(46vh, 360px);
+  margin: 6px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.5;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.rot-report[hidden] { display: none; }
+
+.rot-report-head {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  background: var(--bg-panel);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rot-report-head:hover { background: var(--bg-hover); }
+.rot-report-head:focus-visible { outline: none; box-shadow: var(--ring); }
+
+.rot-report-caret {
+  flex: none;
+  width: 10px;
+  color: var(--ink-mute);
+  font-size: 10px;
+}
+
+.rot-report-title {
+  flex: none;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.rot-report-badge {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--warning-line);
+  border-radius: 8px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.rot-report-summary {
+  flex: 1 1 180px;
+  min-width: 0;
+  color: var(--ink-dim);
+  overflow-wrap: anywhere;
+}
+
+/* 正文不再自带 max-height：它跟随外层高度收缩（min-height:0），
+ * 高度不足时在自身内部滚动，保证最后一行始终能滚到可见区。 */
+.rot-report-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--border);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.rot-report-body[hidden] { display: none; }
+.rot-report-body:focus-visible { outline: none; box-shadow: var(--ring); }
+
+.rot-report-stale {
+  margin-bottom: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--warning-line);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+
+.rot-report-sec { margin-bottom: 8px; }
+.rot-report-sec:last-of-type { margin-bottom: 4px; }
+
+.rot-report-sec-title {
+  margin: 0 0 3px;
+  color: var(--ink-dim);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rot-report-list {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.rot-report-item {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.rot-report-foot {
+  margin-top: 6px;
+  color: var(--ink-mute);
+  font-size: 11px;
+}
+
+.rot-report[data-state="stale"] .rot-report-summary { color: var(--ink-mute); }
+
+/* 窄窗：摘要换行、字号收紧，避免横向溢出 */
+@media (max-width: 720px) {
+  .rot-report { font-size: 11px; max-height: min(52vh, 320px); }
+  .rot-report-head { padding: 6px 8px; }
+  .rot-report-body { padding: 6px 8px 8px; }
+  .rot-report-summary { flex-basis: 100%; }
+}
+
+/* 英文界面文案更长：允许标题与摘要各自换行 */
+html[lang="en"] .rot-report-summary { flex-basis: 220px; }

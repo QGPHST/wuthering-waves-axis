@@ -75,6 +75,7 @@ const DEFAULTS = {
   },
   // P3 播放行为
   play: {
+    normalRepeatMs: 150,
     heavyHoldMs: 300,   // 重击长按阈值（普攻长按派生重击约 0.2–0.3s）; 0 = 关闭
     timeoutSec: 0,      // 超时自动推进; 0 = 关闭
     ignoreMismatch: false,    // true = 宽松模式（按错不提示、不推进）
@@ -114,6 +115,10 @@ function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
+function normalizeNormalRepeatMs(value, fallback = DEFAULTS.play.normalRepeatMs) {
+  return Number.isFinite(value) ? Math.min(2000, Math.max(50, Math.round(value))) : fallback;
+}
+
 function read() {
   if (cache) return cache;
   let loaded = clone(DEFAULTS);
@@ -151,6 +156,7 @@ function read() {
           migrated = true;
         }
         loaded.play = Object.assign({}, DEFAULTS.play, raw.play || {});
+        loaded.play.normalRepeatMs = normalizeNormalRepeatMs(loaded.play.normalRepeatMs);
         loaded.update = Object.assign({}, DEFAULTS.update, raw.update || {});
         loaded.files = Object.assign({}, DEFAULTS.files, raw.files || {});
         if (typeof loaded.files.axisDir !== 'string') loaded.files.axisDir = '';
@@ -248,7 +254,8 @@ function patch(partial) {
     if (!Array.isArray(current.keymap.switch)) current.keymap.switch = DEFAULTS.keymap.switch.slice();
   }
   if (partial && partial.play && typeof partial.play === 'object') {
-    current.play = Object.assign({}, current.play, partial.play);
+    const repeatMs = normalizeNormalRepeatMs(partial.play.normalRepeatMs, current.play.normalRepeatMs);
+    current.play = Object.assign({}, current.play, partial.play, { normalRepeatMs: repeatMs });
   }
   if (partial && partial.update && typeof partial.update === 'object') {
     current.update = Object.assign({}, current.update, partial.update);

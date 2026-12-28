@@ -115,7 +115,7 @@ function createPadController({ service, Settings, Windows, runtime, recording, s
       if (e.type !== 'down' || !duplicate(id, 'gamepad', e.at)) GamepadRecording.feed(e);
       return;
     }
-    if (e.type === 'cancel' || runtime.state !== 'running') return;
+    if (e.type !== 'cancel' && runtime.state !== 'running') return;
     const current = runtime.steps[runtime.index];
     const target = current && runtime.padHint(current)?.binding === e.binding ? actionId(current, runtime.team) : id;
     if (e.type === 'down' && duplicate(target, 'gamepad', e.at)) return;

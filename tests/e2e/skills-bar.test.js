@@ -911,10 +911,13 @@ async function main() {
     await moveMouse(resCenter.x, resCenter.y);
     const openedRes = await waitMenuOpen();
     await waitIcons();
-    const menuInfo = await win.webContents.executeJavaScript(`(() => {
+    const menuInfo = await win.webContents.executeJavaScript(`(async () => {
       const menu = document.getElementById('skill-branch-menu');
       const card = document.querySelector('#skills-panel .skill-card[data-c2-action="resonance"]');
       if (!menu || menu.hidden) return { open: false };
+      // 等弹层入场完成，再用当前布局测量间隙，避免沿用展开前的坐标。
+      await Promise.allSettled(menu.getAnimations().map(a => a.finished));
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const mr = menu.getBoundingClientRect();
       const cr = card.getBoundingClientRect();
       const cs = getComputedStyle(menu);
@@ -977,26 +980,44 @@ async function main() {
 
     // 悬停到间隙桥接区、弹层内部不关闭；移出后关闭且不写轴
     const noWriteHover = await win.webContents.executeJavaScript('({ rev: Timeline.getRevision(), undo: Timeline.canUndo(), len: Timeline.getLoopSteps().length })');
-    await moveMouse(resCenter.x, resCenter.top - 6);
-    await sleep(320);
-    const bridgeHolds = await win.webContents.executeJavaScript('SkillsBranches.isOpen()');
-    const resMenuRect = await rectOf('#skill-branch-menu .skill-branch-item[data-branch-kind="variant"]');
-    if (resMenuRect) await moveMouse(resMenuRect.x, resMenuRect.y);
-    await sleep(320);
-    const menuHolds = await win.webContents.executeJavaScript('SkillsBranches.isOpen()');
-    await moveMouse(12, 120);
-    const closedAfterLeave = await waitMenuClosed();
-    const afterLeaveState = await win.webContents.executeJavaScript(`(() => ({
-      open: SkillsBranches.isOpen(),
-      expanded: document.querySelector('#skills-panel .skill-card[data-c2-action="resonance"]').getAttribute('aria-expanded'),
-      rev: Timeline.getRevision(), undo: Timeline.canUndo(), len: Timeline.getLoopSteps().length
-    }))()`);
-    check('悬停跨间隙 13px 与移入弹层不闪烁；移出后收起且悬停/移动不写轴也不入历史',
-      bridgeHolds && menuHolds && !!closedAfterLeave && !afterLeaveState.open &&
-      afterLeaveState.expanded === 'false' &&
-      afterLeaveState.rev === noWriteHover.rev && afterLeaveState.undo === noWriteHover.undo &&
-      afterLeaveState.len === noWriteHover.len,
-      JSON.stringify({ bridgeHolds, menuHolds, afterLeaveState }));
+    await require('./with-page-focus.js')(win, async () => {
+      await win.webContents.executeJavaScript(`(() => {
+        const menu = document.getElementById('skill-branch-menu');
+        let changes = 0;
+        const observer = new MutationObserver(records => { changes += records.length; });
+        observer.observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+        window.__branchHoverSnapshot = finish => {
+          if (finish) { observer.disconnect(); delete window.__branchHoverSnapshot; }
+          return {
+            open: SkillsBranches.isOpen() && !menu.hidden, changes,
+            focused: document.hasFocus(), hovered: menu.matches(':hover'),
+            target: [...document.querySelectorAll(':hover')].at(-1)?.className
+          };
+        };
+      })()`);
+      const bridgeCard = await rectOf('#skills-panel .skill-card[data-c2-action="resonance"]');
+      await moveMouse(bridgeCard.x, bridgeCard.top - 6);
+      await sleep(320);
+      const bridge = await win.webContents.executeJavaScript('window.__branchHoverSnapshot(false)');
+      const resMenuRect = await rectOf('#skill-branch-menu .skill-branch-item[data-branch-kind="variant"]');
+      if (resMenuRect) await moveMouse(resMenuRect.x, resMenuRect.y);
+      await sleep(320);
+      const inside = await win.webContents.executeJavaScript('window.__branchHoverSnapshot(true)');
+      await moveMouse(12, 120);
+      const closedAfterLeave = await waitMenuClosed();
+      const afterLeaveState = await win.webContents.executeJavaScript(`(() => ({
+        open: SkillsBranches.isOpen(),
+        expanded: document.querySelector('#skills-panel .skill-card[data-c2-action="resonance"]').getAttribute('aria-expanded'),
+        rev: Timeline.getRevision(), undo: Timeline.canUndo(), len: Timeline.getLoopSteps().length
+      }))()`);
+      check('悬停跨间隙 13px 与移入弹层不闪烁；移出后收起且悬停/移动不写轴也不入历史',
+        bridge.open && bridge.hovered && inside.open && inside.hovered && inside.changes === 0 &&
+        !!closedAfterLeave && !afterLeaveState.open &&
+        afterLeaveState.expanded === 'false' &&
+        afterLeaveState.rev === noWriteHover.rev && afterLeaveState.undo === noWriteHover.undo &&
+        afterLeaveState.len === noWriteHover.len,
+        JSON.stringify({ bridge, inside, bridgeCard, resMenuRect, afterLeaveState }));
+    });
 
     // 3. 横移到普攻卡立即切换（3 项：基础 + 强化普攻 + 重斩·终夜，按基础动作 normal 分组）
     const normalCenter = await rectOf('#skills-panel .skill-card[data-c2-action="normal"]');
@@ -2060,7 +2081,7 @@ async function main() {
   } catch (err) {
     check('技能分支测试段无未捕获异常', false, err && err.stack ? err.stack : String(err));
   } finally {
-    try { await win.webContents.executeJavaScript('if (typeof SkillsBranches !== "undefined") SkillsBranches.close(); true'); } catch (err) { /* 清理 */ }
+    try { await win.webContents.executeJavaScript('window.__branchHoverSnapshot?.(true); if (typeof SkillsBranches !== "undefined") SkillsBranches.close(); true'); } catch (err) { /* 清理 */ }
     if (dbgReady) { try { win.webContents.debugger.detach(); } catch (err) { /* 已分离 */ } }
     try {
       await win.webContents.executeJavaScript(`(async () => {

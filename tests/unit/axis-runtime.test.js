@@ -59,6 +59,13 @@ const up = (code, extra) => Object.assign({ type: 'keyup', code }, extra);
 
 section('步骤补全（默认键位 / 时长）');
 
+const oldBrant = { type: 'skill', charId: 'brant', action: 'heavy', variant: 'enhanced-heavy', input: 'Mouse0' };
+const oldBrantStep = normalizeSteps([oldBrant], ['brant'])[0];
+eq('桌面直接播放旧布兰特轴使用强化共鸣技能 E',
+  [oldBrantStep.action, oldBrantStep.variant, oldBrantStep.input], ['resonance', 'enhanced-resonance', 'KeyE']);
+eq('桌面保留旧布兰特的自定义按键',
+  normalizeSteps([{ ...oldBrant, input: 'KeyF' }], ['brant'])[0].input, 'KeyF');
+
 const normalized = normalizeSteps([
   { type: 'skill', charId: 'yinlin', action: 'resonance' },
   { type: 'switch', to: 'changli' },
@@ -1062,6 +1069,259 @@ async function testTeamSwitchClick() {
   rt.dispose();
 }
 
+
+function testHeldNormalRepeat() {
+  section('长按普攻：同一物理输入逐步推进');
+  const saved = {
+    setTimeout: global.setTimeout, clearTimeout: global.clearTimeout,
+    setInterval: global.setInterval, clearInterval: global.clearInterval, now: Date.now
+  };
+  let now = 1000, sequence = 0;
+  const pending = new Map();
+  global.setTimeout = (fn, ms = 0) => {
+    const id = ++sequence;
+    pending.set(id, { fn, due: now + ms });
+    return id;
+  };
+  global.clearTimeout = id => pending.delete(id);
+  global.setInterval = () => 0; // 测试倒计时设置为 0，不需要每秒刷新。
+  global.clearInterval = () => {};
+  Date.now = () => now;
+  const tick = ms => {
+    const end = now + ms;
+    while (true) {
+      const item = [...pending].sort((a, b) => a[1].due - b[1].due)[0];
+      if (!item || item[1].due > end) break;
+      pending.delete(item[0]);
+      now = Math.max(now, item[1].due);
+      item[1].fn();
+    }
+    now = end;
+  };
+  const make = (actions, options = {}, startupSteps = []) => {
+    const rt = new AxisRuntime({ countdownMs: 0, loop: false, bufferMs: 0, ...options });
+    const steps = list => list.map(step => typeof step === 'string'
+      ? { type: 'skill', charId: 'yinlin', action: step } : step);
+    rt.load({ team: TEAM, startupSteps: steps(startupSteps), loopSteps: steps(actions) });
+    rt.start();
+    tick(0);
+    return rt;
+  };
+  const mouseDown = { type: 'mousedown', code: 'Mouse0' };
+  const mouseUp = { type: 'mouseup', code: 'Mouse0' };
+  try {
+    const rt = make(['normal', 'normal', 'normal', 'normal', 'heavy', 'ultimate'], { heavyHoldMs: 300 });
+    eq('缺省连发间隔150ms', rt.normalRepeatMs, 150);
+    eq('鼠标第一次原始输入正常命中', rt.feed(mouseDown), true);
+    eq('第一次只推进一格', rt.index, 1);
+    tick(149);
+    eq('按住149ms不连发', rt.index, 1);
+    eq('重复down不重新推进也不改变间隔', rt.feed(mouseDown), false);
+    tick(1);
+    eq('150ms后只推进一个下个普攻', rt.index, 2);
+    tick(149);
+    eq('第二个间隔未满不抢跑', rt.index, 2);
+    tick(1);
+    eq('第二个间隔只推进一个', rt.index, 3);
+    tick(150);
+    eq('可以逐次连到重击前最后一A', rt.index, 4);
+    tick(900);
+    eq('连发不能继承按住时长而触发同键重击', rt.index, 4);
+    rt.feed(mouseUp);
+    rt.feed(mouseDown);
+    tick(299);
+    eq('重新真实输入后重击仍需自身阈值', rt.index, 4);
+    tick(1);
+    eq('合法重击长按仍可完成', rt.index, 5);
+    tick(300);
+    eq('普通大招不会被普攻代替', rt.index, 5);
+    eq('普通大招仍由 R 命中', rt.feed(key('KeyR')), true);
+    rt.dispose();
+
+    const edited = make(['normal', 'normal', 'normal', 'normal'], { normalRepeatMs: 90, keymap: { normal: 'KeyJ' } });
+    edited.feed(key('KeyJ'));
+    tick(89);
+    eq('键盘改键和自定义间隔：89ms不进', edited.index, 1);
+    tick(1);
+    eq('键盘改键和自定义间隔：90ms进', edited.index, 2);
+    edited.feed(up('KeyJ'));
+    tick(300);
+    eq('一松手立即结束，即使下一步仍A', edited.index, 2);
+    edited.feed(key('KeyJ'));
+    eq('松开重按可继续一个', edited.index, 3);
+    edited.configure({ normalRepeatMs: 200 });
+    tick(450);
+    eq('更改间隔取消当前这轮，需重新按下', edited.state, STATES.RUNNING);
+    edited.feed(up('KeyJ'));
+    edited.feed(key('KeyJ'));
+    eq('重按后可以完成', edited.state, STATES.FINISHED);
+    edited.dispose();
+
+    const stall = make(['normal', 'normal', 'normal', 'normal', 'ultimate']);
+    stall.feed(mouseDown);
+    now += 700; // 模拟主进程忙碌，计时器迟到但不能补发多格。
+    tick(0);
+    eq('计时回调延迟只推进一格，不追赶', stall.index, 2);
+    tick(149);
+    eq('下一间隔从实际推进重新计时', stall.index, 2);
+    stall.resetInputs();
+    tick(500);
+    eq('监听重置清理该轮计时', stall.index, 2);
+    stall.dispose();
+
+    const wait = { type: 'note', advance: 'auto', duration: 0.5, text: '无键等待' };
+    const conditional = { type: 'skill', charId: 'yinlin', action: 'normal', condition: { var: 'ready', op: 'eq', value: 1 } };
+    const bounds = make(['normal', 'normal', wait, 'normal', 'normal', 'resonance']);
+    bounds.feed(mouseDown);
+    tick(150);
+    eq('长按遇无键等待立即停止普通连发', bounds.index, 2);
+    tick(500);
+    eq('无键等待按原计时推进，不继续旧普攻', bounds.index, 3);
+    tick(300);
+    eq('等待后必须重新按下', bounds.index, 3);
+    bounds.feed(mouseUp);
+    bounds.feed(mouseDown);
+    bounds.pause();
+    tick(350);
+    eq('暂停取消计时', [bounds.state, bounds.index], [STATES.PAUSED, 4]);
+    bounds.resume();
+    tick(350);
+    eq('恢复不自动重启', bounds.index, 4);
+    bounds.feed(mouseUp);
+    bounds.feed(mouseDown);
+    eq('物理重新按下可继续', bounds.index, 5);
+    bounds.dispose();
+
+    const guarded = make(['normal', conditional, 'normal', 'normal']);
+    guarded.setVariable('ready', 1);
+    guarded.feed(mouseDown);
+    tick(550);
+    eq('有条件步骤由原判定路径处理，不作持续普攻目标', guarded.index, 1);
+    guarded.dispose();
+
+    const manual = make(['normal', 'normal', 'normal', 'normal', 'normal']);
+    manual.feed(mouseDown);
+    manual.next();
+    tick(500);
+    eq('手动前进后不继承连发', manual.index, 2);
+    manual.feed(mouseUp);
+    manual.feed(mouseDown);
+    manual.setKeymap({ normal: 'KeyJ' });
+    tick(500);
+    eq('修改绑定取消先前的连发', manual.index, 3);
+    manual.feed(key('KeyJ'));
+    manual.stop();
+    tick(500);
+    eq('停止清理连发并复位', [manual.state, manual.index], [STATES.IDLE, 0]);
+    manual.dispose();
+
+    const seamless = make(['normal', 'normal'], { loop: true }, ['normal']);
+    seamless.feed(mouseDown);
+    eq('无缝从启动轴转入循环轴普通A', [seamless.phase, seamless.index], ['loop', 0]);
+    tick(150);
+    eq('跨阶段仍按一次完整间隔逐步推进', seamless.index, 1);
+    tick(150);
+    eq('无倒计时的循环回卷仍只逐步推进', [seamless.index, seamless.loopDone], [0, 1]);
+    seamless.feed(mouseUp);
+    tick(150);
+    eq('回卷后松手停止', seamless.index, 0);
+    seamless.dispose();
+
+    const combo = make(['normal', 'normal', 'normal'], { keymap: { normal: 'Ctrl+KeyJ' } });
+    combo.feed(key('ControlLeft', { ctrlKey: true }));
+    combo.feed(key('KeyJ', { ctrlKey: true }));
+    combo.feed(up('ControlLeft'));
+    tick(300);
+    eq('键盘组合键松开修饰键亦停止', combo.index, 1);
+    combo.dispose();
+
+    const finisher = { type: 'skill', charId: 'carlotta', action: 'ultimate', variant: 'ultimate2', input: 'Mouse0' };
+    const special = make(['normal', finisher, 'ultimate']);
+    special.feed(mouseDown);
+    tick(150);
+    eq('明确 A 键的解放二段可完成，随后停在普通R', special.index, 2);
+    tick(250);
+    eq('不会穿过后续普通R', special.state, STATES.RUNNING);
+    special.dispose();
+
+    const remappedFinish = make(['normal', finisher, 'ultimate'], { keymap: { normal: 'KeyJ' } });
+    remappedFinish.feed(key('KeyJ'));
+    tick(300);
+    eq('改绑普通攻击并不会越过仍显式绑定Mouse0的终段', remappedFinish.index, 1);
+    remappedFinish.feed(up('KeyJ'));
+    eq('明确指定鼠标终段仍可真实命中', remappedFinish.feed(mouseDown), true);
+    remappedFinish.dispose();
+
+    const fresh = make(['normal', 'normal', 'normal'], { keymap: { normal: 'KeyJ' } });
+    fresh.feed(key('KeyJ'));
+    fresh.pause();
+    fresh.resetInputs();
+    fresh.resume();
+    eq('显式系统repeat事件在暂停恢复且监听重置后也不是新输入',
+      fresh.feed(key('KeyJ', { repeat: true })), false);
+    tick(300);
+    eq('系统repeat不启动计时', fresh.index, 1);
+    fresh.feed(up('KeyJ'));
+    fresh.feed(key('KeyJ'));
+    tick(150);
+    eq('释放并实际重新按下恢复连发', fresh.state, STATES.FINISHED);
+    fresh.dispose();
+
+    const { createActions, hint } = require('../../desktop/gamepad/actions');
+    const Pad = require('../../js/gamepad-settings-model');
+    const pad = make(['normal', 'normal', 'normal', 'normal', 'resonance']);
+    const profile = Pad.normalize({ ...Pad.defaultSettings(), bindings: { ...Pad.defaultSettings().bindings, normal: 'lb+east' } });
+    pad.padHint = step => hint(step, pad.team, profile, 'xbox');
+    const actions = createActions(profile, e => pad.feed({
+      type: 'pad-' + e.type, code: 'pad:' + e.binding, padBinding: e.binding, padElapsed: e.elapsed
+    }), { setTimeout, clearTimeout, now: () => now });
+    actions.feed({ code: 'lb', type: 'down' });
+    actions.feed({ code: 'east', type: 'down' });
+    eq('真实手柄动作解析支持已改绑的组合键', pad.index, 1);
+    tick(149);
+    eq('手柄149ms未到阈值', pad.index, 1);
+    tick(1);
+    eq('手柄满150ms逐步推进', pad.index, 2);
+    actions.feed({ code: 'lb', type: 'up' });
+    tick(350);
+    eq('手柄松开组合键修饰键即停', pad.index, 2);
+    actions.feed({ code: 'east', type: 'up' });
+    actions.feed({ code: 'lb', type: 'down' });
+    actions.feed({ code: 'east', type: 'down' });
+    eq('实体手柄重新按下仍能命中', pad.index, 3);
+    actions.reset();
+    tick(300);
+    eq('手柄取消事件终止计时', pad.index, 3);
+    pad.dispose();
+
+    const amb = make(['normal', 'normal', 'normal', 'resonance']);
+    const defaults = Pad.defaultSettings();
+    amb.padHint = step => hint(step, amb.team, defaults, 'xbox');
+    const physical = createActions(defaults, e => amb.feed({
+      type: 'pad-' + e.type, code: 'pad:' + e.binding, padBinding: e.binding, padElapsed: e.elapsed
+    }), { setTimeout, clearTimeout, now: () => now });
+    physical.feed({ code: 'west', type: 'down' });
+    tick(79);
+    eq('默认手柄普攻先保留80ms组合键识别窗口', amb.index, 0);
+    tick(1);
+    eq('单独手柄按键经过窗口，只完成第一个动作', amb.index, 1);
+    tick(69);
+    eq('手柄组合识别后仍按物理149ms计时', amb.index, 1);
+    tick(1);
+    eq('手柄物理按满150ms时完成下一个普攻', amb.index, 2);
+    physical.feed({ code: 'west', type: 'up' });
+    tick(350);
+    eq('默认手柄普攻松手停止', amb.index, 2);
+    amb.dispose();
+  } finally {
+    global.setTimeout = saved.setTimeout;
+    global.clearTimeout = saved.clearTimeout;
+    global.setInterval = saved.setInterval;
+    global.clearInterval = saved.clearInterval;
+    Date.now = saved.now;
+  }
+}
+
 /* ---------- 主流程 ---------- */
 
 (async () => {
@@ -1082,6 +1342,7 @@ async function testTeamSwitchClick() {
   await testLoopEndNote();
   await testAssistBySwitch();
   await testTeamSwitchClick();
+  testHeldNormalRepeat();
 
   console.log('\n' + '-'.repeat(56));
   console.log('单测总计: ' + (pass + fail) + ' 项 · 通过 ' + pass + ' · 失败 ' + fail);

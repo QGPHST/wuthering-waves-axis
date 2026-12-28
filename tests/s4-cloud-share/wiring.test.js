@@ -41,6 +41,11 @@ check(mod.errorText({ code: 'TOO_LARGE' }).includes('.wwaxis'), '超限时提供
 const summary = mod.buildShareText({ code: 'ABC234', expiresAt: '2030-02-03T00:00:00Z', axis: { team: ['demo'], startupSteps: [{}], loopSteps: [{ hint: 'private-note' }, {}] } });
 check(summary.includes('ABC234') && summary.includes('demo') && summary.includes('启动轴 1 步 · 循环轴 2 步') && !summary.includes('private-note'), '复制摘要包含双段计数且不泄露批注');
 
+const fixture = fs.readFileSync(path.join(__dirname, 'ui.html'), 'utf8');
+const scripts = [...fixture.matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
+const fileIndex = scripts.indexOf('../../js/browser-file.js');
+check(fileIndex >= 0 && fileIndex < scripts.indexOf('../../js/app-cloud-share.js'), '独立测试页先加载浏览器文件模块');
+
 const hasCss = htmlSrc.includes('css/cloud-share.css');
 const hasJs = htmlSrc.includes('js/app-cloud-share.js');
 check(hasCss && hasJs, 'index.html 已同时接入样式与脚本');

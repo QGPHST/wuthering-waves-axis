@@ -1,11 +1,12 @@
 'use strict';
 
 const Model = require('../../js/gamepad-settings-model');
-const { teamSlotOfStep } = require('../runtime/keymap');
+const { teamSlotOfStep, isExplicitNormalFinisher } = require('../runtime/keymap');
 
 function actionId(step, team) {
   if (!step || step.advance === 'auto') return '';
   if (step.type === 'switch') return 'switch' + teamSlotOfStep(step, team);
+  if (isExplicitNormalFinisher(step)) return 'normal';
   return step.type === 'note' ? 'note' : step.action;
 }
 
@@ -45,6 +46,13 @@ function createActions(profile, emit, clock = { setTimeout, clearTimeout, now: (
       if (!entry) return;
       clock.clearTimeout(entry.timer);
       held.delete(code);
+      // 一个组合键少了任一组成键，即不再保持该动作。
+      for (const active of held.values()) {
+        if (!active.binding?.startsWith(code + '+')) continue;
+        send(active, 'up', at);
+        active.binding = null;
+        active.consumed = true;
+      }
       if (!entry.consumed && !entry.binding) commit(entry, code);
       if (entry.binding) send(entry, 'up', at);
       return;

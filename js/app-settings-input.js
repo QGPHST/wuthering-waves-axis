@@ -233,14 +233,27 @@ const AppSettingsInput = (function () {
         return;
       }
       try {
-        await window.wwDesktop.setPlayOptions(patch);
+        const saved = await window.wwDesktop.setPlayOptions(patch);
         if (ctx.onPlayChanged) ctx.onPlayChanged();
         ctx.toast('播放设置已应用');
+        return saved;
       } catch (err) {
         ctx.toast('保存失败: ' + err.message);
       }
     };
 
+    els.setNormalRepeat.addEventListener('change', async () => {
+      const field = els.setNormalRepeat;
+      const value = field.valueAsNumber;
+      if (!Number.isInteger(value) || value < 50 || value > 2000) {
+        field.value = field.defaultValue;
+        ctx.toast('普攻推进间隔须为 50–2000 毫秒的整数');
+        return;
+      }
+      const saved = await save({ normalRepeatMs: value });
+      if (saved && Number.isInteger(saved.normalRepeatMs)) field.defaultValue = String(saved.normalRepeatMs);
+      field.value = field.defaultValue;
+    });
     els.setHeavyHold.addEventListener('change', () => {
       save({ heavyHoldMs: Number(els.setHeavyHold.value) });
     });
@@ -262,13 +275,15 @@ const AppSettingsInput = (function () {
   async function loadPlayOptionsIntoForm() {
     const els = ctx.els;
     const desktop = !!window.wwDesktop && typeof window.wwDesktop.getPlayOptions === 'function';
-    [els.setHeavyHold, els.setTimeoutMode, els.setMismatch, els.setLoopCountdown].forEach(el => {
+    [els.setNormalRepeat, els.setHeavyHold, els.setTimeoutMode, els.setMismatch, els.setLoopCountdown].forEach(el => {
       el.disabled = !desktop;
     });
     if (!desktop) return;
 
     try {
       const p = await window.wwDesktop.getPlayOptions();
+      els.setNormalRepeat.defaultValue = String(Number.isInteger(p.normalRepeatMs) ? p.normalRepeatMs : 150);
+      els.setNormalRepeat.value = els.setNormalRepeat.defaultValue;
       els.setHeavyHold.value = String(p.heavyHoldMs || 0);
       els.setTimeoutMode.value = String(p.timeoutSec || 0);
       els.setMismatch.value = p.advanceOnMismatch ? 'advance' : (p.ignoreMismatch ? 'loose' : 'warn');

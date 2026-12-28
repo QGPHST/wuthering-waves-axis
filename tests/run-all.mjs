@@ -51,9 +51,15 @@ const dataCode = await run(process.execPath, ['tests/unit/data-validate.test.js'
 const packSyncCode = await run(process.execPath, ['tests/unit/character-pack-sync.test.js'], '数据同步 · characters.js ↔ 内置角色包');
 const contractCode = await run(process.execPath, ['tests/unit/dom-contract.test.js'], '纯逻辑单测 · 模块契约（DOM id / 脚本顺序 / 跨模块导出）');
 const v4Code = await run(process.execPath, ['tests/unit/v4.test.js'], '纯逻辑单测 · .wwaxis v4（变量 / 条件 / 循环轮数 / 锚点）');
+const browserFileCode = await run(process.execPath, ['tests/unit/browser-file.test.js'], '浏览器文件读写');
 const backupCode = await run(process.execPath, ['tests/unit/backup.test.js'], '纯逻辑单测 · 设置备份 / .wwteam 队伍文件');
 const i18nCode = await run(process.execPath, ['tests/unit/i18n-packs.test.js'], '纯逻辑单测 · i18n / 角色数据包');
 const recommendCode = await run(process.execPath, ['tests/unit/recommend.test.js'], '纯逻辑单测 · recommend（组合评分边界 / 配队库联动）');
+const rotationOpsCode = await run(process.execPath, ['tests/unit/rotation-operations.test.js'], '推荐轴 · rotation-operations（操作库与多次出场）');
+const rotationTimingCode = await run(process.execPath, ['tests/unit/rotation-timing.test.js'], '推荐轴 · rotation-timing（30 秒与冷却复核）');
+const rotationStrategiesCode = await run(process.execPath, ['tests/unit/rotation-strategies.test.js'], '推荐轴 · rotation-strategies（候选评分与策略）');
+const rotationReportCode = await run(process.execPath, ['tests/unit/rotation-report.test.js'], '推荐轴 · rotation-report（生成报告）');
+const rotationRegressionCode = await run(process.execPath, ['tests/unit/rotation-regression.test.js'], '推荐轴 · rotation-regression（统一集成回归）');
 const teamLibraryCode = await run(process.execPath, ['tests/unit/team-library.test.js'], '纯逻辑单测 · team-library（社区配队库）');
 const themeCode = await run(process.execPath, ['tests/unit/theme.test.js'], '纯逻辑单测 · theme（自定义配色对比度）');
 const teamAxisCode = await run(process.execPath, ['tests/unit/team-axis.test.js'], '纯逻辑单测 · team-axis（每队一份轴）');
@@ -84,7 +90,9 @@ const unitCode = tempCode === 0 && cloudUnits.every(code => code === 0) && roleM
   mechanicsCode === 0 && skillsCode === 0 &&
   timelineCode === 0 && batchCode === 0 && lanesCode === 0 && marqueeCode === 0 && keysCode === 0 && timeCode === 0 && warningCode === 0 &&
   practiceCode === 0 && dataCode === 0 && packSyncCode === 0 && contractCode === 0 &&
-  v4Code === 0 && backupCode === 0 && i18nCode === 0 && recommendCode === 0 &&
+  v4Code === 0 && browserFileCode === 0 && backupCode === 0 && i18nCode === 0 && recommendCode === 0 &&
+  rotationOpsCode === 0 && rotationTimingCode === 0 && rotationStrategiesCode === 0 &&
+  rotationReportCode === 0 && rotationRegressionCode === 0 &&
   teamLibraryCode === 0 &&
   themeCode === 0 && teamAxisCode === 0 && recorderCode === 0 && axisFilesCode === 0 &&
   hotkeyCode === 0 &&
@@ -130,7 +138,8 @@ if (electronPath && !unitOnly) {
   const guideShare = await run(electronPath, ['tests/e2e/guide-share.test.js'], 'Electron · 使用文档与分享显示');
   const roleMotionE2e = await run(electronPath, ['tests/e2e/overlay-role-motion.test.js'], 'Electron · 悬浮窗角色分组与动效');
   const gamepadOverlay = await run(electronPath, ['tests/e2e/gamepad-overlay.test.js'], 'Electron · 手柄悬浮窗三布局');
-  e2eCode = [...cloudE2e, guideShare, roleMotionE2e, gamepadOverlay, gamepadEditor, gamepadRun, glyphs, gamepadUi, updateUi, updateData, marqueeE2e, laneAvatarE2e, ctrlBatchE2e, overlayE2e, mainE2e, drawerE2e, skillsE2e, advancedE2e, keysWarningsE2e, practiceE2e, compatibilityE2e, trayE2e]
+  const rotationReportE2e = await run(electronPath, ['tests/e2e/rotation-report.test.js'], 'Electron · 推荐轴报告与轴文件往返');
+  e2eCode = [...cloudE2e, guideShare, roleMotionE2e, gamepadOverlay, rotationReportE2e, gamepadEditor, gamepadRun, glyphs, gamepadUi, updateUi, updateData, marqueeE2e, laneAvatarE2e, ctrlBatchE2e, overlayE2e, mainE2e, drawerE2e, skillsE2e, advancedE2e, keysWarningsE2e, practiceE2e, compatibilityE2e, trayE2e]
     .every(code => code === 0) ? 0 : 1;
 }
 

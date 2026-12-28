@@ -41,7 +41,7 @@ const created = SettingsBackup.create({
   app: { language: 'en' },
   theme: { preset: 'graphite', bg: '#112233', accent: 'not-a-color' },
   keymap: { normal: 'KeyJ', switch: ['Digit1', 'Digit2', 'Digit3'], bogus: 'x' },
-  play: { heavyHoldMs: 5000, timeoutSec: 3, ignoreMismatch: true, loopCountdown: 'yes' },
+  play: { normalRepeatMs: 12.5, heavyHoldMs: 5000, timeoutSec: 3, ignoreMismatch: true, loopCountdown: 'yes' },
   overlay: {
     bgAlpha: 2, contentAlpha: -1, pointerRatio: 0.3, scale: 9,
     layout: 'mini', layoutsByWidth: { 1200: 'focus', 99999: 'mini', bad: 'track' },
@@ -63,6 +63,7 @@ eq('主题合法色保留', created.theme.bg, '#112233');
 eq('键位只保留已知键', Object.keys(created.keymap).sort(),
   ['normal', 'switch']);
 eq('重击阈值钳制 1500', created.play.heavyHoldMs, 1500);
+eq('备份钳制普攻推进间隔', created.play.normalRepeatMs, 50);
 eq('非布尔 loopCountdown 被丢弃', created.play.loopCountdown, undefined);
 eq('背景透明度钳制 1', created.overlay.bgAlpha, 1);
 eq('内容透明度钳制 0', created.overlay.contentAlpha, 0);
@@ -84,6 +85,7 @@ const text = SettingsBackup.serialize(created);
 const parsed = SettingsBackup.parse(text);
 check('合法备份可解析', parsed.ok === true, JSON.stringify(parsed.errors || parsed));
 eq('往返语言一致', parsed.data.app.language, 'en');
+eq('备份往返保留普攻推进间隔', parsed.data.play.normalRepeatMs, 50);
 check('空文本被拒', SettingsBackup.parse('').ok === false);
 check('非法 JSON 被拒', SettingsBackup.parse('{oops').ok === false);
 check('format 不对被拒',

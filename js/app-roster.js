@@ -421,6 +421,22 @@ const AppRoster = (function () {
     return AppRecommendUI.open(slotIndex);
   }
 
+  /* ---------- 推荐轴报告（任务 D：只存在内存里，不写入轴文件） ---------- */
+
+  function reportAvailable() {
+    return typeof RotationReport !== 'undefined' && RotationReport;
+  }
+
+  // 队伍或轴变化后重新判定上一次报告是否过期；不改动步骤，也不清除报告
+  function syncReport() {
+    if (!reportAvailable() || !RotationReport.hasReport()) return;
+    RotationReport.sync({
+      teamIds: team(),
+      startupSteps: Timeline.getStartupSteps(),
+      loopSteps: Timeline.getLoopSteps()
+    });
+  }
+
   /* ---------- 一键生成推荐轴（同时填充启动轴 + 循环轴，两段各自 ≤ 30s） ---------- */
 
   async function generateRotation() {
@@ -434,13 +450,16 @@ const AppRoster = (function () {
         title: '生成推荐轴',
         okText: '覆盖生成'
       });
+      // 取消：原轴与上一次报告都不动
       if (!ok) return;
     }
 
     const result = Recommend.generateRotation(selected);
     if (!result ||
         (!result.startupSteps.length && !result.loopSteps.length)) {
-      AppShell.alertDialog('生成失败: 队伍数据不足');
+      // 失败：保留原轴，只按当前队伍 / 轴重新判定旧报告是否过期
+      syncReport();
+      AppShell.alertDialog(result?.error || '生成失败: 队伍数据不足');
       return;
     }
 
@@ -456,6 +475,15 @@ const AppRoster = (function () {
       loopTime = Simulator.simulate(result.loopSteps, selected).totalTime || 0;
     } catch (e) { /* 忽略模拟失败 */ }
     ctx.toast(`已生成推荐轴: 启动 ${result.startupSteps.length} 步 ×1 · ${startupTime.toFixed(1)}s · 循环 ${result.loopSteps.length} 步 ↻ · ${loopTime.toFixed(1)}s`);
+
+    // 报告按最终写入时间轴的步骤登记；缺少 report 时兼容旧逻辑，不显示面板
+    if (reportAvailable()) {
+      RotationReport.show({
+        startupSteps: Timeline.getStartupSteps(),
+        loopSteps: Timeline.getLoopSteps(),
+        report: result.report
+      }, { teamIds: selected });
+    }
     ctx.els.timelineContainer.scrollLeft = 0;
   }
 
@@ -553,6 +581,15 @@ const AppRoster = (function () {
 
     // 一键生成（弹窗入口在 AppRecommendUI）
     els.btnGenerate.addEventListener('click', generateRotation);
+
+    // 报告过期判定：队伍更换 / 轴被修改后不把上次结果误标为当前轴；语言切换后重绘文案
+    document.addEventListener('ww:team-changed', syncReport);
+    if (typeof Timeline !== 'undefined' && typeof Timeline.onChange === 'function') {
+      Timeline.onChange(() => syncReport());
+    }
+    document.addEventListener('ww:language-changed', () => {
+      if (reportAvailable() && RotationReport.hasReport()) RotationReport.render();
+    });
 
     // 切人 / 注释入口（技能面板）的绑定在 AppSkillsPanel.bindEvents
   }

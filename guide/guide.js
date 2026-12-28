@@ -161,6 +161,7 @@
   });
 
   const sidebar = document.getElementById('sidebar');
+  const header = document.querySelector('.doc-head');
   let current;
   let active;
   let frame = 0;
@@ -168,12 +169,13 @@
   function highlight() {
     frame = 0;
     const visible = groups.filter(item => !item.group.hidden);
-    const line = 32;
+    const headerBottom = header.getBoundingClientRect().bottom;
+    const line = headerBottom + 32;
     const bottom = window.scrollY + window.innerHeight >= root.scrollHeight - 1;
     const next = visible.findLast(item => item.section.getBoundingClientRect().top <= line) || visible[0];
     let target = next;
     if (bottom && window.scrollY > 0) {
-      target = visible.find(item => item.link.hash === location.hash && item.section.getBoundingClientRect().top >= 0)
+      target = visible.find(item => item.link.hash === location.hash && item.section.getBoundingClientRect().top >= headerBottom)
         || visible.at(-1);
     }
     if (current !== target) {
@@ -184,7 +186,7 @@
     }
     const sub = current?.children.findLast(item => item.heading.getBoundingClientRect().top <= line);
     const pinned = bottom && current?.children.find(item =>
-      item.child.hash === location.hash && item.heading.getBoundingClientRect().top >= 0);
+      item.child.hash === location.hash && item.heading.getBoundingClientRect().top >= headerBottom);
     const selected = (pinned || sub)?.child || current?.link;
     if (active === selected) return;
     active?.removeAttribute('aria-current');
@@ -203,7 +205,13 @@
   window.addEventListener('scroll', scheduleHighlight, { passive: true });
   window.addEventListener('resize', scheduleHighlight);
   window.addEventListener('hashchange', scheduleHighlight);
-  scheduleHighlight();
+  // 标题换行时同步更新目录跳转、搜索定位和当前章节高亮。
+  function syncHeaderHeight() {
+    root.style.scrollPaddingTop = header.offsetHeight + 'px';
+    scheduleHighlight();
+  }
+  syncHeaderHeight();
+  new ResizeObserver(syncHeaderHeight).observe(header);
 
   /* ---------- 窄窗侧栏 / 回到顶部 ---------- */
 

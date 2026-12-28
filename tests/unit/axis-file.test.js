@@ -268,6 +268,21 @@ for (const [charId, variant] of [['zani', 'enhanced-normal2'], ['yangyang-xuanli
   eq(charId + ' 旧形态映射保留自定义键位和耗时',
     [migrated.variant, migrated.input, migrated.duration], ['enhanced-normal1', 'KeyT', 0.35]);
 }
+const legacyBrant = { type: 'skill', charId: 'brant', action: 'heavy', variant: 'enhanced-heavy' };
+for (const keys of [{}, { input: 'Mouse0' }, { inputs: ['Mouse0'] }]) {
+  const step = A.normalizeStep({ ...legacyBrant, ...keys }, ['brant']);
+  eq('旧布兰特强化重击迁移为强化共鸣技能 E',
+    [step.action, step.variant, step.input], ['resonance', 'enhanced-resonance', 'KeyE']);
+}
+eq('旧布兰特强化招式保留自定义输入',
+  A.normalizeStep({ ...legacyBrant, input: 'KeyF' }, ['brant']).input, 'KeyF');
+const brantAxis = A.create({ team: ['brant'], loopSteps: [{ ...legacyBrant, input: 'Mouse0' }] });
+const brantRoundTrip = A.parse(A.serialize(brantAxis), { allowMissing: true });
+check('布兰特旧招式导入导出后规范化键位稳定', brantRoundTrip.ok &&
+  brantRoundTrip.axis.loopSteps[0].action === 'resonance' &&
+  brantRoundTrip.axis.loopSteps[0].variant === 'enhanced-resonance' &&
+  brantRoundTrip.axis.loopSteps[0].input === 'KeyE');
+
 const dualNormal = A.normalizeStep({
   type: 'skill', charId: 'rover-aero', action: 'normal', variant: 'resonance2'
 }, TEAM);

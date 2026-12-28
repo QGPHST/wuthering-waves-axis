@@ -122,6 +122,7 @@ const CONTROL_METHODS = {
   },
 
   _move(delta) {
+    this._clearNormalRepeat();
     if (!this.startupSteps.length && !this.loopSteps.length) return false;
 
     // 倒计时中手动步进 = 取消本轮倒计时, 停在 paused 便于继续

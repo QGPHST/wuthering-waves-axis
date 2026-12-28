@@ -204,6 +204,7 @@ const AppShell = (function () {
       // 键位 / 播放行为
       keymapInputs: Array.from(document.querySelectorAll('.keymap-input')),
       settingsResetKeymap: document.getElementById('settings-reset-keymap'),
+      setNormalRepeat: document.getElementById('set-normal-repeat'),
       setHeavyHold:   document.getElementById('set-heavy-hold'),
       setTimeoutMode: document.getElementById('set-timeout'),
       setMismatch:    document.getElementById('set-mismatch'),

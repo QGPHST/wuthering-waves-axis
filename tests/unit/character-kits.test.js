@@ -156,6 +156,12 @@ check('search_names 包含别名', rolesOnly.search_names.includes('测试别名
 console.log('\n同按键多图标与定位修正');
 eq('赞妮定位修正为主C', charMap.zani.role_label, '主C');
 check('赞妮备注同步为主C', charMap.zani.notes.includes('主C') && !charMap.zani.notes.includes('副C'));
+const brantExtras = getCharacterExtraIcons('brant');
+eq('布兰特强化图标只出现在共鸣技能分区',
+  brantExtras.map(row => row.key + ':' + row.action).join(),
+  'resonance2:resonance,enhanced-resonance:resonance');
+eq('布兰特旧图标键映射为改名后的共鸣技能文件',
+  vm.runInContext("getExtraSkillIcon('brant', 'enhanced-heavy').src", sandbox), 'assets/skills/brant/enhanced-resonance.png');
 const zaniExtras = getCharacterExtraIcons('zani');
 eq('赞妮强化普攻不带序号', zaniExtras[0].label, '强化普攻');
 eq('秧秧·玄翎移除普攻2，保留两张强化普攻', getCharacterExtraIcons('yangyang-xuanling')

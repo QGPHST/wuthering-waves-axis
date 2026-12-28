@@ -43,6 +43,13 @@ for (const patch of [{ press: 0.1, release: 0.2 }, { bindings: { normal: 'guide'
   assert.throws(() => checkedProfile(config, patch));
   count++;
 }
+for (const [charId, variant] of [['carlotta', 'ultimate2'], ['augusta', 'ultimate3']]) {
+  const finisher = { type: 'skill', charId, action: 'ultimate', variant, input: 'Mouse0' };
+  equal(hint(finisher, [], config, 'xbox').binding, config.bindings.normal);
+  equal(hint({ ...finisher, input: 'KeyT' }, [], config, 'xbox').binding, config.bindings.ultimate);
+  equal(hint({ ...finisher, holdMs: 300 }, [], config, 'xbox').binding, config.bindings.ultimate);
+  equal(hint({ ...finisher, input: undefined, params: { variant, input: 'Mouse0' } }, [], config, 'xbox').binding, config.bindings.normal);
+}
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function recordingIpc() {
   const Recorder = require('../../desktop/recorder');
@@ -124,8 +131,63 @@ async function recordingIpc() {
   equal(pad.status().active, false);
   pad.dispose();
 }
+async function testNormalFinishers() {
+  const rt = new AxisRuntime({ countdownMs: 0, loop: false, bufferMs: 0, normalRepeatMs: 150 });
+  const device = { sessionId: 'gp-finisher', family: 'xbox' };
+  let emit;
+  const service = {
+    start(opts, cb) { emit = cb; return { ok: true, device, devices: [device] }; },
+    stop() {}, dispose() {}, status: () => ({}), list: () => [device]
+  };
+  const pad = createPadController({ service, runtime: rt, recording: () => false,
+    Settings: { get: () => ({ inputFollow: { gamepad: { source: 'gamepad' } } }), patchChecked() {} },
+    Windows: {}, sendToOverlay() {} });
+  rt.on('state', () => pad.sync(['armed', 'running'].includes(rt.state)));
+  const fire = async (code, type = 'down') => {
+    emit({ type, code, at: performance.now() });
+    await Promise.resolve();
+  };
+  const untilProgress = (predicate, timeout = 1500) => new Promise((resolve, reject) => {
+    const fail = setTimeout(() => { rt.off('progress', listener); reject(new Error('步进未到达')); }, timeout);
+    function listener(payload) {
+      if (!predicate(payload)) return;
+      clearTimeout(fail);
+      rt.off('progress', listener);
+      resolve();
+    }
+    rt.on('progress', listener);
+  });
+  for (const [charId, variant] of [['carlotta','ultimate2'], ['augusta','ultimate3']]) {
+    rt.load({ team: [charId], steps: [
+      { type: 'skill', charId, action: 'normal' },
+      { type: 'skill', charId, action: 'ultimate', variant, input: 'Mouse0' },
+      { type: 'skill', charId, action: 'ultimate' }
+    ] });
+    rt.start();
+    await wait(20);
+    const first = untilProgress(p => p.index === 1);
+    const repeated = untilProgress(p => p.index === 2 && p.normalRepeat);
+    await fire(config.bindings.normal);
+    await first;
+    equal(rt.snapshot().step.action, 'ultimate');
+    equal(rt.snapshot().step.pad.binding, config.bindings.normal);
+    await repeated;
+    equal(rt.snapshot().step.pad.binding, config.bindings.ultimate);
+    await wait(200);
+    equal(rt.index, 2);
+    equal(rt.state, 'running');
+    await fire(config.bindings.normal, 'up');
+    await fire(config.bindings.ultimate);
+    await fire(config.bindings.ultimate, 'up');
+    equal(rt.state, 'finished');
+  }
+  pad.dispose();
+  rt.dispose();
+}
+
 async function run() {
   await recordingIpc();
+  await testNormalFinishers();
   const rt = new AxisRuntime({ countdownMs: 0, loop: false, heavyHoldMs: 135, bufferMs: 0 });
   const device = { sessionId: 'gp-1-b', family: 'xbox' };
   let emit, connected = true, recording = false;

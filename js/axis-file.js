@@ -137,7 +137,7 @@ const AxisFile = (function () {
         hint: String(step.hint == null ? '' : step.hint).slice(0, 60),
         advance: step.advance === 'auto' ? 'auto' : 'manual',
         duration: clampNumber(step.duration, 0, 60, STEP_DURATION.note)
-      }, pickInput(step, team), extras);
+      }, step.advance === 'auto' ? {} : pickInput(step, team), extras);
     }
 
     if (step.type === 'switch') {
@@ -157,6 +157,13 @@ const AxisFile = (function () {
       ? (Array.isArray(extra.actions) && extra.actions.includes(step.action) ? step.action : extra.action)
       : (ACTIONS.includes(step.action) ? step.action : 'normal');
     const normalized = Object.assign({}, step, { action });
+    // 旧布兰特图标曾归入重击。迁移默认左键，保留其它自定义按键。
+    if (step.charId === 'brant' && step.action === 'heavy' &&
+        step.variant === 'enhanced-heavy' && action === 'resonance') {
+      if (normalized.input === 'Mouse0') delete normalized.input;
+      if (Array.isArray(normalized.inputs) && normalized.inputs.length === 1 &&
+          normalized.inputs[0] === 'Mouse0') delete normalized.inputs;
+    }
 
     // 旧版默认键位迁移: 共鸣解放曾默认 Q, 现在 Q 归声骸技能, 旧轴里的 Q 视为默认键
     if (legacyKeys && action === 'ultimate') {

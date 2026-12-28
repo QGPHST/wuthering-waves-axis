@@ -14,22 +14,6 @@ const AppTeamFile = (function () {
     ctx = bridge;
   }
 
-  function download(text, fileName) {
-    try {
-      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      return true;
-    } catch (err) {
-      ctx.toast('导出失败: ' + err.message);
-      return false;
-    }
-  }
-
   async function exportTeams() {
     const data = typeof AppTeams !== 'undefined' && AppTeams.exportData
       ? AppTeams.exportData()
@@ -58,24 +42,14 @@ const AppTeamFile = (function () {
       return true;
     }
 
-    if (download(text, fileName)) {
+    try {
+      BrowserFile.downloadText(text, fileName);
       ctx.toast(`已导出 ${file.teams.length} 只队伍`);
       return true;
+    } catch (err) {
+      ctx.toast('导出失败: ' + err.message);
+      return false;
     }
-    return false;
-  }
-
-  function readFile(file) {
-    return new Promise((resolve, reject) => {
-      if (file && typeof file.text === 'function') {
-        file.text().then(resolve, reject);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('文件读取失败'));
-      reader.readAsText(file);
-    });
   }
 
   function pickInBrowser() {
@@ -108,7 +82,7 @@ const AppTeamFile = (function () {
     } else {
       const file = await pickInBrowser();
       if (!file) return false;
-      text = await readFile(file);
+      text = await BrowserFile.readText(file);
     }
 
     const parsed = TeamFile.parse(text);

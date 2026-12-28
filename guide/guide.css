@@ -206,13 +206,17 @@ a:hover { text-decoration: underline; }
 
 .content {
   min-width: 0;
-  padding: 34px clamp(24px, 5vw, 64px) 70px;
+  padding: 0 clamp(24px, 5vw, 64px) 70px;
 }
 
 .doc-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
   max-width: 880px;
   margin-bottom: 26px;
-  padding-bottom: 18px;
+  padding: 18px 0 14px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -428,9 +432,9 @@ body.searching .doc-section:not(.match) { display: none; }
   }
   body.nav-open .sidebar { transform: translateX(0); }
   .menu-btn { display: block; }
-  .content { padding: 64px 18px 50px; }
+  .content { padding: 0 18px 50px; }
   .card-grid { grid-template-columns: 1fr; }
-  .doc-head h1 { font-size: 22px; }
+  .doc-head h1 { margin-left: 42px; font-size: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

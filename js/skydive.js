@@ -170,12 +170,7 @@ const Skydive = (function () {
       }
     });
     save.addEventListener('click', () => {
-      const file = new Blob([plan.value], { type: 'text/plain;charset=utf-8' });
-      const link = document.createElement('a');
-      link.href = URL.createObjectURL(file);
-      link.download = 'WWAxis-Skydive-' + Date.now() + '.txt';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      BrowserFile.downloadText(plan.value, 'WWAxis-Skydive-' + Date.now() + '.txt', 'text/plain;charset=utf-8');
     });
   }
 

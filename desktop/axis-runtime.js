@@ -51,6 +51,7 @@ class AxisRuntime extends EventEmitter {
     // P3 播放行为
     this.keymap = normalizeKeymap(options.keymap);
     this.heavyHoldMs = clampNumber(options.heavyHoldMs, 0, 1500, 300);
+    this.normalRepeatMs = Math.round(clampNumber(options.normalRepeatMs, 50, 2000, 150));
     this.timeoutSec = clampNumber(options.timeoutSec, 0, 60, 0);
     this.ignoreMismatch = !!options.ignoreMismatch;
     // 忽略并继续: 按错时直接推进到下一步（默认关闭）
@@ -96,6 +97,8 @@ class AxisRuntime extends EventEmitter {
     this._timeoutTimer = null;
     this._holdTimer = null;
     this._holdPending = null;
+    this._normalRepeat = null;
+    this._normalRepeatBlockedHold = null;
     this._lastWarnAt = 0;
   }
 
@@ -187,6 +190,7 @@ class AxisRuntime extends EventEmitter {
 
   // 修改键位映射: 立即重算当前轴键帽与匹配目标
   setKeymap(raw) {
+    this._clearNormalRepeat();
     this.keymap = normalizeKeymap(raw);
 
     if (this.rawAxis) {
@@ -204,6 +208,11 @@ class AxisRuntime extends EventEmitter {
   configure(options = {}) {
     if (Number.isFinite(options.heavyHoldMs)) {
       this.heavyHoldMs = clampNumber(options.heavyHoldMs, 0, 1500, 300);
+    }
+    if (Number.isFinite(options.normalRepeatMs)) {
+      const ms = Math.round(clampNumber(options.normalRepeatMs, 50, 2000, 150));
+      if (ms !== this.normalRepeatMs) this._clearNormalRepeat();
+      this.normalRepeatMs = ms;
     }
     if (Number.isFinite(options.timeoutSec)) {
       this.globalPlay.timeoutSec = clampNumber(options.timeoutSec, 0, 60, 0);
@@ -225,6 +234,7 @@ class AxisRuntime extends EventEmitter {
 
     return {
       heavyHoldMs: this.heavyHoldMs,
+      normalRepeatMs: this.normalRepeatMs,
       timeoutSec: this.timeoutSec,
       ignoreMismatch: this.ignoreMismatch,
       advanceOnMismatch: this.advanceOnMismatch,
@@ -235,6 +245,7 @@ class AxisRuntime extends EventEmitter {
   setMode(mode) {
     const next = mode === MODES.TIMED ? MODES.TIMED : MODES.INPUT;
     if (next === this.mode) return this.mode;
+    this._clearNormalRepeat();
     this.mode = next;
     if (this.state === STATES.RUNNING) this._scheduleStep();
     this._emitState();
@@ -256,6 +267,8 @@ class AxisRuntime extends EventEmitter {
     this._held.clear();
     this._heldAt.clear();
     this._clearHold();
+    this._clearNormalRepeat();
+    this._normalRepeatBlockedHold = null;
     this._recent = [];
   }
 
@@ -263,17 +276,26 @@ class AxisRuntime extends EventEmitter {
     if (!event || !event.code) return false;
 
     const isDown = event.type === 'pad-down' || event.type === 'keydown' || event.type === 'mousedown';
-    const isUp = event.type === 'pad-up' || event.type === 'keyup' || event.type === 'mouseup';
+    const isUp = event.type === 'pad-up' || event.type === 'pad-cancel' ||
+      event.type === 'keyup' || event.type === 'mouseup';
     if (!isDown && !isUp) return false;
 
-    // 按住不重复: 必须松开再按才算下一次
+    // 硬件或系统的重复 down 不当作新输入；普攻连发由单个计时器推进。
     if (isUp) {
       this._held.delete(event.code);
       this._heldAt.delete(event.code);
-      this._cancelHold(event.code);
+      if (event.type !== 'pad-cancel') this._cancelHold(event.code);
+      else if (this._holdPending?.code === event.code) this._clearHold();
+      const repeat = this._normalRepeat?.event;
+      if (repeat && (repeat.code === event.code ||
+          (MODIFIER_CODES.has(event.code) && (repeat.ctrlKey || repeat.shiftKey || repeat.altKey)))) {
+        this._clearNormalRepeat();
+      }
+      if (this._normalRepeatBlockedHold === event.code) this._normalRepeatBlockedHold = null;
       return false;
     }
-    if (this._held.has(event.code)) return false;
+    if (event.repeat || this._held.has(event.code)) return false;
+    if (this._normalRepeatBlockedHold === event.code) this._normalRepeatBlockedHold = null;
     this._held.add(event.code);
     this._heldAt.set(event.code, Date.now());
 
@@ -298,7 +320,14 @@ class AxisRuntime extends EventEmitter {
         this._armHold(step, event.code, Math.max(1, holdMs - (event.padElapsed || 0)));
         return false;
       }
+      const repeat = this._isNormalRepeatStep(step, event);
+      const position = this._normalRepeatPosition();
       this._advance(true);
+      if (repeat && this._normalRepeatMovedOne(position)) {
+        // 手柄组合键识别可能延后，首次间隔仍从实际按下开始计时。
+        const elapsed = event.padBinding && Number.isFinite(event.padElapsed) ? Math.max(0, event.padElapsed) : 0;
+        this._armNormalRepeat(event, Math.max(1, this.normalRepeatMs - elapsed));
+      }
       return true;
     }
 
@@ -477,6 +506,7 @@ class AxisRuntime extends EventEmitter {
     this._stepTimer = null;
     this._timeoutTimer = null;
     this._clearHold();
+    this._clearNormalRepeat();
   }
 
   dispose() {
