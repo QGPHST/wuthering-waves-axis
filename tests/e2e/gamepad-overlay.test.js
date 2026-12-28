@@ -434,6 +434,7 @@ async function main() {
     if ((level === 'error' || level === 3) &&
       !/Failed to load resource/.test(message) && !/frame-ancestors/.test(message)) pageErrors.push(message);
   });
+  await require('./enable-test-motion')(win);
   await win.loadFile(path.join(ROOT, 'overlay', 'overlay.html'));
   const ready = await waitFor(`!!(window.__ov && window.overlayAPI && typeof OverlayCore !== 'undefined' && typeof OverlayRender !== 'undefined' && document.getElementById('track') && document.getElementById('overlay-root').dataset.layout === 'track')`, 10000);
   if (!ready) {

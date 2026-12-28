@@ -82,6 +82,9 @@ jobs:
         run: npm run test:installer
       - name: Unit coverage thresholds
         run: npm run test:coverage
+      - name: Set desktop resolution for Electron tests
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - name: Unit and Electron integration tests
         run: npm test
       - name: Performance budget

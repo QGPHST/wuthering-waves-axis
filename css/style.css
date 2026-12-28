@@ -5357,7 +5357,7 @@ html[lang="zh-CN"] .files-hint {
   .app:has(.page-editor.active[data-layout="studio"]) {
     & .topbar, & .action-bar { gap: 4px; padding-inline: 8px; }
     & .studio-heading { gap: 4px; }
-    & .team-bar-name-input { width: 118px; }
+    & .team-bar-name-input { width: clamp(100px, 13vw, 118px); }
     & .action-bar .btn { padding: 0 7px; }
     & #studio-follow .btn .ui-ico, & .action-bar .btn .ui-ico { display: none; }
     & .action-spacer { display: block; }

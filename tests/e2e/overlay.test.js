@@ -31,6 +31,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
+const enableTestMotion = require('./enable-test-motion');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const SHOT_DIR = process.env.O16_SCREENSHOT_DIR ? path.resolve(process.env.O16_SCREENSHOT_DIR) : '';
@@ -203,6 +204,8 @@ async function main() {
   const win = Windows.getOverlayWindow();
   check('悬浮窗已创建', !!win);
   if (!win) return;
+  win.webContents.setBackgroundThrottling(false);
+  await enableTestMotion(win);
 
   // 轴级播放设置（超时 / 按错反馈）应透传到悬浮窗数据
   Windows.updateAxis(Object.assign({}, AXIS, {
