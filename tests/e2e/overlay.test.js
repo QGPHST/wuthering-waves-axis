@@ -2533,7 +2533,7 @@ async function main() {
   }
 
   const dbg = win.webContents.debugger;
-  dbg.attach('1.3');
+  if (!dbg.isAttached()) dbg.attach('1.3');
   const dispatchMouse = (type, x, y, extra = {}) => dbg.sendCommand('Input.dispatchMouseEvent', {
     type, x, y, button: 'left', clickCount: 1, ...extra
   });
