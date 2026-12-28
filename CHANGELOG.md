@@ -63,7 +63,7 @@
 - **模块拆分**：`js/app-settings.js` 拆出 `js/app-settings-gpu.js`（`AppSettingsGpu.MODES / normalize / syncSelect / bindEvents`，`STORAGE_KEY = wwaxis_gpu_mode`）；`js/app-teams.js` 拆出 `js/app-teams-data.js`（`AppTeamsData.snapshot / restore / exportTeams / importTeams`，进程事务含失败回滚）；`app-teams.js` 500 → 464 有效行、`app-settings.js` 484 → 456 有效行，全部模块 ≤500 有效行（最大 `app-shell.js` 479、`main.js` 457、`app-teams.js` 464、`timeline-render.js` 459、`app-settings.js` 456、`app-roster.js` 432），`desktop/main.js` 108 有效行
 - **契约与测试**：`dom-contract.test.js` 覆盖新脚本引入顺序、导出与装配；`structure-budget.test.js` 通过；`tests/e2e/main-window.test.js` 新增图形模式默认 `auto`、切换 `no-raster` 同步主进程、顶栏 FPS 区域与刷新断言；`axis-runtime` 新增闪避双键用例（194 → 201）
 - **全量验证**：`npm test` **1659 项**全绿（单测 1349（29 套）+ Electron 集成 310：悬浮窗 176 / 主窗口 134）；`npm run lint` 通过
-- **文档同步**：`README.md` / `README.en.md` / `文件架构.md` / `设计文档.md` / `更新计划.md` / `更新路线图.md` / `CHANGELOG.md` / `assets/avatars/README.md` 同步最新模块、图标、测试数与性能数据
+- **文档同步**：`README.md` / `README.en.md` / `文件架构.md` / `设计文档.md` / `更新路线图.md` / `CHANGELOG.md` / `assets/avatars/README.md` 同步最新模块、图标、测试数与性能数据
 - **版本与发布状态**：`package.json` / `package-lock.json` 版本号升至 1.0.3，新增 [`changelogs/1.0.3.md`](changelogs/1.0.3.md) 并同步 `changelogs/README.md` 索引；原 1.0.3 规划中的新角色流程、示例轴与模板库、轴文件管理增强顺延后续版本；[GitHub Release](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.0.3) 提供 Windows x64 安装版、便携版和源码压缩包
 
 ---

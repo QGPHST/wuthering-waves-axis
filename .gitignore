@@ -8,6 +8,9 @@ dist/
 server/data/
 /examples/axes/
 
+# 本地开发计划
+/更新计划.md
+
 # 日志与系统文件
 *.log
 .DS_Store
