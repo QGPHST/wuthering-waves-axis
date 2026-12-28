@@ -45,23 +45,23 @@ const AppSettingsInput = (function () {
 
   /* ---------- 键位 ---------- */
 
-  function keymapValueOf(key) {
-    if (!keymapState) return '';
+  function keymapValueOf(key, map = keymapState) {
+    if (!map) return '';
     if (key.startsWith('switch')) {
-      return (keymapState.switch || [])[Number(key.slice(6))] || '';
+      return (map.switch || [])[Number(key.slice(6))] || '';
     }
-    return keymapState[key] || '';
+    return map[key] || '';
   }
 
   // 与桌面运行时相同，出厂默认跟随全局设置，单步自定义键保留。
-  function stepKeyLabel(raw, team) {
+  function stepKeyLabel(raw, team, map) {
     const step = AxisFile.normalizeStep(raw, team);
     const key = step.type === 'switch' ? 'switch' + team.indexOf(step.to)
       : step.type === 'note' ? 'note' : step.action;
-    const mapped = keymapValueOf(key);
+    const mapped = keymapValueOf(key, map);
     const fallback = AxisFile.defaultInput(step, team);
     const keys = step.inputs || (step.input ? [step.input] : []);
-    return AxisFile.formatInputLabel(keys.map(value => mapped && value === fallback ? mapped : value));
+    return AxisFile.formatInputLabel(keys.map(value => value === fallback && AxisFile.isInput(mapped) ? mapped : value));
   }
 
   function renderKeymapInputs() {

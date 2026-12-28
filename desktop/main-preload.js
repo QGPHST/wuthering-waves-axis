@@ -156,6 +156,7 @@ contextBridge.exposeInMainWorld('wwDesktop', {
     create: payload => ipcRenderer.invoke('cloud-share:create', payload),
     get: code => ipcRenderer.invoke('cloud-share:get', code)
   },
+  openBilibili: () => ipcRenderer.invoke('app:open-bilibili'),
   openStar: () => ipcRenderer.invoke('app:open-star'),
   getAppVersion: () => ipcRenderer.invoke('app:get-version'),
   getPrefs: () => ipcRenderer.invoke('prefs:get'),

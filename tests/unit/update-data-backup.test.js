@@ -435,19 +435,19 @@ async function buildUserData(base, options) {
   check('还原清单后备份重新可用', (await env4.guard.verifyBackup(bGoodId)).ok === true);
 
   // 清单路径越界（恶意备份）
-  const evilDir = path.join(env4.userData, 'update-data', 'backups', 'bk-evil-manifest-0001');
-  fs.cpSync(bGoodDir, evilDir, { recursive: true });
+  // 复用刚验证过的临时备份，只改变真实轴条目的路径，避免递归复制整个目录。
   const evilManifest = JSON.parse(goodManifestText);
-  evilManifest.payload.id = 'bk-evil-manifest-0001';
-  evilManifest.payload.files[0].relPath = '../../escape.wwaxis';
-  evilManifest.payload.files[0].kind = 'axis';
+  const axisEntry = evilManifest.payload.files.find(entry => entry.kind === 'axis');
+  if (!axisEntry) throw Error('测试备份缺少轴文件');
+  axisEntry.relPath = '../../escape.wwaxis';
   evilManifest.checksum = computeChecksum(evilManifest.payload);
-  fs.writeFileSync(path.join(evilDir, 'manifest.json'), JSON.stringify(evilManifest, null, 2), 'utf8');
-  const evilVerify = await env4.guard.verifyBackup('bk-evil-manifest-0001');
+  fs.writeFileSync(path.join(bGoodDir, 'manifest.json'), JSON.stringify(evilManifest, null, 2), 'utf8');
+  const evilVerify = await env4.guard.verifyBackup(bGoodId);
   check('清单中的越界 relPath 被拒绝', evilVerify.ok === false &&
     evilVerify.errors.some(e => e.code === 'manifest_entry'));
-  const evilRestore = await env4.guard.restoreBackup('bk-evil-manifest-0001');
+  const evilRestore = await env4.guard.restoreBackup(bGoodId);
   check('越界备份拒绝恢复', evilRestore.ok === false && evilRestore.errorCode === 'backup_verify_failed');
+  check('拒绝越界备份后设置内容不变', fileHash(path.join(env4.userData, 'overlay-settings.json')) === settingsHashBefore);
   const evilIdRestore = await env4.guard.restoreBackup('../../outside');
   check('非法备份编号被拒绝', evilIdRestore.ok === false && evilIdRestore.errorCode === 'backup_verify_failed');
   check('resolveWithin 拒绝 .. / 绝对路径', (() => {

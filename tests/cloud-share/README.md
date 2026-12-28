@@ -1,4 +1,4 @@
-# S5 云端分享测试资产
+# 云端分享测试资产
 
 本目录只放测试夹具、假 D1 与联调脚本；**不改动任何产品实现**。
 
@@ -28,7 +28,7 @@
 
 | 层 | 命令 | 性质 |
 | --- | --- | --- |
-| 契约单测 | `node tests/unit/cloud-share-contract.test.js` | 假桥 + 假 D1（S3 服务 ↔ S2 Worker 处理函数），不启动进程 |
+| 契约单测 | `node tests/unit/cloud-share-contract.test.js` | 假桥 + 假 D1（桌面服务 ↔ Worker 处理函数），不启动进程 |
 | Worker 联调 | `node tests/cloud-share/worker-joint.test.mjs` | 真实本地 workerd + 本地 D1 + 两个独立本机后端 |
 | 双客户端 UI | `electron tests/e2e/cloud-share.test.js` | 两个独立 Electron 窗口 / 分区 / 本机后端 + 主进程假云服务 |
 

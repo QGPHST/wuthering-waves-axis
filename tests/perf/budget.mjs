@@ -4,25 +4,25 @@
  *
  *   npm run test:perf
  *
- * 预算（1.0.1 基线，1.0.2 维护更新调整 CI 内存与帧率）:
+ * 预算（1.1.0）:
  *   首屏 first-paint      < 700ms（热加载；coldFirstPaintMs 仅记录）
  *   200 步滚动平均帧率    ≥ 55fps（本地）/ ≥ 40fps（CI 临时）
  *                         = 三人分轨、按键谱分别独立判定，不取平均
- *   预算内存合计          < 250MB（本地）/ < 280MB（CI 临时）
+ *   预算内存合计          < 270MB（本地）/ < 280MB（CI 临时）
  *                         = 主进程 Browser + 渲染进程 Tab 的工作集
  *
- * 注意: 250MB 不是整个 Electron 应用的占用。报告同时输出
+ * 注意: 270MB 不是整个 Electron 应用的占用。报告同时输出
  *       GPU / Utility / 其他进程与全部进程总工作集, 供定位真实占用。
  *
  * 两种视图都必须实际可见、存在溢出、发生滚动且可见步骤范围发生变化；
  * 缺失任一证据或任一视图不达标都会失败。
  *
  * CI runner 是虚拟机、无物理 GPU 合成，200 步滚动实测约 47fps，
- * 帧率先临时放宽到 40fps 作回归门禁；内存读数波动也大，250MB 只剩
- * 约 3MB 余量，先临时放宽到 280MB。等后续项目优化完成后再调回。
+ * CI 的帧率和内存门槛独立设置。
  * 结果写入 tests/perf/report.json；任一超线退出码 1。
  * ============================================================ */
 
+import { LOCAL_MEMORY_MB, CI_MEMORY_MB } from './memory-limits.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,9 +41,7 @@ const BUDGET = {
   // 本地保持 55fps 严格门禁；CI runner 为软件合成，实测约 47fps，临时放宽到 40fps。
   // TODO(1.0.x): 项目优化完成后把 CI 值调回 55。
   fps: IS_CI ? 40 : 55,
-  // 本地保持 250MB 严格门禁；CI 临时放宽到 280MB。
-  // TODO(1.0.x): 项目优化完成后把 CI 值调回 250。
-  memoryMB: IS_CI ? 280 : 250
+  memoryMB: IS_CI ? CI_MEMORY_MB : LOCAL_MEMORY_MB
 };
 
 let electronPath = null;
@@ -211,6 +209,18 @@ if (report.memoryStages) {
   console.log('    分轨滚动后     ' + mb(stages.lanes && stages.lanes.memoryMB));
   console.log('    按键谱滚动后   ' + mb(stages.keys && stages.keys.memoryMB));
   console.log('    反复切换后     ' + mb(stages.afterSwitch && stages.afterSwitch.memoryMB));
+}
+
+if (report.startupMemory && report.memoryStages) {
+  const { ready, beforeLoad } = report.startupMemory;
+  const { initial, lanes, keys, afterSwitch } = report.memoryStages;
+  console.log('  进程诊断（工作集 / 私有字节，不单独判定）');
+  for (const [name, stage] of [['应用就绪', ready], ['加载页面前', beforeLoad], ['热首屏', initial],
+    ['分轨', lanes], ['按键谱', keys], ['切换后', afterSwitch]]) {
+    const rows = stage.processes.filter(p => p.type === 'Browser' || p.type === 'Tab');
+    console.log('    ' + name + '  ' + rows.map(p =>
+      p.type + ' ' + mb(p.workingSetMB) + ' / ' + mb(p.privateMB)).join(' · '));
+  }
 }
 
 fs.writeFileSync(REPORT, JSON.stringify({

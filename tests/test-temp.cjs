@@ -154,7 +154,12 @@ async function run(command, args, label, pool) {
       }
       child.once('error', reject);
       child.once('close', (status, signal) => {
-        if (signal) write('Signal ' + signal + '\n');
+        if (signal || status !== 0) {
+          const reason = signal ? 'signal ' + signal : 'exit ' + status;
+          const message = (label || args[0]) + ' ' + reason;
+          write(message + '\n');
+          report(message);
+        }
         if (requireCompletion && status === 0 && !fs.existsSync(completion)) {
           const msg = 'S4 未完成全部检查和截图，按失败处理';
           write(msg + '\n');

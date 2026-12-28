@@ -2,9 +2,9 @@
 
 > **WWAxis** is a rotation planner for **Wuthering Waves**: a zero-runtime-dependency frontend, an optional local backend and an Electron desktop overlay that turns a team rotation into a visible timeline.
 >
-> **WWAxis 1.1.0 for Windows x64.** Get published builds from [GitHub Releases](https://github.com/QGPHST/wuthering-waves-axis/releases).
+> **WWAxis 1.1.0 release candidate for Windows x64.** Get published builds from [GitHub Releases](https://github.com/QGPHST/wuthering-waves-axis/releases).
 
-**Jump to**　[Workspace](#2-the-new-rotation-workspace) · [Lanes](#3-three-character-lanes-and-timeline) · [Skill variants](#4-skill-variants-and-in-place-icon-replacement) · [Overlay](#7-three-overlay-layouts) · [Gamepad](#8-xbox-and-playstation-gamepad-support) · [Sharing](#9-six-character-cloud-codes-and-offline-sharing) · [Install](#12-installed-portable-and-source-builds) · [FAQ](#13-faq) · [Development](#15-development-and-testing) · [User guide (Chinese)](guide/index.html)
+**Jump to**　[Workspace](#2-the-new-rotation-workspace) · [Lanes](#3-three-character-lanes-and-timeline) · [Skill variants](#4-skill-variants-and-in-place-icon-replacement) · [Overlay](#7-three-overlay-layouts) · [Gamepad](#8-xbox-and-playstation-gamepad-support) · [Skydive](#skydive-battle-plan-experimental) · [Sharing](#9-six-character-cloud-codes-and-offline-sharing) · [Install](#12-installed-portable-and-source-builds) · [FAQ](#13-faq) · [Development](#15-development-and-testing) · [User guide (Chinese)](guide/index.html)
 
 ![Unified editor: three character lanes, skill bar and bottom editing tools](docs/1.1.0/g2-studio-1180.png)
 
@@ -43,9 +43,22 @@ WWAxis helps you plan a Wuthering Waves team rotation. Each plan is split into a
 - **Skill bar**　Follows the selected character and offers switch, Resonance Skill, Echo Skill, Resonance Liberation, normal attack, heavy attack, dodge, jump and notes. Characters with dedicated forms get extra variant cards.
 - **Search and warnings**　Search across both segments by character, action, key, hint or note. Warnings jump to the matching segment and original step index.
 - **Practice preview**　**Practice preview** in the top bar plays the current segment using step durations. Space pauses or resumes; Esc ends and restores the previous edit position. Preview does not modify the draft and does not capture player input.
-- **Recording**　Choose **Record actions**, press E / Q / R / left click / right click / Shift / Space, use 1/2/3 to switch characters and F9 to stop. The recording becomes an axis that can be split into the loop segment from any step.
+- **Recording**　Select an input source in the desktop toolbar and choose **Record actions**. Use the configured gamepad buttons or keyboard and mouse. Click **Stop and generate axis** to finish, or press F9 when keyboard monitoring is available. You can split the result into startup and loop segments at any step.
+- **User guide**　Open the book icon in the editor toolbar to search the guide and expand or collapse subsections. The About page also links to the [creator’s Bilibili profile](https://space.bilibili.com/442026030) for optional follows and tips.
 
 ![Key sequence](docs/1.1.0/keys.png)　![Warning navigation](docs/1.1.0/warning.png)　![Practice preview](docs/1.1.0/practice.png)
+
+### Skydive battle plan (experimental)
+
+Open **File → Skydive battle plan** for the current battle or one daily quest. Check the team, modes and keyboard or mouse bindings, then copy the Chinese text or save a TXT file. WWAxis does not send the text automatically, inspect the game process or generate input.
+
+| Strategy | Exported instructions |
+| --- | --- |
+| Strict | Keep each step separate and ask when the observed state differs. |
+| Flexible (default) | Group up to two identical basic attacks and check the character, target and skills between groups. |
+| Fast | Group up to three identical basic attacks and check after swaps, hit recovery and long animations. |
+
+Grouping preserves the original rotation, counts and reference durations. Actual execution speed is unverified. F finishers require a separate opt-in each time you open the preview. **Automated combat may violate game rules and lead to account suspension or a ban.** See the [strategy notes and limitations (Chinese)](guide/index.html#files-share).
 
 ---
 
@@ -120,7 +133,7 @@ The overlay switches between **Full**, **Focus** and **Compact** layouts from th
 
 ## 8. Xbox and PlayStation gamepad support
 
-The desktop build can drive the overlay with a gamepad and renders keycaps for the Xbox or PlayStation layout by physical position. Input is read-only: nothing is sent to the game, injected or emulated.
+On Windows, you can practice with a gamepad and record actions into a rotation. Select Keyboard & Mouse, Gamepad, Auto or Mixed in the toolbar. Open Gamepad Test in Settings to check your buttons. The editor and overlay show Xbox or PlayStation symbols by physical position. Changing the symbols leaves bindings unchanged. WWAxis reads input without sending commands to the game.
 
 | Action | Binding | Xbox | PlayStation |
 | --- | --- | --- | --- |
@@ -133,9 +146,9 @@ The desktop build can drive the overlay with a gamepad and renders keycaps for t
 | Switch to slot 1 / 2 / 3 | up / right / down | D-pad ↑ / → / ↓ | D-pad ↑ / → / ↓ |
 | Concerto / manual confirm | empty | Keep Concerto semantics / continue manually | Same |
 
-- **Scope**　Both Xbox and PlayStation legends are supported and bindings are configurable. Single keys and “modifier + main key” chords are allowed (modifiers limited to LB / RB / LT / RT); stick directions do not advance; the Guide button is diagnostic only and cannot be bound. Keyboard, gamepad or mixed input is supported with per-action de-duplication.
-- **Fallback**　With no gamepad, an invalid binding or a glyph failure, the overlay falls back to keyboard / mouse hints. Default bindings shown in screenshots must be checked against the actual in-game layout.
-- **Acceptance status**　The in-process SDL virtual-device suite passes **63/63** (30 start/stop cycles, 200-step axis, dual-window comparison). **Physical Xbox / PlayStation devices and in-game foreground acceptance (CSP-9) are not complete**, so no claim is made that every model or connection type works. See [gamepad docs](docs/1.1.0/gamepad/README.md).
+- **Bindings**　Choose a single button or a chord with LB, RB, LT or RT as the modifier. Stick directions do not advance steps. The Guide button is reserved for diagnostics. Auto selects the input source at the start of practice. Mixed filters duplicate actions across devices.
+- **Disconnection**　If the controller disconnects during gamepad practice, the overlay pauses at the current step. Reconnect and confirm to resume. If recording cannot start in Gamepad mode, rescan or switch to keyboard and mouse.
+- **Hardware tested**　Basic input and the test panel were verified with an Xbox Wireless Controller over Bluetooth. Physical PlayStation controllers, overlay practice in a game, hot-plugging and recording still need hardware testing. The separate virtual-device suite passed 63 of 63 checks.
 
 ---
 
@@ -149,7 +162,7 @@ The desktop build can drive the overlay with a gamepad and renders keycaps for t
 
 - **Cloud codes**　Six characters from an alphabet without ambiguous I / O / 0 / 1, valid for 30 days by default. After expiry, reads stop and the body is cleared on a schedule; empty codes are reserved for another 90 days. Only the encoded current axis is uploaded (both segments, bindings, notes, conditions, variables, resonance modes, etc.). Character packs, the personal axis library, paths and device information are not uploaded.
 - **Privacy warning**　**Anyone with the code can read it while it is valid.** Do not upload sensitive content; use a `.wwaxis` file for long-term storage.
-- **Service status**　Production runs on a **uniCloud Alipay Cloud free space** (validated over the public internet, two desktop processes and two machines, S7–S10). A Cloudflare Workers + D1 implementation and its local tests remain in the repository, but the S6 network-reachability acceptance failed and it is not used in production. Source builds default to offline mode (no cloud origin); `npm run dist` / `dist:setup` inject the approved origin at build time.
+- **Service status**　Production runs on a **uniCloud Alipay Cloud free space** (validated over the public internet, two desktop processes and two machines). A Cloudflare Workers + D1 implementation and its local tests remain in the repository, but the network-reachability acceptance failed and it is not used in production. Source builds default to offline mode (no cloud origin); `npm run dist` / `dist:setup` inject the approved origin at build time.
 - **Two entries**　Both cloud codes and legacy local codes may be six characters, but their data source, lifetime and scope differ: cloud codes work across devices for 30 days, while a legacy code only works on the backend that created it. They are separate entries; the app never uploads a local code or silently queries the other source.
 - **Errors**　Invalid codes, expiry, oversized payloads and rate limits are reported separately. If a lookup fails, send the full link or file instead.
 
@@ -166,7 +179,7 @@ Starting with 1.1.0, installed builds can check for later stable versions under 
 - **Install type**　Installed builds update in place. Portable builds only get an official download entry and require manual replacement. Development, browser, extracted or unidentifiable builds never self-install.
 - **Unsigned build**　Windows installers are not code-signed, so SmartScreen may show an “Unknown publisher” warning. SHA-512 verifies file integrity, not publisher identity.
 
-> [Windows VM tests](docs/1.1.0/release-candidate/RC-7-8-final.md) used a local update feed. Updates from GitHub still need a newer published version.
+> Windows VM tests used a local update feed. Updates from GitHub still need a newer published version.
 
 ---
 
@@ -200,7 +213,7 @@ npm run dist:source  # source archive → dist/WWAxis-1.1.0-source.zip
 
 **Upgrading from 1.0.3**　Export important `.wwaxis` files and back up app data, close the old version and run the 1.1.0 installer over it. Portable users close the old build and replace the EXE manually. Axis file v4, share link v3 and settings schema 4 are unchanged.
 
-**Verification progress**　A Windows 11 isolated VM completed the 1.0.3 → 1.1.0 in-place install, data / character-pack / external-file retention, uninstall and reinstall rollback, and a 1.1.0 → test 1.1.1 update from an isolated loopback source (download, backup, NSIS install and rollback). **The real GitHub update source, interactive installation, all-user UAC and the fault-injection matrix are still unverified**; H2 and U7 remain unchecked. See [RC-7 / RC-8](docs/1.1.0/release-candidate/RC-7-8-final.md).
+**Verification progress**　A Windows 11 isolated VM running the earlier candidate completed the 1.0.3 → 1.1.0 in-place install, data / character-pack / external-file retention, uninstall and reinstall rollback, and a 1.1.0 → test 1.1.1 update from an isolated loopback source (download, backup, NSIS install and rollback). **The real GitHub update source, interactive installation, all-user UAC and the fault-injection matrix are still unverified**.
 
 > The repository does not include `node_modules` or `dist`; build the installers locally. If Electron downloads fail behind a slow network, set `ELECTRON_MIRROR` and `ELECTRON_BUILDER_BINARIES_MIRROR` to a mirror and retry.
 
@@ -221,7 +234,7 @@ Legacy local codes only work on the local backend (`server/server.js`) that crea
 Make sure playback has started and the overlay is visible, then check whether it is in **Input** or **Safe timer** mode and whether the bindings match the game. Default hotkeys are F7 start / pause, F6 lock and F5 temporary hide; rebind or clear them in Settings.
 
 **Does a gamepad work?**
-Xbox / PlayStation layouts and the virtual-device suite pass, but physical devices and in-game foreground acceptance (CSP-9) are still pending. Without a gamepad the overlay falls back to keyboard / mouse hints.
+Basic input worked on an Xbox Bluetooth controller. Physical PlayStation devices and in-game practice still need testing. Without a gamepad the overlay falls back to keyboard / mouse hints.
 
 **Why is the update button unavailable?**
 Download and install are offered only on an installed build with a confirmed install identity and a newer stable version. Portable builds get a manual download entry, and development or unidentifiable builds never self-install.
@@ -270,28 +283,36 @@ npm.cmd run verify                # lint + coverage + full tests + performance b
 npm.cmd run test:unit:contract    # module contract (DOM ids / script order / IPC)
 npm.cmd run test:unit:structure   # module size and script budget
 npm.cmd run test:unit:i18n        # Chinese / English pack consistency
-node tools/release-stats.mjs --log=dist/rc9/verify.log      # read-only: recompute suites and assertions from a verify log
+npm.cmd run test:e2e:guide-share  # Guide, sharing and Skydive strategies
+npm.cmd run test:e2e:main         # Main window, editor and desktop settings
+node tools/release-stats.mjs --log=dist/verify.log      # read-only: recompute suites and assertions from a verify log
 ```
 
-Test entry points and scratch-directory rules live in [docs/1.1.0/README.md](docs/1.1.0/README.md). Suites run under `%TEMP%\wwaxis-tests-v1\` and clean up on exit; failure evidence is archived to `dist/test-failures/`.
+Suites run under `%TEMP%\wwaxis-tests-v1\` and clean up on exit; failure evidence is archived to `dist/test-failures/`.
 
-### RC-9 validation
+### Current source validation
+
+Local `npm.cmd run verify` runs require the combined Browser and Tab working set to stay below 270 MB at the end of repeated view switching. CI uses 280 MB. The separate `npm.cmd run test:perf:memory` check applies the 270 MB limit to the median after warm startup. GPU and other processes are reported separately.
+
+The full local `npm.cmd run verify` passed with 3,520 unit checks and 1,530 Electron integration checks. The working set after switching was 242.9 MB, with 431.2 MB across all processes.
+
+### Earlier release candidate test results
 
 | Scope | Suites | Assertions / checks | Source |
 | --- | --- | --- | --- |
-| Unit tests | 59 | **3,519** | Final `npm test` section of `dist/rc9/verify.log` |
+| Unit tests | 59 | **3,519** | Final `npm test` section of the validation log |
 | Electron integration | 23 | **1,504** | Same log |
 | Cloud function core (independent) | — | **2,108 / 2,108** | `node cloud/unicloud-alipay/tests/core.test.cjs` |
 | Installer checks (independent) | — | **81 / 81** | `npm.cmd run test:installer` (14 BMPs, 5.41 MB) |
-| Gamepad virtual device (independent) | — | **63 / 63** | CSP-8, SDL3 3.4.22 / Koffi 3.5.1, no physical device |
+| Gamepad virtual device (independent) | — | **63 / 63** | SDL3 3.4.22 / Koffi 3.5.1, no physical device |
 | Coverage | — | statements / lines 87.07%, branches 76.97%, functions 80.32% | c8 unit coverage |
-| RC-7 performance | 5 checks | first paint 192 ms; lanes 240.1 fps; key sequence 236.1 fps; Browser + Tab after switching 246 MB | Budgets: <700 ms / ≥55 fps / <250 MB |
+| Performance sample | 5 checks | first paint 192 ms; lanes 240.1 fps; key sequence 236.1 fps; Browser + Tab after switching 246 MB | Limits at the time were <700 ms / ≥55 fps / <250 MB |
 
-> Counting rules: only the final complete run is used, and unit tests executed again during the coverage phase are not double-counted. Suites without a standard summary line (`updater`, gamepad `service`, S8 isolation, test scratch tooling) are counted from their assertion lines. Earlier figures that counted only suites with summary lines (55 suites / 3,248) missed 271 assertions and are not used.
+> Counting rules: only the final complete run is used, and unit tests executed again during the coverage phase are not double-counted. Suites without a standard summary line (`updater`, gamepad `service`, cloud configuration isolation, test scratch tooling) are counted from their assertion lines. Earlier figures that counted only suites with summary lines (55 suites / 3,248) missed 271 assertions and are not used.
 
-**Standalone performance and memory**　Median of three 240 Hz P4 runs: 250.5 MB after key-sequence scrolling, 241.8 MB after repeated view switching and 430.7 MB for all processes at the end. Private memory growth for a 200-step timeline edit fell 53.2% and lanes fell 39.2%. The default gate only checks “Browser + Tab after switching < 250 MB”; the challenge targets (≤245 / ≤230 / ≤410 MB) were not all met. See [P4-review.md](docs/1.1.0/P4-review.md).
+**Standalone performance and memory**　Median of three 240 Hz runs: 250.5 MB after key-sequence scrolling, 241.8 MB after repeated view switching and 430.7 MB for all processes at the end. Private memory growth for a 200-step timeline edit fell 53.2% and lanes fell 39.2%. Only the final Browser + Tab working set counted toward the memory check. Some targets (≤245 / ≤230 / ≤410 MB) were missed.
 
-**Real VM and manual acceptance**　A Windows 11 x64 VM (4 vCPU / 4 GB) completed in-place install, data retention, uninstall / reinstall rollback and an isolated-source update, see [RC-7 / RC-8](docs/1.1.0/release-candidate/RC-7-8-final.md). Still pending: real GitHub update source, interactive installation, all-user UAC, fault injection, CSP-9 physical gamepads, in-game practice, physical mouse feel and mixed-DPI multi-monitor checks.
+**Real VM and manual acceptance**　A Windows 11 x64 VM (4 vCPU / 4 GB) completed in-place install, data retention, uninstall / reinstall rollback and an isolated-source update. Still pending: real GitHub update source, interactive installation, all-user UAC, fault injection, remaining gamepad checks, in-game practice, physical mouse feel and mixed-DPI multi-monitor checks.
 
 ### Layout and documents
 
@@ -307,13 +328,10 @@ wuthering-waves-axis/
 ├── assets/            avatars, skill icons, element / weapon / keycap icons
 ├── cloud/             cloud share service and independent tests
 ├── tests/             unit, Electron integration, performance and scratch tooling
-└── docs/1.1.0/        development checklist, handoffs and release-candidate records
+└── changelogs/        release history by version
 ```
 
 - [1.1.0 changelog](changelogs/1.1.0.md) · [1.1.0 release notes](.github/release-notes/1.1.0.md)
-- [1.1.0 development checklist and current status](docs/1.1.0/README.md) · [Release readiness](docs/1.1.0/Release-readiness.md)
-- [Cloud sharing S1–S10](docs/1.1.0/cloud-share/README.md) · [Gamepad CSP-1–CSP-9](docs/1.1.0/gamepad/README.md) · [In-app updates U1–U7](docs/1.1.0/updates/README.md)
-- [RC-2 documentation record](docs/1.1.0/release-candidate/RC-2-documentation.md)
 
 **Tech stack**　Vanilla HTML + CSS + JavaScript (ES2020+); Node built-ins for the backend; Electron 45 + electron-builder; optional read-only `uiohook-napi` input; localStorage / `server/data/store.json`; Node.js 22.12+ for development and packaging.
 
@@ -338,6 +356,29 @@ wuthering-waves-axis/
 > The table is for rotation hints and teaching; exact values and behavior follow the game. Implementation lives in `data/mechanics.js` and `data/character-kits.js`.
 
 ---
+
+## Character data sources
+
+| Data | Sources |
+| --- | --- |
+| Skills, multipliers, Forte Circuits and Resonance Chains for versions 1.0–3.8 and basic 4.0 data | [Huiji Wiki · Wuthering Waves character data pages](https://wuwa.huijiwiki.com/) |
+| Version 3.8 team compositions and tiers (118 teams) | [WuWa Wiki team library](https://wuwawiki.com/zh-hans/teams/) (called wuwa.wiki in the project) |
+| Version 4.0 character attributes, weapons, release dates and combat styles | [Official Wuthering Waves 4.0 update notes](https://mc.kurogames.com/main/news/detail/6045) |
+| Version 4.0 guides and team-building advice | [Kurobbs Wuthering Waves Wiki](https://wiki.kurobbs.com/mc/home) and the in-game guide station in the Terminal |
+| English skill names and terminology for version 4.0 | English game client text, with public mirrors including [Kaption (Anna page)](https://kaption.one/characters/wuthering-waves/anna) and Gwisted |
+
+The version 3.8 source lists 118 teams. The project includes 126 teams after adding compositions for version 4.0 characters and removing duplicate lineups.
+
+## Image sources
+
+Sources for Wuthering Waves character portraits, skill icons and other game images include the following community sites and image directories.
+
+- [Huiji Wiki · Wuthering Waves](https://wuwa.huijiwiki.com/)
+- [Bilibili Game Wiki · Wuthering Waves](https://wiki.biligame.com/wutheringwaves/)
+- [Bilibili Game Wiki · Wuthering Waves image directory](https://patchwiki.biligame.com/images/wutheringwaves/)
+- [Wuthering.gg · Image directory](https://wuthering.gg/images/)
+
+See [NOTICE](NOTICE) for ownership and usage terms for game images.
 
 ## Disclaimer
 

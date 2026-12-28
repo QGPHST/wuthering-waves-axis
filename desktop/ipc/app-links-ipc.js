@@ -24,6 +24,19 @@ module.exports = function registerAppLinksIpc(ctx) {
     return { ok: true, version: app.getVersion() };
   });
 
+  ipcMain.handle('app:open-bilibili', async event => {
+    const main = Windows.getMainWindow();
+    if (!main || event.sender !== main.webContents || event.senderFrame !== main.webContents.mainFrame) {
+      return { ok: false };
+    }
+    try {
+      await shell.openExternal('https://space.bilibili.com/442026030');
+      return { ok: true };
+    } catch (err) {
+      return { ok: false };
+    }
+  });
+
   ipcMain.handle('app:open-star', event => {
     const main = Windows.getMainWindow();
     if (!main || event.sender !== main.webContents) return { ok: false };

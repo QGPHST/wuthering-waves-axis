@@ -788,6 +788,25 @@ async function main() {
   check('工作区点击技能图标追加到当前编辑段',
     stepCount.clicked && stepCount.after === stepCount.before + 1, JSON.stringify(stepCount));
 
+  const { keymap, play } = Settings.get();
+  try {
+    Settings.patch({ keymap: { heavy: 'KeyG' }, play: { heavyHoldMs: 400 } });
+    const result = await win.webContents.executeJavaScript(`(async () => {
+      const axis = AxisFile.create({ team: ['zani'], loopSteps: [
+        { type: 'skill', charId: 'zani', action: 'heavy' },
+        { type: 'skill', charId: 'zani', action: 'heavy', input: 'KeyH', holdMs: 650 }
+      ] });
+      await Skydive.open(axis);
+      const output = document.getElementById('skydive-plan').value;
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return { output, closed: !document.querySelector('#modal-skydive.on') };
+    })()`);
+    check('Skydive 通过桌面桥读取全局键位、保留单步覆盖，Esc 关闭',
+      result.output.includes('G 长按至少 400ms') && result.output.includes('H 长按至少 650ms') && result.closed, JSON.stringify(result));
+  } finally {
+    Settings.patch({ keymap, play });
+  }
+
   const targetSync = await win.webContents.executeJavaScript(`(async () => {
     const input = document.getElementById('ae-target-length');
     input.value = '45';
@@ -1692,13 +1711,30 @@ async function main() {
     await win.webContents.executeJavaScript("document.getElementById('star-open').click()");
     await sleep(150);
     check('Star 按钮仅请求打开项目仓库', calls.length === 1 && calls[0] === links.STAR_URL);
+    await win.webContents.executeJavaScript("document.getElementById('bilibili-open').click()");
+    for (let i = 0; i < 30 && calls.length < 2; i++) await sleep(50);
+    check('关于页 B 站按钮只打开作者主页', calls.length === 2 && calls[1] === 'https://space.bilibili.com/442026030');
     await win.webContents.executeJavaScript("document.getElementById('home-guide').click()");
     for (let i = 0; i < 50 && !links.getWindow(); i++) await sleep(50);
     const guide = links.getWindow();
     check('主页使用文档经正式 IPC 打开', !!guide && !!await waitFor(guide,
-      "document.querySelectorAll('#toc a').length === 12"));
+      "document.querySelectorAll('#toc .toc-group > a').length === 12"));
+    guide?.destroy();
+    const beforeGuide = await win.webContents.executeJavaScript(`(() => {
+      AppShell.showPage('editor');
+      document.querySelector('[data-editor-layout="studio"]').click();
+      return JSON.stringify([Timeline.getSteps(), Timeline.getSelection()]);
+    })()`);
+    await waitFor(win, "document.getElementById('editor-guide').offsetWidth > 0");
+    await win.webContents.executeJavaScript("document.getElementById('editor-guide').click()");
+    for (let i = 0; i < 50 && !links.getWindow(); i++) await sleep(50);
+    const editorGuide = links.getWindow();
+    check('工作区顶栏可直接打开使用文档', !!editorGuide && !!await waitFor(editorGuide,
+      "document.querySelectorAll('#toc .toc-group > a').length === 12"));
+    check('打开文档保留工作区步骤及选区', await win.webContents.executeJavaScript(
+      "!!document.querySelector('.page-editor.active[data-layout=studio]') && JSON.stringify([Timeline.getSteps(), Timeline.getSelection()])") === beforeGuide);
     await win.webContents.executeJavaScript("wwDesktop.openGuide()");
-    check('重复打开文档复用原窗口', !!guide && links.getWindow() === guide);
+    check('重复打开文档复用原窗口', !!editorGuide && links.getWindow() === editorGuide);
   } finally {
     links.getWindow()?.destroy();
     shell.openExternal = openExternal;
@@ -2138,7 +2174,7 @@ async function checkStudio(win) {
     await waitFor(win, `innerWidth === ${width} && innerHeight === ${height}`, 2000);
     const layout = await run(`(() => {
       const find = selector => document.querySelector(selector);
-      const controls = ['#studio-nav', '#team-bar-name', '#studio-undo', '#studio-redo',
+      const controls = ['#studio-nav', '#team-bar-name', '#studio-undo', '#studio-redo', '#editor-guide',
         '#practice-start', '#btn-overlay', '#btn-overlay-edit', '#btn-export-menu', '#btn-save', '#btn-team-menu',
         '#ae-record', '#ae-target-length', '#ae-step-search', '#btn-add-note', '#btn-add-switch',
         '#win-min', '#win-max', '#win-close', '[data-editor-panel=details]', '[data-editor-panel=roster]',

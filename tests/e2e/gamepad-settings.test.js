@@ -896,16 +896,19 @@ async function main() {
   eq('卸载时停止测试、解除订阅并移除 DOM', [s.missing, callsOf(calls, 'stopTest').length >= 1, await run('window.__gp.listenerCount()'), await run('document.querySelectorAll("[data-gp=root]").length')], [true, true, 0, 0]);
   await run('window.__gp.reset({ selectedId: "x1" })');
   await waitUntil(async () => (await ui()).pill === '已连接', '30 轮前');
-  await run('window.__gp.resetCalls()');
-  for (let i = 0; i < 30; i += 1) {
-    await run('window.__gp.unmount(); window.__gp.mount(); true');
-    await sleep(12);
-    if (await run('window.__gp.listenerCount()') !== 1) { check('30 轮开关订阅稳定', false, '第 ' + (i + 1) + ' 轮监听数异常'); break; }
-  }
-  const calls30 = await run('window.__gp.calls()');
-  const subCount = callsOf(calls30, 'subscribe').length;
-  const unsubCount = callsOf(calls30, 'unsubscribe').length;
-  eq('30 轮开关后订阅/取消订阅配对且仅 1 个实例', [subCount, unsubCount, await run('window.__gp.listenerCount()'), (await ui()).roots], [30, 30, 1, 1]);
+  // 这里只测反复挂载。隔离桌面焦点变化，后续失焦和切页测试仍使用原窗口。
+  await require('./with-page-focus.js')(win, async () => {
+    await run('window.__gp.resetCalls()');
+    for (let i = 0; i < 30; i += 1) {
+      await run('window.__gp.unmount(); window.__gp.mount(); true');
+      await sleep(12);
+      if (await run('window.__gp.listenerCount()') !== 1) { check('30 轮开关订阅稳定', false, '第 ' + (i + 1) + ' 轮监听数异常'); break; }
+    }
+    const calls30 = await run('window.__gp.calls()');
+    const subCount = callsOf(calls30, 'subscribe').length;
+    const unsubCount = callsOf(calls30, 'unsubscribe').length;
+    eq('30 轮开关后订阅/取消订阅配对且仅 1 个实例', [subCount, unsubCount, await run('window.__gp.listenerCount()'), (await ui()).roots], [30, 30, 1, 1]);
+  });
   await run('window.__gp.reset({ selectedId: "x1" })');
   await waitUntil(async () => (await ui()).pill === '已连接', '切页前');
   await click('[data-gp="test-toggle"]');
@@ -969,7 +972,7 @@ async function main() {
   check('页面运行期间无脚本错误', pageErrors.length === 0, pageErrors.join(' | '));
   console.log('\n' + '-'.repeat(56));
   console.log(`手柄设置集成测试: ${pass + fail} 项 · 通过 ${pass} · 失败 ${fail}`);
-  if (fail) process.exitCode = 1;
+  if (fail) return app.exit(1);
   if (win && !win.isDestroyed()) win.destroy();
   await sleep(80);
   app.quit();
@@ -978,9 +981,7 @@ async function main() {
 app.whenReady().then(() => {
   main().catch(err => {
     console.error('✗ 测试异常退出:', err && err.stack ? err.stack : err);
-    process.exitCode = 1;
-    try { if (win && !win.isDestroyed()) win.destroy(); } catch (e) { /* ignore */ }
-    app.quit();
+    app.exit(1);
   });
 });
 

@@ -120,6 +120,32 @@ const I18N_EN_BASE = {
     '使用文档': 'User guide',
     '如果 WWAxis 帮到了你，请在 GitHub 点个 Star，这对我们意义重大':
       'If WWAxis helps you, please give us a Star on GitHub — it means a lot.',
+    '作者：覃哥牌花生糖': 'Creator: 覃哥牌花生糖',
+    '喜欢 WWAxis？欢迎来 B 站关注我！如果有余力，也可以通过「充电」支持项目开发。': 'Enjoying WWAxis? Follow me on Bilibili! If you’d like, you can also support development with a tip via 充电.',
+    '去 B 站看看': 'View profile',
+    '无法打开 B 站主页，请稍后重试': 'Could not open Bilibili. Please try again later.',
+    'Skydive 战斗指令': 'Skydive battle plan',
+    '自动战斗可能违反《鸣潮》规则，导致账号封禁。未触发反作弊提示不代表获得许可。':
+      'Automated combat may violate Wuthering Waves rules and lead to an account ban. No anti-cheat warning does not mean permission.',
+    '任务范围': 'Task',
+    '当前战斗': 'Current battle',
+    '一项日常委托': 'One daily quest',
+    '执行策略': 'Strategy',
+    '严格执行 · 逐步': 'Strict · Step by step',
+    '灵活执行 · 最多 2 次普攻': 'Flexible · Up to 2 basic attacks',
+    '快速执行 · 最多 3 次普攻': 'Fast · Up to 3 basic attacks',
+    '仅本次允许按 F 处决（须确认敌方亮圈和处决提示）': 'Allow F for finishers in this plan only (requires both the enemy ring and the finisher prompt)',
+    '战斗指令预览': 'Battle plan preview',
+    '请核对队伍和键鼠绑定。复制后粘贴到 Skydive，或让它阅读完整预览。WWAxis 不会自动发送指令或操作游戏。':
+      'Check your team and bindings. Paste the Chinese plan into Skydive or ask it to read the entire preview. WWAxis does not send commands or control the game.',
+    '复制指令': 'Copy plan',
+    '保存指令 .txt': 'Save plan .txt',
+    '请先确认队伍，当前仅支持内置角色。': 'Check your team. Only built-in characters are supported.',
+    '存在未绑定的操作，请检查键位。': 'An action has no key. Check your bindings.',
+    '当前轴没有可执行的键鼠步骤。': 'This rotation has no keyboard or mouse actions.',
+    '指令已复制，请粘贴到 Skydive。': 'Plan copied. Paste it into Skydive.',
+    '请按 Ctrl+C 手动复制。': 'Press Ctrl+C to copy manually.',
+    '无法读取按键设置，请稍后重试。': 'Could not read input settings. Try again later.',
     '去点 Star': 'Star on GitHub',
     '关闭 Star 提示': 'Dismiss Star prompt',
     '无法打开使用文档，请检查安装目录中的 guide 文件夹':
@@ -383,8 +409,8 @@ const I18N_EN_BASE = {
       'Drag skills into the opener / loop, or click a skill card to insert after the selected step. The opener plays once, then the loop repeats.',
     '点「悬浮跟练」或按 F8，再在悬浮窗点「开始」；F8 切换显隐，F6 锁定 / 解锁，F5 或眼睛按钮临时隐藏。':
       'Click Practice overlay or press F8, then click Start in the overlay. F8 toggles visibility, F6 locks / unlocks, F5 or the eye button hides it temporarily.',
-    '主页点「使用文档」，打开本地操作说明与快捷键总表。':
-      'Click User guide on Home for the local manual and shortcut reference.',
+    '主页或编辑轴顶栏的书本按钮可打开使用文档和快捷键总表。':
+      'Open the user guide and shortcut list from Home or the book button in the editor toolbar.',
     '安全模式（默认）': 'Safe mode (default)',
     '窗口展示 + 只读输入，不读取游戏进程、不注入、不模拟键鼠。':
       'Window display + read-only input only. No game process reading, injection, or input simulation.',

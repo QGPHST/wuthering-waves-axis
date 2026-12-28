@@ -1560,27 +1560,34 @@ async function main() {
       })()`);
       check('缺 PNG 时仅显示首字与完整名称，点击保留原动作及形态键',
         missing === true && missingStep.action === 'echo' && missingStep.variant === 'test-missing-icon', JSON.stringify(missingStep));
-      await win.webContents.executeJavaScript(`(() => {
-        CHARACTER_EXTRA_ICONS.camellya = Array.from({ length: 80 }, (_, i) => ['test-many-' + i, '测试形态' + i, 'jump']);
-        AppSkillsPanel.selectCharacter('sanhua');
-        AppSkillsPanel.selectCharacter('camellya');
-        document.querySelector('.c2-card[data-action="jump"]').focus();
-      })()`);
-      await keyTap('ArrowUp', 'ArrowUp', 38);
-      await keyTap('End', 'End', 35);
-      const visibleFocus = () => win.webContents.executeJavaScript(`(() => {
-        const focused = document.activeElement;
-        const list = focused.closest('.is-scroll .skill-branch-list');
-        if (!list) return null;
-        const r = focused.getBoundingClientRect(), box = list.getBoundingClientRect();
-        return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 ? focused.dataset.branchIndex : null;
-      })()`);
-      const lastFocus = await visibleFocus();
-      await keyTap('Home', 'Home', 36);
-      const firstFocus = await visibleFocus();
-      await keyTap('Escape', 'Escape', 27);
-      check('81 项溢出菜单按 End / Home 自动滚动，末项和首项均在可视区',
-        lastFocus === '80' && firstFocus === '0', JSON.stringify({ lastFocus, firstFocus }));
+      // 键盘导航依赖窗口焦点。仅此用例固定焦点，独立的失焦用例仍由真实事件驱动。
+      await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
+      try {
+        await win.webContents.executeJavaScript(`(() => {
+          CHARACTER_EXTRA_ICONS.camellya = Array.from({ length: 80 }, (_, i) => ['test-many-' + i, '测试形态' + i, 'jump']);
+          AppSkillsPanel.selectCharacter('sanhua');
+          AppSkillsPanel.selectCharacter('camellya');
+          document.querySelector('.c2-card[data-action="jump"]').focus();
+        })()`);
+        await keyTap('ArrowUp', 'ArrowUp', 38);
+        await keyTap('End', 'End', 35);
+        const visibleFocus = index => waitFor(win, `(() => {
+          const focused = document.activeElement;
+          const list = focused.closest('.is-scroll .skill-branch-list');
+          if (!list) return null;
+          const r = focused.getBoundingClientRect(), box = list.getBoundingClientRect();
+          return focused.dataset.branchIndex === ${JSON.stringify(index)} &&
+            r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+        })()`, 2000);
+        const lastFocus = await visibleFocus('80');
+        await keyTap('Home', 'Home', 36);
+        const firstFocus = await visibleFocus('0');
+        await keyTap('Escape', 'Escape', 27);
+        check('81 项溢出菜单按 End / Home 自动滚动，末项和首项均在可视区',
+          lastFocus === true && firstFocus === true, JSON.stringify({ lastFocus, firstFocus }));
+      } finally {
+        await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: false });
+      }
     } finally {
       await win.webContents.executeJavaScript(`(() => {
         SkillsBranches.close();

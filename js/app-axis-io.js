@@ -442,6 +442,7 @@ const AppAxisIO = (function () {
   function bindEvents() {
     const els = ctx.els;
     if (typeof AppCloudShare !== 'undefined') AppCloudShare.bindEvents();
+    Skydive.bind(ctx);
 
     els.btnSave.addEventListener('click', openSaveDialog);
     els.btnLib.addEventListener('click', openAxisLib);
@@ -508,7 +509,8 @@ const AppAxisIO = (function () {
       if (!item) return;
       els.exportDropdown.classList.remove('open');
       const kind = item.dataset.export;
-      if (kind === 'txt' || kind === 'img') {
+      if (kind === 'skydive') Skydive.open(currentAxisData());
+      else if (kind === 'txt' || kind === 'img') {
         const axis = currentAxisData();
         if (!axis) return;
         if (kind === 'txt') ctx.exportAsText(axis);

@@ -38,7 +38,24 @@
 项目**不附带字体文件**。界面使用系统已安装字体
 （如 MiSans、Segoe UI、微软雅黑），字体版权与许可归各自权利人所有。
 
-## 4. 获取完整许可证
+## 4. 图片素材来源
+
+- [灰机 Wiki · 鸣潮](https://wuwa.huijiwiki.com/)
+- [哔哩哔哩游戏 Wiki · 鸣潮](https://wiki.biligame.com/wutheringwaves/)
+- [哔哩哔哩游戏 Wiki · 鸣潮图片目录](https://patchwiki.biligame.com/images/wutheringwaves/)
+- [Wuthering.gg · 图片目录](https://wuthering.gg/images/)
+
+## 5. 角色数据来源
+
+| 用途 | 资料来源 |
+| --- | --- |
+| 1.0–3.8 及 4.0 基础数据中的角色技能、倍率、共鸣回路与共鸣链 | [鸣潮百科（灰机 Wiki）「角色/数据」页](https://wuwa.huijiwiki.com/) |
+| 3.8 版本的配队与梯队（118 支队伍） | [WuWa Wiki 配队库](https://wuwawiki.com/zh-hans/teams/)（项目中简称 wuwa.wiki） |
+| 4.0 角色属性、武器、实装时间与战斗风格 | [《鸣潮》官网「4.0 版本内容说明」](https://mc.kurogames.com/main/news/detail/6045) |
+| 4.0 官方攻略与配队思路 | [库街区《鸣潮》WIKI](https://wiki.kurobbs.com/mc/home)、游戏内「终端 → 攻略站」 |
+| 4.0 英文技能名与术语 | 游戏客户端英文文本，参考[Kaption（以 Anna 页面为例）](https://kaption.one/characters/wuthering-waves/anna)、Gwisted 等公开镜像 |
+
+## 6. 获取完整许可证
 
 执行 `npm ci` 安装依赖后，各依赖的 `LICENSE` / `NOTICE` 文件位于
 `node_modules/<包名>/`；也可在 npm registry 对应版本页面查看原文。

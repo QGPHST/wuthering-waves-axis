@@ -31,6 +31,8 @@ async function check(base) {
   const log = fs.readFileSync(path.join(folder, 'output.log'), 'utf8');
   assert.match(log, /sample stdout/);
   assert.match(log, /sample stderr/);
+  assert.match(log, /fixture exit 7/);
+  assert.ok(messages.includes('fixture exit 7'));
   assert.equal(JSON.parse(fs.readFileSync(path.join(folder, 'result.json'))).code, 7);
   assert.deepEqual(fs.readdirSync(path.join(folder, 'tmp')), ['shot.png']);
 

@@ -78,6 +78,9 @@
       <button type="button" class="btn ghost" id="practice-toggle" hidden>暂停</button>
       <button type="button" class="btn primary" id="practice-stop" hidden>结束预览</button>
     </div>
+    <button id="editor-guide" type="button" title="使用文档" aria-label="使用文档">
+      <span class="ui-ico" data-ui="book" aria-hidden="true"></span>
+    </button>
     <!-- 自绘标题栏控制（仅桌面端显示） -->
     <div class="win-controls" id="win-controls">
       <button class="win-btn" id="win-min" title="最小化"><span class="ui-ico" data-ui="win-min" aria-hidden="true"></span></button>
@@ -143,6 +146,7 @@
         <button type="button" data-export="img"><span class="ui-ico" data-ui="image"></span>导出图片 .png</button>
         <button type="button" data-export="axis"><span class="ui-ico" data-ui="package"></span>导出轴文件 .wwaxis</button>
         <button type="button" data-export="axis-v3"><span class="ui-ico" data-ui="package"></span>导出 v3 兼容 .wwaxis</button>
+        <button type="button" data-export="skydive"><span class="ui-ico" data-ui="panel"></span>Skydive 战斗指令</button>
         <button type="button" id="btn-share"><span class="ui-ico" data-ui="share"></span>分享</button>
         <span class="dropdown-sep" aria-hidden="true"></span>
         <button type="button" id="btn-clear" class="danger"><span class="ui-ico" data-ui="trash"></span>清空轴</button>
@@ -833,6 +837,20 @@
           <button class="star-banner-close" id="star-close" type="button" aria-label="关闭 Star 提示">×</button>
         </div>
       </section>
+      <div class="author-profile">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true">
+          <path d="m8 3 4 4m8-4-4 4"/>
+          <rect x="2" y="7" width="24" height="17" rx="5"/>
+          <path d="M10 14v3m8-3v3" stroke-width="3"/>
+        </svg>
+        <div>
+          <strong>作者：覃哥牌花生糖</strong>
+          <p>喜欢 WWAxis？欢迎来 B 站关注我！如果有余力，也可以通过「充电」支持项目开发。</p>
+        </div>
+        <button class="btn outline" id="bilibili-open" type="button">
+          <span>去 B 站看看</span><span aria-hidden="true">↗</span>
+        </button>
+      </div>
       <div class="about-body">
         <p>一款桌面端鸣潮（Wuthering Waves）排轴辅助工具，把「启动轴 ×1 + 循环轴 ↻」的节奏可视化，配合透明悬浮窗在实战中按步骤提示。</p>
         <p>角色数据、机制与技能图标均为本地静态资源，程序只做展示与提示，不读取游戏进程。</p>
@@ -902,6 +920,39 @@
       <div style="margin-top:12px;text-align:right">
         <button class="btn primary" id="import-confirm">解析导入</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-skydive">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="skydive-title">
+    <div class="modal-header">
+      <h2 id="skydive-title">Skydive 战斗指令</h2>
+      <button type="button" class="modal-close" aria-label="关闭">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="skydive-risk">自动战斗可能违反《鸣潮》规则，导致账号封禁。未触发反作弊提示不代表获得许可。</p>
+      <div class="skydive-options">
+        <label for="skydive-task">任务范围</label>
+        <select id="skydive-task">
+          <option value="battle">当前战斗</option>
+          <option value="daily">一项日常委托</option>
+        </select>
+        <label for="skydive-strategy">执行策略</label>
+        <select id="skydive-strategy">
+          <option value="strict">严格执行 · 逐步</option>
+          <option value="flexible" selected>灵活执行 · 最多 2 次普攻</option>
+          <option value="fast">快速执行 · 最多 3 次普攻</option>
+        </select>
+      </div>
+      <label class="skydive-finisher"><input type="checkbox" id="skydive-finisher"><span>仅本次允许按 F 处决（须确认敌方亮圈和处决提示）</span></label>
+      <textarea id="skydive-plan" aria-label="战斗指令预览" readonly spellcheck="false"></textarea>
+      <p class="settings-hint">请核对队伍和键鼠绑定。复制后粘贴到 Skydive，或让它阅读完整预览。WWAxis 不会自动发送指令或操作游戏。</p>
+      <div class="share-actions">
+        <button class="btn primary" id="skydive-copy" type="button">复制指令</button>
+        <button class="btn" id="skydive-save" type="button">保存指令 .txt</button>
+      </div>
+      <div id="skydive-status" role="status"></div>
     </div>
   </div>
 </div>
@@ -1119,7 +1170,7 @@
         <li><b>选 3 名角色</b>　在左侧角色栏或角色抽屉选 3 名角色，也可以点击队伍栏空槽位选人。</li>
         <li><b>把技能放进轴</b>　拖技能卡到启动轴 / 循环轴，或点技能卡插入到选中步骤之后；启动轴只打第一遍，循环轴反复播放。</li>
         <li><b>打开悬浮窗</b>　点「悬浮跟练」或按 F8，再在悬浮窗点「开始」；F8 切换显隐，F6 锁定 / 解锁，F5 或眼睛按钮临时隐藏。</li>
-        <li><b>随时查操作</b>　主页点「使用文档」，打开本地操作说明与快捷键总表。</li>
+        <li><b>随时查操作</b>　主页或编辑轴顶栏的书本按钮可打开使用文档和快捷键总表。</li>
       </ol>
       <div class="firstrun-safety">
         <b>安全模式（默认）</b>：窗口展示 + 只读输入，不读取游戏进程、不注入、不模拟键鼠。<br>
@@ -1265,6 +1316,7 @@
 <script src="js/app-settings-gpu.js"></script>
 <script src="js/app-settings.js"></script>
 <script src="js/app-axis-file.js"></script>
+<script src="js/skydive.js"></script>
 <script src="js/app-axis-io.js"></script>
 <script src="js/app-export.js"></script>
 <script src="js/app-dialogs.js"></script>

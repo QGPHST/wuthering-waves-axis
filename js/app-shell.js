@@ -147,6 +147,7 @@ const AppShell = (function () {
       importFileBtn:  document.getElementById('import-file-btn'),
       importFileInput: document.getElementById('import-file-input'),
       // 分享弹窗
+      modalSkydive: document.getElementById('modal-skydive'),
       modalShare:     document.getElementById('modal-share'),
       modalShareClose: document.getElementById('modal-share-close'),
       shareStatus:    document.getElementById('share-status'),
@@ -351,7 +352,7 @@ const AppShell = (function () {
   function closeAllModals() {
     [
       els.modalLib, els.modalImport, els.modalRecommend,
-      els.modalShare, els.modalChar, els.modalChoose,
+      els.modalSkydive, els.modalShare, els.modalChar, els.modalChoose,
       els.modalTeamList, els.modalTeamManager, els.modalTeamPick,
       els.modalTeamReplace, els.modalShortcuts
     ].forEach(closeModal);

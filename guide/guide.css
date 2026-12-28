@@ -147,6 +147,52 @@ a:hover { text-decoration: underline; }
 .toc a:hover { background: var(--panel-2); color: var(--ink); text-decoration: none; }
 .toc a.active { color: var(--accent-strong); background: var(--accent-soft); border-left-color: var(--accent); font-weight: 600; }
 
+.toc-group { position: relative; }
+.toc-group:has(.toc-toggle) > a { padding-right: 34px; }
+.toc-toggle {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: var(--ink-dim);
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.toc-toggle:hover { background: var(--accent-soft); color: var(--accent-strong); }
+.toc-toggle::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.toc-toggle[aria-expanded="true"]::before { transform: translateY(-2px) rotate(45deg); }
+.toc-children {
+  margin: 4px 0 6px 14px;
+  padding-left: 7px;
+  border-left: 1px solid var(--line);
+}
+.toc-children a { position: relative; padding: 4px 6px; font-size: 12px; }
+.toc-children a[aria-current] { color: var(--accent-strong); font-weight: 600; }
+.toc-children a[aria-current]::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: calc(50% - 3px);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.toc :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.doc-section h3 { scroll-margin-top: 20px; }
+
 .sidebar-foot {
   margin-top: 18px;
   padding-top: 14px;

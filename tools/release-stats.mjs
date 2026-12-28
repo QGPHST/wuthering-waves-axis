@@ -91,7 +91,7 @@ for (const line of lines.slice(0, start)) {
 
 const perfChecks = lines
   .slice(start)
-  .filter((line) => /^\s+✓ .*(< 700ms|≥ 55fps|滚动证据|< 250MB)/.test(line))
+  .filter((line) => /^\s+[✓✗] .*(< 700ms|≥ (?:55|40)fps|滚动证据|< \d+MB)/.test(line))
   .map((line) => line.trim().replace(/^✓\s*/, ''));
 
 const report = {

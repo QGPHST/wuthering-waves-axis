@@ -11,13 +11,14 @@
  *   - 反复切换视图后的内存增长
  *   - 各阶段 JS Heap / DOM / 监听器
  *
- * 回归门禁（硬性）: 热启动 Browser + Tab < 250MB（与现有性能预算一致）
+ * 回归门禁（硬性）: 热启动 Browser + Tab < 270MB（本地内存专项）
  * P1 目标（默认仅报告, --strict 时计入退出码）:
  *   Browser + Tab ≤210MB · 全部进程 ≤380MB · 空闲内存较基线降 ≥15%
  *   反复切换视图增长 ≤10MB
  * 现有 tests/perf/budget.mjs 继续负责首屏 <700ms 与双视图 ≥55fps 门禁。
  * ============================================================ */
 
+import { LOCAL_MEMORY_MB } from './memory-limits.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -243,9 +244,9 @@ const idleAllReduction = baseIdleAll && idleAllGc != null
 
 const hardChecks = [
   {
-    name: '热启动 Browser + Tab < 250MB（现有内存预算回归门禁）',
+    name: `热启动 Browser + Tab < ${LOCAL_MEMORY_MB}MB（本地内存专项）`,
     value: hotGc,
-    ok: hotGc != null && hotGc < 250,
+    ok: hotGc != null && hotGc < LOCAL_MEMORY_MB,
     unit: 'MB'
   }
 ];

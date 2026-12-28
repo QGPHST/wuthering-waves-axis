@@ -75,6 +75,10 @@
       item.section.classList.toggle('match', hit);
       if (hit) matches += 1;
     });
+    groups.forEach(item => {
+      item.group.hidden = !!value && !item.section.classList.contains('match');
+    });
+    scheduleHighlight();
     if (noResults) noResults.classList.toggle('active', !!value && matches === 0);
     if (searchCount) {
       searchCount.textContent = value
@@ -110,24 +114,96 @@
     }
   });
 
-  /* ---------- 目录高亮 ---------- */
+  /* ---------- 按正文层级生成目录 ---------- */
 
-  if ('IntersectionObserver' in window) {
-    const byId = new Map(tocLinks.map(link => [link.getAttribute('href').slice(1), link]));
-    const observer = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (!entry.isIntersecting) return;
-        tocLinks.forEach(link => link.classList.remove('active'));
-        const link = byId.get(entry.target.id);
-        if (link) link.classList.add('active');
-      });
-    }, { rootMargin: '-18% 0px -72% 0px', threshold: 0 });
-    sections.forEach(section => observer.observe(section));
+  const groups = tocLinks.map(link => {
+    const section = document.getElementById(link.hash.slice(1));
+    const group = document.createElement('div');
+    group.className = 'toc-group';
+    link.replaceWith(group);
+    group.append(link);
+    const headings = Array.from(section.querySelectorAll('h3'));
+    const children = [];
+    function navigate() {
+      body.classList.remove('nav-open');
+      expand(true);
+      scheduleHighlight();
+    }
+    link.addEventListener('click', navigate);
+    if (!headings.length) return { group, section, link, children, expand: () => {} };
+
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'toc-toggle';
+    const list = document.createElement('div');
+    list.className = 'toc-children';
+    list.id = 'toc-' + section.id;
+    toggle.setAttribute('aria-controls', list.id);
+    function expand(open) {
+      if (!headings.length) return;
+      list.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.setAttribute('aria-label', (open ? '收起' : '展开') + link.textContent + '子目录');
+    }
+    expand(false);
+    toggle.addEventListener('click', () => expand(list.hidden));
+    group.append(toggle, list);
+    headings.forEach((heading, index) => {
+      if (!heading.id) heading.id = section.id + '-sub-' + (index + 1);
+      const child = document.createElement('a');
+      child.href = '#' + heading.id;
+      child.textContent = heading.textContent.trim();
+      child.addEventListener('click', navigate);
+      list.append(child);
+      children.push({ heading, child });
+    });
+    return { group, section, link, children, expand };
+  });
+
+  const sidebar = document.getElementById('sidebar');
+  let current;
+  let active;
+  let frame = 0;
+
+  function highlight() {
+    frame = 0;
+    const visible = groups.filter(item => !item.group.hidden);
+    const line = 32;
+    const bottom = window.scrollY + window.innerHeight >= root.scrollHeight - 1;
+    const next = visible.findLast(item => item.section.getBoundingClientRect().top <= line) || visible[0];
+    let target = next;
+    if (bottom && window.scrollY > 0) {
+      target = visible.find(item => item.link.hash === location.hash && item.section.getBoundingClientRect().top >= 0)
+        || visible.at(-1);
+    }
+    if (current !== target) {
+      current?.link.classList.remove('active');
+      current = target;
+      current?.link.classList.add('active');
+      current?.expand(true);
+    }
+    const sub = current?.children.findLast(item => item.heading.getBoundingClientRect().top <= line);
+    const pinned = bottom && current?.children.find(item =>
+      item.child.hash === location.hash && item.heading.getBoundingClientRect().top >= 0);
+    const selected = (pinned || sub)?.child || current?.link;
+    if (active === selected) return;
+    active?.removeAttribute('aria-current');
+    active = selected;
+    if (!active) return;
+    active.setAttribute('aria-current', 'location');
+    const row = active.offsetHeight ? active : current.link;
+    const rect = row.getBoundingClientRect();
+    if (rect.top < 0) sidebar.scrollTop += rect.top - 8;
+    else if (rect.bottom > sidebar.clientHeight) sidebar.scrollTop += rect.bottom - sidebar.clientHeight + 8;
   }
 
-  tocLinks.forEach(link => {
-    link.addEventListener('click', () => body.classList.remove('nav-open'));
-  });
+  function scheduleHighlight() {
+    if (!frame) frame = requestAnimationFrame(highlight);
+  }
+  window.addEventListener('scroll', scheduleHighlight, { passive: true });
+  window.addEventListener('resize', scheduleHighlight);
+  window.addEventListener('hashchange', scheduleHighlight);
+  scheduleHighlight();
 
   /* ---------- 窄窗侧栏 / 回到顶部 ---------- */
 

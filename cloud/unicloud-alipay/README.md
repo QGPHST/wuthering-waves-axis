@@ -1,6 +1,6 @@
-# WWAxis S7 · uniCloud 支付宝云部署工程
+# WWAxis · uniCloud 支付宝云部署工程
 
-本目录为 WWAxis 1.1.0 支付宝云服务工程，沿用免费空间 `wwaxis-share`。构建与续期见 [S10 交接](../../docs/1.1.0/cloud-share/S10-handoff.md)。
+本目录为 WWAxis 1.1.0 支付宝云服务工程，沿用免费空间 `wwaxis-share`。构建前请确认服务地址，并在 uniCloud 控制台核对空间有效期。
 
 ## 目录结构
 
@@ -14,7 +14,7 @@ cloud/unicloud-alipay/
       lib/
         app.js                                路由、限频、创建/查询、错误映射
         http.js                               集成响应、请求体上限、严格 JSON
-        validate.js                           Share v3 紧凑结构校验（S2 等价实现）
+        validate.js                           Share v3 紧凑结构校验（与 Worker 版本兼容）
         codes.js                              六位分享码（crypto.randomBytes）
         store.js                              shares / rate_limits 存取与清理
         limits.js                             来源加盐散列与固定窗口计数
@@ -62,7 +62,7 @@ cli cloud functions --prj unicloud-alipay --provider alipay --initdatabase
 ```
 
 - URL 化：`package.json` 的 `cloudfunction-config.path` 为 `/v1/shares`。上传后可在 uniCloud 控制台「云函数 → 详情 → URL 化」看到该路径；默认域名只在控制台查看，不写入仓库。
-- `shareCleanup` 每六小时的第 17 分钟执行。package.json 写入 `0 17 */6 * * * *`，末位为年份占位符。S10 已用临时一分钟周期验证平台触发。
+- `shareCleanup` 每六小时的第 17 分钟执行。package.json 写入 `0 17 */6 * * * *`，末位为年份占位符。已用临时一分钟周期验证平台触发。
 - 数据库：`shares.code` 唯一索引；`rate_limits.key` 唯一索引；两张表 `permission` 全部 `false`，客户端不能直读直写。
 
 ## 运行配置
@@ -80,11 +80,11 @@ cli cloud functions --prj unicloud-alipay --provider alipay --initdatabase
 
 ## 清理、停用与回退
 
-- **停用 URL 化**：删除 `package.json` 中的 `"path": "/v1/shares"` 后重新上传 `--force`；或在控制台清空 URL 化 path。S10 已获准继续使用，无需按原测试期限停用。
+- **停用 URL 化**：删除 `package.json` 中的 `"path": "/v1/shares"` 后重新上传 `--force`；或在控制台清空 URL 化 path。停用后客户端将无法通过该地址创建或查询分享码。
 - 仅清理已核实的合成数据。保留 `rate_limits` 内无 window_start 的 `config:RATE_SALT` 行，其 value 为服务端随机盐。不得将该行导出到日志或仓库。只通过云函数服务端管理，客户端权限维持全部关闭。新空间上线前先配置随机盐。
 - **回退部署**：控制台删除 `wwaxis-share` 云函数与两个集合；本目录可直接删除，不影响 Electron 根工程。
 - 不执行重复购买、充值、超限按量、Cloudflare 修改或正式发布。
 
 ## 证据
 
-线上验证结果见 `docs/1.1.0/cloud-share/S7-handoff.md` 与 `S7-evidence.json`。真实分享码、完整默认域名、账户信息不写入仓库。
+真实分享码、完整默认域名、账户信息不写入仓库。

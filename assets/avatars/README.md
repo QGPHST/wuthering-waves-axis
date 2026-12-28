@@ -50,6 +50,15 @@ assets/
 3. 多形态招式：放入 `assets/skills/{id}/{素材键}.png` 并在 `data/constants.js` 的 `CHARACTER_EXTRA_ICONS` 追加一行；新显示名同步补 `data/i18n-en.js` 与 `data/i18n-en-overlay.js`
 4. 新增角色：在 `data/characters.js` 加一条数据，再放对应图片
 
+## 图片素材来源
+
+项目使用的《鸣潮》角色头像、技能图标等游戏图片来源包括以下社区站点及图片目录。
+
+- [灰机 Wiki · 鸣潮](https://wuwa.huijiwiki.com/)
+- [哔哩哔哩游戏 Wiki · 鸣潮](https://wiki.biligame.com/wutheringwaves/)
+- [哔哩哔哩游戏 Wiki · 鸣潮图片目录](https://patchwiki.biligame.com/images/wutheringwaves/)
+- [Wuthering.gg · 图片目录](https://wuthering.gg/images/)
+
 ## 素材版权
 
 角色立绘、技能图标、属性 / 武器 / 键帽图标版权归 **库洛游戏（Kuro Games）** 所有，来源于游戏内素材与社区公开资料。

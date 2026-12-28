@@ -220,6 +220,8 @@ async function ensureCdp() {
   if (!win.webContents.debugger.isAttached()) {
     win.webContents.debugger.attach('1.3');
     cdpAttached = true;
+    // 右键菜单在窗口失焦时关闭。让 CDP 操作期间的测试页保持前台状态。
+    await win.webContents.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: true });
   }
 }
 

@@ -91,7 +91,7 @@ function collectMetrics() {
       pid: metric.pid,
       name: metric.name || '',
       workingSetMB: round1(workingSetKB(metric) / KB_PER_MB),
-      privateMB: round1(privateKB(metric) / KB_PER_MB)
+      privateMB: Number.isFinite(metric.memory?.privateBytes) ? round1(privateKB(metric) / KB_PER_MB) : null
     }))
   };
 }
@@ -336,7 +336,18 @@ function measureViewScript(view) {
   `;
 }
 
+// 工作集是硬门槛。私有字节只用于定位变化，缺少计数器时不可当作零。
+function stageSummary(snapshot) {
+  const { memoryMB, memoryMainMB, memoryRendererMB, dom, processes } = snapshot;
+  return {
+    memoryMB, memoryMainMB, memoryRendererMB,
+    processes,
+    ...(dom && { domNodes: dom.nodes, timelineNodes: dom.timelineNodes, heapMB: dom.heapMB })
+  };
+}
+
 async function main() {
+  const ready = stageSummary(collectMetrics());
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -358,6 +369,7 @@ async function main() {
   win.setAlwaysOnTop(true, 'screen-saver');
   win.showInactive();
   const page = path.join(__dirname, '..', '..', 'index.html');
+  const beforeLoad = stageSummary(collectMetrics());
   const coldStart = Date.now();
   await win.loadFile(page);
   const coldLoadMs = Date.now() - coldStart;
@@ -472,39 +484,12 @@ async function main() {
     memoryUtilityMB: switchMemory.memoryUtilityMB,
     memoryOtherMB: switchMemory.memoryOtherMB,
     memoryByTypeMB: switchMemory.memoryByTypeMB,
+    startupMemory: { ready, beforeLoad },
     memoryStages: {
-      initial: {
-        memoryMB: initialMemory.memoryMB,
-        memoryMainMB: initialMemory.memoryMainMB,
-        memoryRendererMB: initialMemory.memoryRendererMB,
-        domNodes: initialMemory.dom.nodes,
-        timelineNodes: initialMemory.dom.timelineNodes,
-        heapMB: initialMemory.dom.heapMB
-      },
-      lanes: {
-        memoryMB: lanesMemory.memoryMB,
-        memoryMainMB: lanesMemory.memoryMainMB,
-        memoryRendererMB: lanesMemory.memoryRendererMB,
-        domNodes: lanesMemory.dom.nodes,
-        timelineNodes: lanesMemory.dom.timelineNodes,
-        heapMB: lanesMemory.dom.heapMB
-      },
-      keys: {
-        memoryMB: keysMemory.memoryMB,
-        memoryMainMB: keysMemory.memoryMainMB,
-        memoryRendererMB: keysMemory.memoryRendererMB,
-        domNodes: keysMemory.dom.nodes,
-        timelineNodes: keysMemory.dom.timelineNodes,
-        heapMB: keysMemory.dom.heapMB
-      },
-      afterSwitch: {
-        memoryMB: switchMemory.memoryMB,
-        memoryMainMB: switchMemory.memoryMainMB,
-        memoryRendererMB: switchMemory.memoryRendererMB,
-        domNodes: switchMemory.dom.nodes,
-        timelineNodes: switchMemory.dom.timelineNodes,
-        heapMB: switchMemory.dom.heapMB
-      }
+      initial: stageSummary(initialMemory),
+      lanes: stageSummary(lanesMemory),
+      keys: stageSummary(keysMemory),
+      afterSwitch: stageSummary(switchMemory)
     },
     processes: switchMemory.processes,
     at: new Date().toISOString()

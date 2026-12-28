@@ -454,6 +454,24 @@ body.splitter-resizing * {
 .files-hint { font-size: 12px; color: var(--ink-mute); margin-bottom: 12px; word-break: break-all; }
 
 /* 关于 */
+.author-profile {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  max-width: 860px;
+  margin-bottom: 24px;
+  padding: 14px 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--ink);
+}
+.author-profile svg { color: var(--accent-hi); }
+.author-profile div { flex: 1 1 200px; }
+.author-profile p { margin: 4px 0 0; font-size: 13px; color: var(--ink-dim); }
+.author-profile .btn { margin-inline-start: auto; }
+
 .about-body { max-width: 680px; color: var(--ink-dim); line-height: 1.8; }
 .about-line { color: var(--ink); margin-bottom: 12px; }
 .about-body p { margin-bottom: 12px; }
@@ -1696,7 +1714,32 @@ body.splitter-resizing * {
   font-size: 12px;
 }
 .share-status { margin-bottom: 8px; font-size: 12px; color: var(--ink-dim); }
-#share-output {
+#modal-skydive .modal { width: min(680px, 94vw); max-height: 92vh; }
+.skydive-risk { color: var(--danger, #d94a4a); font-size: 13px; line-height: 1.6; }
+.skydive-options {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1.4fr);
+  align-items: center;
+  gap: 8px 12px;
+  margin: 12px 0;
+}
+@media (max-width: 650px) {
+  .skydive-options { grid-template-columns: auto minmax(0, 1fr); }
+}
+.skydive-finisher {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.skydive-finisher input { flex: none; width: 16px; height: 16px; }
+.skydive-options label { white-space: nowrap; }
+.skydive-options select { width: 100%; min-width: 0; background: var(--bg-card); color: var(--ink); padding: 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+#skydive-status { font-size: 13px; margin-top: 8px; color: var(--accent-hi); }
+#modal-skydive #skydive-plan { height: clamp(110px, calc(80vh - 310px), 350px); font: inherit; line-height: 1.65; }
+#share-output, #skydive-plan {
   width: 100%;
   padding: 10px;
   background: var(--bg-card);
@@ -1755,6 +1798,21 @@ body.splitter-resizing * {
 .topbar .backend-status { -webkit-app-region: no-drag; }
 
 /* 自绘标题栏控制按钮 */
+#editor-guide { display: none; }
+.app:has(.page-editor.active) #editor-guide {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+}
+#editor-guide .ui-ico { width: 18px; height: 18px; }
+.app:has(.page-editor.active) #editor-guide:is(:hover, :focus-visible) {
+  color: var(--accent-hi);
+  background: var(--bg-hover);
+}
+
 .win-controls {
   display: flex;
   align-items: center;

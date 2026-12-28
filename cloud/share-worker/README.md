@@ -1,6 +1,6 @@
-# WWAxis 云端分享 Worker（S2）
+# WWAxis 云端分享 Worker
 
-Cloudflare Workers + D1 实现的六位码分享服务。仓库只带本地配置。S6 独立测试部署与可达性见 [验收记录](../../docs/1.1.0/cloud-share/S6-handoff.md)。云端新建仅接受分享 v3，旧版链接继续在客户端离线读取。
+Cloudflare Workers + D1 实现的六位码分享服务。仓库只带本地配置。正式版使用 uniCloud 支付宝云。云端新建仅接受分享 v3，旧版链接继续在客户端离线读取。
 
 ## 接口
 

@@ -330,7 +330,7 @@ const HELPER_SOURCE = `
         ['#btn-team-list', '#btn-open-team-manager', '#btn-recommend', '#btn-generate', '#btn-clear-team']);
       const exportMenu = await menuAudit('#btn-export-menu',
         ['#btn-import', '#btn-lib', '[data-export="txt"]', '[data-export="img"]',
-          '[data-export="axis"]', '[data-export="axis-v3"]', '#btn-share', '#btn-save-team-axis', '#btn-clear']);
+          '[data-export="axis"]', '[data-export="axis-v3"]', '[data-export="skydive"]', '#btn-share', '#btn-save-team-axis', '#btn-clear']);
       if (!teamMenu.ok) failures.push('teamMenu:' + JSON.stringify(teamMenu));
       if (!exportMenu.ok) failures.push('exportMenu:' + JSON.stringify(exportMenu));
 
