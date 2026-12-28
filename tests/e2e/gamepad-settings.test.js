@@ -915,15 +915,17 @@ async function main() {
   await waitUntil(async () => !(await ui()).testPanelHidden, '切页前打开测试');
   await run(`(() => { document.getElementById('page').style.display = 'none'; return true; })()`);
   await waitUntil(async () => (await run('window.__gp.listenerCount()')) === 0, '隐藏页面后解除订阅');
-  await run(`window.__gp.reset({ selectedId: "x1" })`);
-  await waitUntil(async () => (await ui()).pill === '已连接', '恢复显示前');
-  await click('[data-gp="test-toggle"]');
-  await waitUntil(async () => !(await ui()).testPanelHidden, '再次打开测试');
-  await run(`window.__gp.blur()`);
+  await require('./with-page-focus.js')(win, async () => {
+    await run(`document.getElementById('page').style.display = ''; window.__gp.reset({ selectedId: "x1" })`);
+    await waitUntil(async () => (await ui()).pill === '已连接', '页面恢复显示');
+    await click('[data-gp="test-toggle"]');
+    await waitUntil(async () => !(await ui()).testPanelHidden, '再次打开测试');
+    await run(`window.__gp.blur()`);
+  });
   await sleep(100);
   s = await ui();
   eq('窗口失焦结束测试并解除订阅', [s.testPanelHidden, s.msg.includes('已暂停手柄测试'), await run('window.__gp.listenerCount()')], [true, true, 0]);
-  await run(`(() => { document.getElementById('page').style.display = ''; window.__gp.focus(); return true; })()`);
+  await run('window.__gp.focus()');
   await sleep(120);
 
   await verifyTextFallback();

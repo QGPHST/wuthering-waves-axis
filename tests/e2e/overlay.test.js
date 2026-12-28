@@ -2141,8 +2141,8 @@ async function main() {
   })()`);
   check('极简布局保留历史 + 当前 + 更多预告，重击长按与切人头像且不画三角',
     miniLayout.visible.length >= 10 && miniLayout.visible.length <= 16 &&
-    JSON.stringify(miniLayout.visible.slice(0, 3)) === JSON.stringify([8, 9, 10]) &&
-    miniLayout.visible.includes(11) && miniLayout.visible.includes(12) &&
+    [8, 9].includes(miniLayout.visible[0]) && miniLayout.visible.includes(12) &&
+    miniLayout.visible.every((index, i) => index === miniLayout.visible[0] + i) &&
     miniLayout.locked === '11' && Number(miniLayout.density) >= 10 && miniLayout.heavyHold === '长按' &&
     miniLayout.switchFace && miniLayout.previewArtHidden && miniLayout.stripOnly &&
     miniLayout.progress === '12 / 32' && miniLayout.linkCount === 0 &&

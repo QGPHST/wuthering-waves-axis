@@ -5357,7 +5357,7 @@ html[lang="zh-CN"] .files-hint {
   .app:has(.page-editor.active[data-layout="studio"]) {
     & .topbar, & .action-bar { gap: 4px; padding-inline: 8px; }
     & .studio-heading { gap: 4px; }
-    & .team-bar-name-input { width: clamp(100px, 13vw, 118px); }
+    & .team-bar-name-input { width: 118px; }
     & .action-bar .btn { padding: 0 7px; }
     & #studio-follow .btn .ui-ico, & .action-bar .btn .ui-ico { display: none; }
     & .action-spacer { display: block; }
@@ -5371,6 +5371,9 @@ html[lang="zh-CN"] .files-hint {
   .page-editor[data-layout="studio"] .team-bar { flex-wrap: nowrap; min-width: 0; }
   .page-editor[data-layout="studio"] .team-bar .team-slots { flex-wrap: nowrap; min-width: 0; }
   .page-editor[data-layout="studio"] .ae-target input[type="number"] { width: 48px; }
+}
+@media (max-width: 860px) {
+  .app:has(.page-editor.active[data-layout="studio"]) .topbar { gap: 2px; padding-inline: 6px; }
 }
 @container (max-width: 774px) {
   .page-editor[data-layout="studio"] {
