@@ -1,0 +1,22 @@
+{
+  "schema": "wwaxis-uiohook-isolated",
+  "api": 2,
+  "variant": "production",
+  "packageName": "uiohook-napi",
+  "packageVersion": "1.5.5-wwaxis.1",
+  "sourceHash": "c9006d62dc780accf7328465ce02edc606d396ccf8c8319d7803e0da499acb37",
+  "libuiohookDigest": "e81365bc2ee410825ca9a4ffebdd59d1dd62dc7205e88bb463e867117afb87f0",
+  "files": {
+    "src/isolated_core.h": "f54639c8ae63c646b82fe177a1c5b05a3c37ab591c9eec3ee98b65e9de96c3a7",
+    "src/isolated_core.c": "89e3785f436274fc606a56c0ad4fb0a89c431055802114ee906f934fef2edd9b",
+    "src/addon.c": "364f4e7846f19d57bf8eea68ede2d878a4e73374f0e329b3037d3fd02d1881d7",
+    "src/napi_helpers.h": "a3fb38e83a34d7978eb700ceee527c6b1e5f1b89cd21e25fc516cfbb08aa7cd8",
+    "src/napi_helpers.c": "04a8f6de366c6f82df91a90b07b8ebc009efc3a5ace2881b86cdc40e69625bea",
+    "src/uiohook_worker_real.c": "1e4c189357622c70b204b9478ce1b9fb557a758d85ed8a5fd24341111bad1fb7",
+    "binding.gyp": "08f8b8b67e9a4c06a094729f1e42e6a6acc503a04084df8fd6e07d0a7e71480f",
+    "lib/facade.js": "bdf53a617bfcaa03bcdabf0ba909cfb04369233dddb44abdaeff24a862a4a5c0",
+    "lib/uiohook-key.js": "6764d87cb5fd7de8138028bec0871277a5a0a890e6a7b8900f13f1eb1b21ef78",
+    "index.js": "b53bf6ec5e7cf7b2ecbae10df5f9da7a7d50092776271b5bb98229901a568ce8",
+    "install-native.cjs": "92c11a162a4bf41787ac69f31f2bc7b0a542c8aae5cd39c7780508d6ac4e9c01"
+  }
+}

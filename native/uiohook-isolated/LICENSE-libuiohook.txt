@@ -1,0 +1,25 @@
+libUIOHook (bundled under libuiohook/) is used as a read-only input event source.
+
+libUIOHook: Cross-platform keyboard and mouse hooking from userland.
+Copyright (C) 2006-2023 Alexander Barker.  All Rights Reserved.
+https://github.com/kwhat/libuiohook/
+
+libUIOHook is free software: you can redistribute it and/or modify
+it under the terms of the GNU Lesser General Public License as published
+by the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+libUIOHook is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU Lesser General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+Source availability: the complete libUIOHook sources used by this package are
+included in this repository under native/uiohook-isolated/libuiohook/
+(unmodified from the copy shipped inside uiohook-napi@1.5.5, which is
+distributed under the MIT license; see LICENSE for uiohook-napi).
+WWAxis does not modify libuiohook; the isolated lifecycle/barrier logic lives
+in native/uiohook-isolated/src/isolated_core.c and addon.c.

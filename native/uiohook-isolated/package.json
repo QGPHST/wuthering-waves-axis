@@ -1,0 +1,29 @@
+{
+  "name": "uiohook-napi",
+  "version": "1.5.5-wwaxis.1",
+  "description": "WWAxis isolated read-only input hook: fork of uiohook-napi 1.5.5 delivery architecture with per-generation lifecycle, close barrier and consumer handoff fence",
+  "main": "index.js",
+  "license": "MIT",
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "gypfile": true,
+  "scripts": {
+    "install": "node install-native.cjs"
+  },
+  "files": [
+    "index.js",
+    "lib/**",
+    "src/**",
+    "libuiohook/include/**",
+    "libuiohook/src/**",
+    "binding.gyp",
+    "install-native.cjs",
+    "LICENSE",
+    "LICENSE-libuiohook.txt",
+    "README.md"
+  ]
+}

@@ -1,0 +1,9 @@
+build/
+test-variant/build/
+*.node
+*.lib
+*.exp
+*.pdb
+*.iobj
+*.ipdb
+*.tgz

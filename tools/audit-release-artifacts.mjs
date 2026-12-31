@@ -677,13 +677,21 @@ function auditRuntime(unpackedDir) {
     'node_modules/@koromix/koffi-win32-x64/package.json'
   ];
   requiredNative.forEach(rel => check(report, `解包区包含 ${rel}`, unpackedFiles.includes(rel)));
-  const uiohookBuild = unpackedFiles.includes('node_modules/uiohook-napi/build/Release/uiohook_napi.node');
-  const uiohookPrebuild = unpackedFiles.includes('node_modules/uiohook-napi/prebuilds/win32-x64/uiohook-napi.node');
-  check(report, '解包区保留可用的 uiohook 原生模块（build 或官方预编译）', uiohookBuild || uiohookPrebuild,
-    `build=${uiohookBuild} prebuild=${uiohookPrebuild}`);
+  const uiohookIsolated = unpackedFiles.includes('node_modules/uiohook-napi/build/Release/uiohook_isolated.node');
+  const uiohookLegacy = unpackedFiles.includes('node_modules/uiohook-napi/build/Release/uiohook_napi.node') ||
+    unpackedFiles.some(rel => rel.startsWith('node_modules/uiohook-napi/prebuilds/'));
+  check(report, '解包区保留隔离构建 uiohook 原生模块（build/Release/uiohook_isolated.node）', uiohookIsolated,
+    `isolated=${uiohookIsolated}`);
+  check(report, '解包区不含旧 uiohook 预编译/旧二进制', !uiohookLegacy);
   check(report, '解包区保留 uiohook 模块元数据', unpackedFiles.includes('node_modules/uiohook-napi/package.json'));
-  check(report, '解包区保留 uiohook 加载入口', unpackedFiles.includes('node_modules/uiohook-napi/dist/index.js'));
-  report.stats.uiohookBinary = uiohookBuild ? 'build/Release/uiohook_napi.node' : (uiohookPrebuild ? 'prebuilds/win32-x64/uiohook-napi.node' : '');
+  check(report, '解包区保留 uiohook 加载入口', unpackedFiles.includes('node_modules/uiohook-napi/index.js'));
+  let uiohookPkg = null;
+  try {
+    uiohookPkg = JSON.parse(fs.readFileSync(path.join(unpackedRoot, 'node_modules', 'uiohook-napi', 'package.json'), 'utf8'));
+  } catch { uiohookPkg = null; }
+  check(report, '解包区 uiohook 为隔离构建版本（*-wwaxis.*）',
+    !!uiohookPkg && /-wwaxis\./.test(String(uiohookPkg.version || '')), uiohookPkg && uiohookPkg.version);
+  report.stats.uiohookBinary = uiohookIsolated ? 'build/Release/uiohook_isolated.node' : '';
   report.stats.koffiBinary = 'win32_x64/koffi.node';
 
   const intermediates = unpackedFiles.filter(rel =>

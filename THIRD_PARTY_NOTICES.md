@@ -13,7 +13,7 @@
 | Chromium | 随 Electron | BSD-3-Clause 等 | 渲染引擎（完整许可证见 Electron 附带的 `LICENSES.chromium.html`） |
 | Node.js | 随 Electron | MIT | 主进程运行时 |
 | electron-updater | 6.8.11 | MIT | 自动更新（可选依赖） |
-| uiohook-napi | 1.5.5 | MIT | 只读键鼠监听（可选依赖） |
+| uiohook-napi（WWAxis 隔离构建 `1.5.5-wwaxis.1`） | 1.5.5-wwaxis.1 | MIT + LGPL-3.0（libUIOHook） | 只读键鼠监听（可选依赖；本地 `vendor/uiohook-napi-1.5.5-wwaxis.1.tgz`，源码在 `native/uiohook-isolated/`，许可见包内 `LICENSE` 与 `LICENSE-libuiohook.txt`） |
 
 > Electron 打包时会在应用资源目录附带 `LICENSE.electron.txt` 与
 > `LICENSES.chromium.html`；如发布包中缺失，请以 Electron 官方发行包内的

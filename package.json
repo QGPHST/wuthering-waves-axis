@@ -158,7 +158,6 @@
       "server/server.js",
       "desktop/**/*",
       "overlay/**/*",
-      "!**/node_modules/uiohook-napi/build/**",
       "!**/node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.lib"
     ],
     "extraResources": [
@@ -218,7 +217,7 @@
     ]
   },
   "optionalDependencies": {
-    "uiohook-napi": "^1.5.5"
+    "uiohook-napi": "file:vendor/uiohook-napi-1.5.5-wwaxis.1.tgz"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",

@@ -29,6 +29,9 @@ function loadBackend() {
     // 动态加载: 未安装 / 平台不支持时只降级, 不影响主程序启动
     const mod = require('uiohook-napi');
     if (!mod || !mod.uIOhook) throw new Error('uiohook-napi 导出异常');
+    // W2B 生产隔离：必须加载带原生代际隔离与关闭屏障的本地构建包；
+    // 旧的官方预编译包（无 __wwaxisIsolated 标记）一律拒绝，退回安全模式。
+    if (mod.__wwaxisIsolated !== true) throw new Error('uiohook-napi 不是隔离构建（拒绝加载旧预编译模块）');
     backend = {
       uIOhook: mod.uIOhook,
       EventType: mod.EventType || {},
@@ -235,6 +238,14 @@ function start(onEvent) {
   if (!b) return refusal('module-unavailable');
   if (active) {
     if (!active.started) return false;
+    // 同一原生代更换业务消费者：先建立原生交接栅栏（旧票由原生结算为 D(handoff)），
+    // 再切换消费者；栅栏失败时不交接并拒绝本次启动。
+    try {
+      if (typeof b.uIOhook.handoff === 'function') b.uIOhook.handoff();
+    } catch (err) {
+      console.warn('[input-monitor] 消费者交接失败:', err.message);
+      return refusal('start-failed');
+    }
     active.consume = onEvent;
     return true;
   }

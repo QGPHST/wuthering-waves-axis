@@ -72,6 +72,13 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Verify isolated native input module
+        run: node tools/verify-native-input.cjs --root .
+      - name: Build isolated input test variant (synthetic source)
+        shell: bash
+        run: (cd native/uiohook-isolated/test-variant && node ../../../node_modules/node-gyp/bin/node-gyp.js rebuild)
+      - name: Isolated native input regression (synthetic events)
+        run: node tests/diag/w2b/run-tests.cjs
       - name: Lint
         run: npm run lint
       - name: Installer checks
@@ -118,6 +125,8 @@ jobs:
           Copy-Item -LiteralPath $notes -Destination dist/release-notes.md -Force
       - name: Install dependencies
         run: npm ci
+      - name: Verify isolated native input module
+        run: node tools/verify-native-input.cjs --root .
       - name: Resolve Electron binary on a clean runner
         run: node -e "const exe = require('electron'); require('node:fs').accessSync(exe); console.log(exe)"
       - name: Build Windows x64 portable and installer without publishing
@@ -163,6 +172,8 @@ jobs:
           } finally {
             $zip.Dispose()
           }
+      - name: Verify isolated native input module in packaged app
+        run: node tools/verify-native-input.cjs --root . --unpacked dist/win-unpacked
       - name: Verify artifacts, latest.yml, blockmap, update source and runtime modules
         run: node tools/verify-update-artifacts.mjs artifacts --dist dist --version "${{ env.VERSION }}" --tag "${{ env.TAG }}" --commit "${{ env.SHA }}" --unpacked dist/win-unpacked --notes-source ".github/release-notes/${{ env.VERSION }}.md" --summary "$env:GITHUB_STEP_SUMMARY"
       - name: Upload verified release files
