@@ -213,6 +213,7 @@ const REQUIRED = [
   'tools/package-source.mjs',
   'tools/audit-release-artifacts.mjs',
   'tests/fixtures/release/release.candidate.yml',
+  'tests/fixtures/release/release.publish.yml',
   'tests/fixtures/performance/P1-before.json',
   'tests/fixtures/gamepad/glyph-test-page.html',
   'build/installer/installer.nsh',

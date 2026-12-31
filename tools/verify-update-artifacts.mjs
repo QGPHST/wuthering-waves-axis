@@ -30,6 +30,8 @@ import { parseArgs } from 'node:util';
 
 export const OFFICIAL_REPO = Object.freeze({ owner: 'QGPHST', repo: 'wuthering-waves-axis' });
 export const OFFICIAL_REPOSITORY = OFFICIAL_REPO.owner + '/' + OFFICIAL_REPO.repo;
+export const VERIFY_WORKFLOW_PATH = '.github/workflows/release.yml';
+export const RELEASE_FILES_ARTIFACT = 'release-files';
 export const STABLE_VERSION_RE = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 export const STABLE_TAG_RE = /^v(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 export const SHA512_BASE64_RE = /^[A-Za-z0-9+/]{86}==$/;
@@ -214,7 +216,9 @@ export async function validateLatestManifest(text, options = {}) {
     (!Number.isInteger(doc.stagingPercentage) || doc.stagingPercentage < 1 || doc.stagingPercentage > 100)) {
     report.fail('latest_unknown_field', 'latest.yml 的 stagingPercentage 必须是 1–100 的整数');
   }
-  if (report.ok && doc.wwaxisSignature !== undefined && !Signature.verify({
+  if (doc.wwaxisSignature === undefined) {
+    if (options.requireSignature === true) report.fail('signature_missing', '更新清单缺少 wwaxisSignature 签名');
+  } else if (report.ok && !Signature.verify({
     version: doc.version, filename: doc.path, size: entry.size, sha512: doc.sha512
   }, doc.wwaxisSignature)) report.fail('signature_invalid', '更新签名验证失败');
   const info = report.ok
@@ -563,7 +567,8 @@ export async function verifyArtifacts(options = {}) {
       const latestResult = await validateLatestManifest(latestBuf.toString('utf8'), {
         version,
         setupSize: setupHash ? setupHash.size : undefined,
-        setupSha512: setupHash ? setupHash.sha512 : undefined
+        setupSha512: setupHash ? setupHash.sha512 : undefined,
+        requireSignature: options.requireSignature === true
       });
       latestResult.errors.forEach(item => report.fail(item.code, item.message));
       latestResult.warnings.forEach(item => report.warn(item.code, item.message));
@@ -583,6 +588,24 @@ export async function verifyArtifacts(options = {}) {
     blockmapResult.errors.forEach(item => report.fail(item.code, item.message));
     blockmapInfo = blockmapResult.info;
     artifacts.push({ name: blockmapName, role: 'blockmap', size: blockmapBuf.length, sha256: sha256Hex(blockmapBuf) });
+  }
+
+  /* ---------- 可选：产物目录文件集合必须与预期完全一致 ---------- */
+  if (Array.isArray(options.expectedFiles)) {
+    let entries = [];
+    try {
+      entries = fs.readdirSync(distDir, { withFileTypes: true });
+    } catch (err) {
+      entries = [];
+    }
+    const present = entries.filter(item => item.isFile()).map(item => item.name).sort();
+    const expected = [...new Set(options.expectedFiles.map(String))].sort();
+    expected.forEach(name => {
+      if (!present.includes(name)) report.fail('expected_file_missing', '产物目录缺少预期文件: ' + name);
+    });
+    present.forEach(name => {
+      if (!expected.includes(name)) report.fail('unexpected_file', '产物目录包含未预期文件: ' + name);
+    });
   }
 
   /* ---------- 可选：win-unpacked 运行时配置与 app.asar ---------- */
@@ -839,6 +862,186 @@ export function collectReleaseRefContext(rootDir, env = process.env) {
 }
 
 /* ============================================================
+ * 正式发布输入校验（publish 模式）
+ *
+ * 正式签名/发布工作流只允许在稳定标签引用上手动派发，并且必须
+ * 绑定「验证构建工作流」某次成功运行及其 release-files 附件的
+ * Run/Artifact 身份与 SHA-256 摘要；任何一项无法证明即拒绝。
+ * ============================================================ */
+
+export function evaluatePublishInputs(input = {}) {
+  const report = createReport();
+  const eventName = typeof input.eventName === 'string' ? input.eventName : '';
+  const ref = typeof input.ref === 'string' ? input.ref : '';
+  const refType = typeof input.refType === 'string' ? input.refType : '';
+  const refName = typeof input.refName === 'string' ? input.refName : '';
+  const sha = typeof input.sha === 'string' ? input.sha.trim() : '';
+  const repository = typeof input.repository === 'string' ? input.repository : '';
+  const tag = typeof input.tag === 'string' ? input.tag.trim() : '';
+  const runId = typeof input.runId === 'string' ? input.runId.trim() : '';
+  const artifactId = typeof input.artifactId === 'string' ? input.artifactId.trim() : '';
+  const artifactSha256 = typeof input.artifactSha256 === 'string' ? input.artifactSha256.trim() : '';
+  const run = isPlainObject(input.run) ? input.run : null;
+  const artifact = isPlainObject(input.artifact) ? input.artifact : null;
+  const pkgVersion = typeof input.packageVersion === 'string' ? input.packageVersion : '';
+  const lockVersion = typeof input.lockVersion === 'string' ? input.lockVersion : '';
+  const lockRootVersion = typeof input.lockRootVersion === 'string' ? input.lockRootVersion : '';
+  const notesExists = input.notesExists === true;
+  const notesSize = Number.isFinite(input.notesSize) ? input.notesSize : 0;
+  const headSha = typeof input.headSha === 'string' ? input.headSha.trim() : '';
+  const tagCommit = typeof input.tagCommit === 'string' ? input.tagCommit.trim() : '';
+
+  let version = '';
+  if (eventName !== 'workflow_dispatch') {
+    report.fail('event_not_allowed', '正式发布只允许 workflow_dispatch 手动派发，拒绝事件 ' + JSON.stringify(eventName));
+  }
+  if (repository !== OFFICIAL_REPOSITORY) {
+    report.fail('repository_not_official', `仓库 ${JSON.stringify(repository)} 不是 ${OFFICIAL_REPOSITORY}`);
+  }
+  const tagMatch = STABLE_TAG_RE.exec(tag);
+  if (!tagMatch) {
+    report.fail('tag_not_stable', `标签 ${JSON.stringify(tag)} 不是严格稳定版本 v主版本.次版本.修订号`);
+  } else {
+    version = `${Number(tagMatch[1])}.${Number(tagMatch[2])}.${Number(tagMatch[3])}`;
+    if (!STABLE_VERSION_RE.test(version)) report.fail('version_invalid', '标签版本不合法');
+  }
+  if (!tag || refType !== 'tag' || refName !== tag || ref !== `refs/tags/${tag}`) {
+    report.fail('not_tag_dispatch', `派发引用 ${JSON.stringify(ref)}（${refType || '?'}）必须恰好是 refs/tags/${tag || '<tag>'}，不接受分支或其它引用`);
+  }
+  if (!SHA1_RE.test(sha)) report.fail('sha_invalid', 'GITHUB_SHA 缺失或不是 40 位小写十六进制');
+  if (sha && headSha !== sha) report.fail('checkout_sha_mismatch', `检出提交 ${headSha || '(空)'} 与派发提交 ${sha} 不一致`);
+  if (sha && tagCommit !== sha) report.fail('tag_commit_mismatch', `标签 ${tag || '?'} 指向 ${tagCommit || '(无法解析)'}，不是派发提交 ${sha}`);
+  if (!STABLE_VERSION_RE.test(pkgVersion)) {
+    report.fail('version_invalid', `package.json 版本 ${JSON.stringify(pkgVersion)} 不是严格稳定版本 x.y.z`);
+  } else if (version && pkgVersion !== version) {
+    report.fail('version_mismatch', `package.json 版本 ${JSON.stringify(pkgVersion)} 与标签 ${tag} 不一致`);
+  }
+  if (lockVersion !== version || lockRootVersion !== version) {
+    report.fail('lockfile_mismatch',
+      `package-lock.json 版本 (${lockVersion || '?'} / ${lockRootVersion || '?'}) 与标签版本 ${version || '?'} 不一致`);
+  }
+  if (!notesExists || notesSize <= 0) {
+    report.fail('release_notes_missing', `.github/release-notes/${version || '<version>'}.md 不存在或为空`);
+  }
+  if (!/^\d{1,20}$/.test(runId)) report.fail('run_id_invalid', 'run_id 必须是纯数字运行编号');
+  if (!/^\d{1,20}$/.test(artifactId)) report.fail('artifact_id_invalid', 'artifact_id 必须是纯数字附件编号');
+  if (!/^[0-9a-f]{64}$/.test(artifactSha256)) {
+    report.fail('artifact_digest_invalid', 'artifact_sha256 必须是 64 位小写十六进制 SHA-256');
+  }
+
+  if (!run) {
+    report.fail('run_missing', '无法读取验证运行信息（run JSON 缺失或不是对象）');
+  } else {
+    if (String(run.id) !== runId) report.fail('run_id_mismatch', `验证运行 id ${JSON.stringify(run.id)} 与输入 ${runId || '(空)'} 不一致`);
+    if (run.path !== VERIFY_WORKFLOW_PATH) {
+      report.fail('run_workflow_mismatch', `验证运行工作流为 ${JSON.stringify(run.path)}，期望 ${VERIFY_WORKFLOW_PATH}`);
+    }
+    if (run.event !== 'workflow_dispatch') report.fail('run_event_mismatch', `验证运行事件为 ${JSON.stringify(run.event)}，期望 workflow_dispatch`);
+    if (run.status !== 'completed' || run.conclusion !== 'success') {
+      report.fail('run_not_successful', `验证运行状态 ${JSON.stringify(run.status)}/${JSON.stringify(run.conclusion)} 不是成功完成`);
+    }
+    if (run.head_sha !== sha) report.fail('run_commit_mismatch', `验证运行提交 ${JSON.stringify(run.head_sha)} 与派发提交 ${sha || '(空)'} 不一致`);
+    if (!isPlainObject(run.repository) || run.repository.full_name !== OFFICIAL_REPOSITORY) {
+      report.fail('run_repository_mismatch', '验证运行不属于官方仓库');
+    }
+    if (!isPlainObject(run.head_repository) || run.head_repository.full_name !== OFFICIAL_REPOSITORY) {
+      report.fail('run_repository_mismatch', '验证运行的头仓库不是官方仓库');
+    }
+    if (!Number.isInteger(run.run_attempt) || run.run_attempt < 1) report.fail('run_attempt_invalid', '验证运行缺少合法 attempt');
+  }
+
+  if (!artifact) {
+    report.fail('artifact_missing', '无法读取验证附件信息（artifact JSON 缺失或不是对象）');
+  } else {
+    if (String(artifact.id) !== artifactId) report.fail('artifact_id_mismatch', `附件 id ${JSON.stringify(artifact.id)} 与输入 ${artifactId || '(空)'} 不一致`);
+    if (artifact.name !== RELEASE_FILES_ARTIFACT) report.fail('artifact_name_mismatch', `附件名 ${JSON.stringify(artifact.name)} 不是 ${RELEASE_FILES_ARTIFACT}`);
+    if (artifact.expired !== false) report.fail('artifact_expired', '附件已过期或状态未知');
+    if (!Number.isInteger(artifact.size_in_bytes) || artifact.size_in_bytes <= 0) report.fail('artifact_size_invalid', '附件大小缺失或非法');
+    if (artifact.digest !== 'sha256:' + artifactSha256) {
+      report.fail('artifact_digest_mismatch', `附件摘要 ${JSON.stringify(artifact.digest)} 与输入 ${'sha256:' + artifactSha256} 不一致`);
+    }
+    const wf = isPlainObject(artifact.workflow_run) ? artifact.workflow_run : null;
+    if (!wf) {
+      report.fail('artifact_run_missing', '附件未绑定到任何运行');
+    } else {
+      if (String(wf.id) !== runId) report.fail('artifact_run_mismatch', `附件所属运行 ${JSON.stringify(wf.id)} 与输入 ${runId || '(空)'} 不一致`);
+      if (wf.head_sha !== sha) report.fail('artifact_commit_mismatch', `附件所属提交 ${JSON.stringify(wf.head_sha)} 与派发提交 ${sha || '(空)'} 不一致`);
+      if (isPlainObject(run) && isPlainObject(run.repository) && wf.repository_id !== undefined &&
+          wf.repository_id !== run.repository.id) report.fail('artifact_repository_mismatch', '附件仓库与验证运行仓库不一致');
+      if (isPlainObject(run) && isPlainObject(run.head_repository) && wf.head_repository_id !== undefined &&
+          wf.head_repository_id !== run.head_repository.id) report.fail('artifact_repository_mismatch', '附件头仓库与验证运行头仓库不一致');
+    }
+    const expectedUrl = `https://api.github.com/repos/${OFFICIAL_REPOSITORY}/actions/artifacts/${artifactId}/zip`;
+    if (artifact.archive_download_url !== expectedUrl) {
+      report.fail('artifact_download_url', `附件下载地址 ${JSON.stringify(artifact.archive_download_url)} 不是固定官方地址`);
+    }
+  }
+
+  const ok = report.ok;
+  return {
+    ok,
+    mode: ok ? 'release-publish' : 'blocked',
+    reason: ok ? 'pinned_artifact_verified' : (report.errors[0] ? report.errors[0].code : 'blocked'),
+    version: ok ? version : '',
+    tag: ok ? tag : '',
+    sha: ok ? sha : '',
+    runId: ok ? runId : '',
+    artifactId: ok ? artifactId : '',
+    artifactSha256: ok ? artifactSha256 : '',
+    repository,
+    officialRepository: OFFICIAL_REPOSITORY,
+    errors: report.errors,
+    warnings: report.warnings
+  };
+}
+
+export function collectPublishContext(rootDir, env = process.env, files = {}) {
+  const root = path.resolve(rootDir || '.');
+  const pkg = readJsonOrNull(path.join(root, 'package.json')) || {};
+  const lock = readJsonOrNull(path.join(root, 'package-lock.json')) || {};
+  const version = typeof pkg.version === 'string' ? pkg.version : '';
+  let notesExists = false;
+  let notesSize = 0;
+  if (STABLE_VERSION_RE.test(version)) {
+    const notesPath = path.join(root, '.github', 'release-notes', `${version}.md`);
+    try {
+      const stat = fs.lstatSync(notesPath);
+      notesExists = stat.isFile() && !stat.isSymbolicLink();
+      notesSize = notesExists ? stat.size : 0;
+    } catch (err) {
+      notesExists = false;
+      notesSize = 0;
+    }
+  }
+  const tag = String(env.TAG_INPUT || env.TAG || '').trim();
+  const tagCommit = STABLE_TAG_RE.test(tag)
+    ? gitOutput(root, ['rev-parse', '--verify', `refs/tags/${tag}^{commit}`])
+    : '';
+  const lockRoot = lock && lock.packages && lock.packages[''];
+  return {
+    eventName: String(env.EVENT_NAME || env.GITHUB_EVENT_NAME || ''),
+    ref: String(env.REF || env.GITHUB_REF || ''),
+    refType: String(env.REF_TYPE || env.GITHUB_REF_TYPE || ''),
+    refName: String(env.REF_NAME || env.GITHUB_REF_NAME || ''),
+    sha: String(env.SHA || env.GITHUB_SHA || '').trim(),
+    repository: String(env.REPOSITORY || env.GITHUB_REPOSITORY || ''),
+    tag,
+    runId: String(env.RUN_ID || '').trim(),
+    artifactId: String(env.ARTIFACT_ID || '').trim(),
+    artifactSha256: String(env.ARTIFACT_SHA256 || '').trim(),
+    run: files.runJson ? readJsonOrNull(files.runJson) : null,
+    artifact: files.artifactJson ? readJsonOrNull(files.artifactJson) : null,
+    packageVersion: version,
+    lockVersion: lock && typeof lock.version === 'string' ? lock.version : '',
+    lockRootVersion: lockRoot && typeof lockRoot.version === 'string' ? lockRoot.version : '',
+    notesExists,
+    notesSize,
+    headSha: gitOutput(root, ['rev-parse', 'HEAD']),
+    tagCommit
+  };
+}
+
+/* ============================================================
  * CLI
  * ============================================================ */
 
@@ -858,10 +1061,16 @@ const USAGE = `用法:
   node tools/verify-update-artifacts.mjs ref [--root 目录] [--output GITHUB_OUTPUT] [--json]
   node tools/verify-update-artifacts.mjs artifacts --dist dist --version X.Y.Z [--tag vX.Y.Z]
        [--commit 40位SHA] [--repo QGPHST/wuthering-waves-axis] [--unpacked dist/win-unpacked]
-       [--notes-source .github/release-notes/X.Y.Z.md] [--summary 文件] [--json]
+       [--notes 文件] [--notes-source .github/release-notes/X.Y.Z.md]
+       [--require-signature] [--expected-files a.exe,b.exe] [--summary 文件] [--json]
+  node tools/verify-update-artifacts.mjs publish --root 目录 --tag vX.Y.Z --run-id N
+       --artifact-id M --artifact-sha256 64位HEX --run-json run.json --artifact-json artifact.json
+       [--output GITHUB_OUTPUT] [--json]
 
 ref 模式读取环境变量: EVENT_NAME EVENT_DELETED REF REF_TYPE REF_NAME SHA REPOSITORY
-（也兼容标准 GITHUB_EVENT_NAME / GITHUB_REF / GITHUB_REF_TYPE / GITHUB_REF_NAME / GITHUB_SHA / GITHUB_REPOSITORY）`;
+（也兼容标准 GITHUB_EVENT_NAME / GITHUB_REF / GITHUB_REF_TYPE / GITHUB_REF_NAME / GITHUB_SHA / GITHUB_REPOSITORY）
+publish 模式校验正式发布派发输入：仅 workflow_dispatch 于 refs/tags/<tag>、标签提交一致、
+验证运行与 release-files 附件身份/摘要固定绑定，任何一项无法证明即拒绝。`;
 
 function printArtifactsResult(result) {
   console.log(`WWAxis 更新产物校验 · 版本 ${result.version || '?'} · 标签 ${result.tag || '?'}`);
@@ -900,6 +1109,13 @@ async function runCli(argv) {
       unpacked: { type: 'string' },
       notes: { type: 'string' },
       'notes-source': { type: 'string' },
+      'require-signature': { type: 'boolean', default: false },
+      'expected-files': { type: 'string' },
+      'run-id': { type: 'string' },
+      'artifact-id': { type: 'string' },
+      'artifact-sha256': { type: 'string' },
+      'run-json': { type: 'string' },
+      'artifact-json': { type: 'string' },
       summary: { type: 'string' },
       root: { type: 'string' },
       output: { type: 'string' },
@@ -937,6 +1153,39 @@ async function runCli(argv) {
     }
     return result.ok ? 0 : 1;
   }
+  if (mode === 'publish') {
+    const ctx = collectPublishContext(values.root || '.', process.env, {
+      runJson: values['run-json'],
+      artifactJson: values['artifact-json']
+    });
+    if (typeof values.tag === 'string' && values.tag.trim()) ctx.tag = values.tag.trim();
+    if (typeof values['run-id'] === 'string') ctx.runId = values['run-id'].trim();
+    if (typeof values['artifact-id'] === 'string') ctx.artifactId = values['artifact-id'].trim();
+    if (typeof values['artifact-sha256'] === 'string') ctx.artifactSha256 = values['artifact-sha256'].trim();
+    const result = evaluatePublishInputs(ctx);
+    if (values.output) {
+      const lines = [
+        `version=${safeLine(result.version)}`,
+        `tag=${safeLine(result.tag)}`,
+        `sha=${safeLine(result.sha)}`,
+        `run_id=${safeLine(result.runId)}`,
+        `artifact_id=${safeLine(result.artifactId)}`,
+        `artifact_sha256=${safeLine(result.artifactSha256)}`,
+        `mode=${safeLine(result.mode)}`,
+        `ok=${result.ok ? 'true' : 'false'}`
+      ];
+      fs.appendFileSync(values.output, lines.join('\n') + '\n');
+    }
+    if (values.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      console.log(`正式发布输入校验: ok=${result.ok} mode=${result.mode} tag=${result.tag || '?'} ` +
+        `sha=${result.sha || '?'} run=${result.runId || '?'} artifact=${result.artifactId || '?'} reason=${result.reason}`);
+      result.warnings.forEach(item => console.warn(`! ${item.code}: ${item.message}`));
+      result.errors.forEach(item => console.error(`✗ ${item.code}: ${item.message}`));
+    }
+    return result.ok ? 0 : 1;
+  }
   if (mode !== 'artifacts') {
     console.error('未知模式: ' + mode);
     console.error(USAGE);
@@ -954,6 +1203,10 @@ async function runCli(argv) {
     unpackedDir: values.unpacked,
     notesPath: values.notes,
     notesSource: values['notes-source'],
+    requireSignature: values['require-signature'] === true,
+    expectedFiles: typeof values['expected-files'] === 'string'
+      ? values['expected-files'].split(',').map(item => item.trim()).filter(Boolean)
+      : undefined,
     summaryPath: values.summary
   });
   if (values.json) console.log(JSON.stringify(result, null, 2));

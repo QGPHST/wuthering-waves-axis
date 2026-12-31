@@ -1,0 +1,580 @@
+name: Windows release publish
+
+# 受控正式签名与发布（R7 整改）。设计要点：
+#  1. 只有 workflow_dispatch 手动派发，并且派发引用必须恰好是目标稳定标签 refs/tags/vX.Y.Z；
+#     推送标签、分支派发、人工输入任意分支或提交一律在第一步拒绝。
+#  2. 必须绑定「Windows release」验证构建（release.yml）某次成功运行：
+#     输入 run_id / artifact_id / artifact_sha256，校验运行事件为 workflow_dispatch、
+#     提交等于标签提交、附件名 release-files、未过期、摘要与输入一致；
+#     下载后再次核对 ZIP 的 SHA-256，拒绝同名制品混淆与任意本地 ZIP。
+#  3. 签名作业使用受保护环境 release-signing（需维护者在仓库设置中配置必需审批人），
+#     只在该作业的签名步骤注入 WWAXIS_UPDATE_PRIVATE_KEY；签名前对固定字节再次离线复核，
+#     签名后验证安装包字节不变、清单签名可用生产公钥验签、setup.exe.sha256 内容准确。
+#  4. 草稿作业只创建不可见草稿并逐项核对 6 个资产；公开作业使用另一个受保护环境
+#     release-publish（独立人工批准），公开前再次核对草稿资产与本地已签文件一致。
+#  5. 失败时保持草稿不可见，拒绝覆盖任何同标签既有 Release 或草稿；公开后做发布后核验。
+#  6. 任何无法证明来源或身份的情况一律失败退出，不自动重试、不降级为未签名发布。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '稳定版本标签（必须等于派发引用 refs/tags/<tag>），格式 vX.Y.Z'
+        required: true
+        type: string
+      run_id:
+        description: 'Windows release 验证构建成功运行的 Run ID'
+        required: true
+        type: string
+      artifact_id:
+        description: '该运行 release-files 附件的 Artifact ID'
+        required: true
+        type: string
+      artifact_sha256:
+        description: 'release-files 附件 ZIP 的 SHA-256（64 位小写十六进制）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-release-publish-${{ github.repository }}-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify tag, pinned run and artifact identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.inputs.outputs.version }}
+      tag: ${{ steps.inputs.outputs.tag }}
+      sha: ${{ steps.inputs.outputs.sha }}
+      run_id: ${{ steps.inputs.outputs.run_id }}
+      artifact_id: ${{ steps.inputs.outputs.artifact_id }}
+      artifact_sha256: ${{ steps.inputs.outputs.artifact_sha256 }}
+    steps:
+      - name: Check out the dispatched tag commit with tags
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Verify tag, run, artifact identity and version metadata
+        id: inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+          TAG_INPUT: ${{ inputs.tag }}
+          RUN_ID: ${{ inputs.run_id }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+          ARTIFACT_SHA256: ${{ inputs.artifact_sha256 }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPOSITORY/actions/runs/$RUN_ID" > run.json
+          gh api "repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID" > artifact.json
+          node tools/verify-update-artifacts.mjs publish --root . \
+            --tag "$TAG_INPUT" --run-id "$RUN_ID" --artifact-id "$ARTIFACT_ID" \
+            --artifact-sha256 "$ARTIFACT_SHA256" \
+            --run-json run.json --artifact-json artifact.json \
+            --output "$GITHUB_OUTPUT"
+      - name: Download pinned release-files artifact and verify digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ARTIFACT_ID: ${{ steps.inputs.outputs.artifact_id }}
+          ARTIFACT_SHA256: ${{ steps.inputs.outputs.artifact_sha256 }}
+          VERSION: ${{ steps.inputs.outputs.version }}
+          TAG: ${{ steps.inputs.outputs.tag }}
+          SHA: ${{ steps.inputs.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          actual="$(sha256sum artifact.zip | cut -d' ' -f1)"
+          if [ "$actual" != "$ARTIFACT_SHA256" ]; then
+            echo "::error::Downloaded artifact digest $actual does not match pinned $ARTIFACT_SHA256"
+            exit 1
+          fi
+          rm -rf release && mkdir -p release
+          unzip -q artifact.zip -d release
+          node tools/verify-update-artifacts.mjs artifacts --dist release \
+            --version "$VERSION" --tag "$TAG" --commit "$SHA" \
+            --notes-source ".github/release-notes/$VERSION.md" \
+            --expected-files "WWAxis-$VERSION-setup.exe,WWAxis-$VERSION-setup.exe.blockmap,WWAxis-$VERSION-portable.exe,WWAxis-$VERSION-source.zip,latest.yml,release-notes.md" \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+  sign:
+    name: Controlled update signing
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    # 受保护环境：维护者须在仓库 Settings → Environments 配置 release-signing 的必需审批人；
+    # 未配置审批人时该作业不会自动获得批准，私钥也不会暴露给未批准的运行。
+    environment: release-signing
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      TAG: ${{ needs.verify.outputs.tag }}
+      SHA: ${{ needs.verify.outputs.sha }}
+      ARTIFACT_ID: ${{ needs.verify.outputs.artifact_id }}
+      ARTIFACT_SHA256: ${{ needs.verify.outputs.artifact_sha256 }}
+    steps:
+      - name: Check out the verified tag commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install offline verification dependencies
+        run: npm ci --ignore-scripts --omit=optional
+      - name: Download pinned artifact again and verify digest and contents
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          actual="$(sha256sum artifact.zip | cut -d' ' -f1)"
+          if [ "$actual" != "$ARTIFACT_SHA256" ]; then
+            echo "::error::Downloaded artifact digest $actual does not match pinned $ARTIFACT_SHA256"
+            exit 1
+          fi
+          rm -rf release && mkdir -p release
+          unzip -q artifact.zip -d release
+          node tools/verify-update-artifacts.mjs artifacts --dist release \
+            --version "$VERSION" --tag "$TAG" --commit "$SHA" \
+            --notes ".github/release-notes/$VERSION.md" \
+            --expected-files "WWAxis-$VERSION-setup.exe,WWAxis-$VERSION-setup.exe.blockmap,WWAxis-$VERSION-portable.exe,WWAxis-$VERSION-source.zip,latest.yml,release-notes.md" \
+            --summary "$GITHUB_STEP_SUMMARY"
+          (cd release && sha256sum "WWAxis-$VERSION-setup.exe" "WWAxis-$VERSION-setup.exe.blockmap" \
+            "WWAxis-$VERSION-portable.exe" "WWAxis-$VERSION-source.zip" latest.yml) > pre-sign.sha256
+          cp release/latest.yml pre-sign-latest.yml
+      - name: Sign update metadata and write setup checksum
+        env:
+          WWAXIS_UPDATE_PRIVATE_KEY: ${{ secrets.WWAXIS_UPDATE_PRIVATE_KEY }}
+        run: node tools/sign-update.cjs release "$VERSION"
+      - name: Verify signed manifest, unchanged installer bytes and checksum
+        run: |
+          set -euo pipefail
+          # 安装包、blockmap、便携版、源码包在签名前后必须逐字节不变
+          grep -v ' latest\.yml$' pre-sign.sha256 | (cd release && sha256sum -c --strict -)
+          # 已签清单只允许在最前面增加一行 wwaxisSignature，其余字节与签名前一致
+          tail -n +2 release/latest.yml | cmp - pre-sign-latest.yml
+          # 生产公钥验签 + 版本 / 文件名 / 大小 / SHA-512 一致性
+          node tools/verify-update-artifacts.mjs artifacts --dist release \
+            --version "$VERSION" --tag "$TAG" --commit "$SHA" --require-signature \
+            --notes ".github/release-notes/$VERSION.md" \
+            --expected-files "WWAxis-$VERSION-setup.exe,WWAxis-$VERSION-setup.exe.sha256,WWAxis-$VERSION-setup.exe.blockmap,WWAxis-$VERSION-portable.exe,WWAxis-$VERSION-source.zip,latest.yml" \
+            --summary "$GITHUB_STEP_SUMMARY"
+          # setup.exe.sha256 内容必须与安装包实际 SHA-256 一致
+          expected="$(sha256sum "release/WWAxis-$VERSION-setup.exe" | cut -d' ' -f1)  WWAxis-$VERSION-setup.exe"
+          actual="$(cat "release/WWAxis-$VERSION-setup.exe.sha256")"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::setup.exe.sha256 content does not match installer digest"
+            exit 1
+          fi
+          echo "Signed manifest verified; installer bytes unchanged"
+      - name: Upload signed release files
+        uses: actions/upload-artifact@v6
+        with:
+          name: signed-release-files
+          path: |
+            release/WWAxis-${{ needs.verify.outputs.version }}-setup.exe
+            release/WWAxis-${{ needs.verify.outputs.version }}-setup.exe.sha256
+            release/WWAxis-${{ needs.verify.outputs.version }}-setup.exe.blockmap
+            release/WWAxis-${{ needs.verify.outputs.version }}-portable.exe
+            release/WWAxis-${{ needs.verify.outputs.version }}-source.zip
+            release/latest.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  draft:
+    name: Create draft release and verify assets
+    needs: [verify, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.create.outputs.release_id }}
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      TAG: ${{ needs.verify.outputs.tag }}
+      SHA: ${{ needs.verify.outputs.sha }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Refuse to modify any existing release for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          existing="$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)"
+          if [ -n "$existing" ]; then
+            echo "::error::A release for $TAG already exists (id=$existing); refusing to overwrite published or draft releases"
+            exit 1
+          fi
+      - name: Check out the verified tag commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install offline verification dependencies
+        run: npm ci --ignore-scripts --omit=optional
+      - name: Download signed release files
+        uses: actions/download-artifact@v7
+        with:
+          name: signed-release-files
+          path: release
+      - name: Re-verify checked-out commit and remote tag target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          if [ "$head" != "$SHA" ]; then
+            echo "::error::Checked-out commit $head does not match verified SHA $SHA"
+            exit 1
+          fi
+          tag_sha="$(gh api "repos/$REPO/commits/$TAG" --jq .sha)"
+          if [ "$tag_sha" != "$SHA" ]; then
+            echo "::error::Remote tag $TAG points to $tag_sha, expected $SHA"
+            exit 1
+          fi
+      - name: Verify signed artifacts before creating the draft
+        run: node tools/verify-update-artifacts.mjs artifacts --dist release \
+            --version "$VERSION" --tag "$TAG" --commit "$SHA" --require-signature \
+            --notes ".github/release-notes/$VERSION.md" \
+            --expected-files "WWAxis-$VERSION-setup.exe,WWAxis-$VERSION-setup.exe.sha256,WWAxis-$VERSION-setup.exe.blockmap,WWAxis-$VERSION-portable.exe,WWAxis-$VERSION-source.zip,latest.yml" \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - name: Create draft release and upload all assets
+        id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release_json="$(gh api --method POST "repos/$REPO/releases" \
+            -f tag_name="$TAG" \
+            -f target_commitish="$SHA" \
+            -f name="鸣潮可视化排轴器 $TAG" \
+            -f body="$(cat ".github/release-notes/$VERSION.md")" \
+            -F draft=true -F prerelease=false)"
+          release_id="$(printf '%s' "$release_json" | node -e '
+            let raw = "";
+            process.stdin.on("data", chunk => { raw += chunk; });
+            process.stdin.on("end", () => {
+              const release = JSON.parse(raw);
+              const tag = process.argv[1];
+              if (release.draft !== true || release.tag_name !== tag || !Number.isInteger(release.id)) {
+                console.error("Draft release response validation failed");
+                process.exit(1);
+              }
+              process.stdout.write(String(release.id));
+            });
+          ' "$TAG")"
+          if ! printf '%s' "$release_id" | grep -Eq '^[0-9]+$'; then
+            echo "::error::Could not determine draft release id"
+            exit 1
+          fi
+          echo "RELEASE_ID=$release_id" >> "$GITHUB_ENV"
+          echo "release_id=$release_id" >> "$GITHUB_OUTPUT"
+          assets=(
+            "WWAxis-$VERSION-setup.exe"
+            "WWAxis-$VERSION-setup.exe.sha256"
+            "WWAxis-$VERSION-setup.exe.blockmap"
+            "WWAxis-$VERSION-portable.exe"
+            "WWAxis-$VERSION-source.zip"
+            "latest.yml"
+          )
+          for name in "${assets[@]}"; do
+            curl --fail-with-body --silent --show-error \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@release/$name" \
+              "https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$name" >/dev/null
+            echo "Uploaded $name to draft release $release_id"
+          done
+      - name: Verify uploaded draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases/$RELEASE_ID" > draft-release.json
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const version = process.env.VERSION;
+          const tag = process.env.TAG;
+          const repo = process.env.REPO;
+          const release = JSON.parse(fs.readFileSync('draft-release.json', 'utf8'));
+          const expected = [
+            `WWAxis-${version}-setup.exe`,
+            `WWAxis-${version}-setup.exe.sha256`,
+            `WWAxis-${version}-setup.exe.blockmap`,
+            `WWAxis-${version}-portable.exe`,
+            `WWAxis-${version}-source.zip`,
+            'latest.yml'
+          ];
+          const errors = [];
+          if (release.draft !== true) errors.push('release is not a draft');
+          if (release.prerelease !== false) errors.push('release must not be a prerelease');
+          if (release.tag_name !== tag) errors.push(`tag_name ${release.tag_name} != ${tag}`);
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          const names = assets.map(asset => asset.name).sort();
+          const expectedSorted = expected.slice().sort();
+          if (JSON.stringify(names) !== JSON.stringify(expectedSorted)) {
+            errors.push(`asset list mismatch: [${names.join(', ')}]`);
+          }
+          for (const name of expected) {
+            const asset = assets.find(item => item.name === name);
+            if (!asset) continue;
+            if (asset.state !== 'uploaded') errors.push(`${name} state is ${asset.state}`);
+            const local = fs.readFileSync(`release/${name}`);
+            if (asset.size !== local.length) {
+              errors.push(`${name} remote size ${asset.size} != local size ${local.length}`);
+            }
+            const localDigest = 'sha256:' + crypto.createHash('sha256').update(local).digest('hex');
+            if (asset.digest !== localDigest) errors.push(`${name} missing or incorrect digest`);
+            const downloadUrl = typeof asset.browser_download_url === 'string' ? asset.browser_download_url : '';
+            if (!downloadUrl.startsWith(`https://github.com/${repo}/releases/download/`)) {
+              errors.push(`${name} unexpected download host: ${downloadUrl}`);
+            }
+          }
+          if (errors.length) {
+            for (const message of errors) console.error(`::error::${message}`);
+            console.error('Draft verification failed; the release stays invisible as a draft');
+            process.exit(1);
+          }
+          console.log(`Draft release ${release.id} verified: ${expected.length} assets match local sizes${assets.every(a => a.digest) ? ' and SHA-256 digests' : ''}`);
+          NODE
+
+  publish:
+    name: Publish verified draft release
+    needs: [verify, draft]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    # 受保护环境：独立于签名审批的第二次人工批准（Settings → Environments → release-publish）。
+    environment: release-publish
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+      TAG: ${{ needs.verify.outputs.tag }}
+      SHA: ${{ needs.verify.outputs.sha }}
+      REPO: ${{ github.repository }}
+      RELEASE_ID: ${{ needs.draft.outputs.release_id }}
+    steps:
+      - name: Check out the verified tag commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install offline verification dependencies
+        run: npm ci --ignore-scripts --omit=optional
+      - name: Download signed release files
+        uses: actions/download-artifact@v7
+        with:
+          name: signed-release-files
+          path: release
+      - name: Re-verify draft release and asset digests before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases/$RELEASE_ID" > draft-release.json
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const version = process.env.VERSION;
+          const tag = process.env.TAG;
+          const sha = process.env.SHA;
+          const repo = process.env.REPO;
+          const release = JSON.parse(fs.readFileSync('draft-release.json', 'utf8'));
+          const expected = [
+            `WWAxis-${version}-setup.exe`,
+            `WWAxis-${version}-setup.exe.sha256`,
+            `WWAxis-${version}-setup.exe.blockmap`,
+            `WWAxis-${version}-portable.exe`,
+            `WWAxis-${version}-source.zip`,
+            'latest.yml'
+          ];
+          const errors = [];
+          if (release.draft !== true) errors.push('release is not a draft');
+          if (release.prerelease !== false) errors.push('release must not be a prerelease');
+          if (release.tag_name !== tag) errors.push(`tag_name ${release.tag_name} != ${tag}`);
+          if (release.target_commitish !== sha) errors.push(`target_commitish ${release.target_commitish} != ${sha}`);
+          const assets = Array.isArray(release.assets) ? release.assets : [];
+          const names = assets.map(asset => asset.name).sort();
+          if (JSON.stringify(names) !== JSON.stringify(expected.slice().sort())) {
+            errors.push(`asset list mismatch: [${names.join(', ')}]`);
+          }
+          for (const name of expected) {
+            const asset = assets.find(item => item.name === name);
+            if (!asset) continue;
+            if (asset.state !== 'uploaded') errors.push(`${name} state is ${asset.state}`);
+            const local = fs.readFileSync(`release/${name}`);
+            if (asset.size !== local.length) {
+              errors.push(`${name} remote size ${asset.size} != local size ${local.length}`);
+            }
+            const localDigest = 'sha256:' + crypto.createHash('sha256').update(local).digest('hex');
+            if (asset.digest !== localDigest) errors.push(`${name} missing or incorrect digest`);
+            const downloadUrl = typeof asset.browser_download_url === 'string' ? asset.browser_download_url : '';
+            if (!downloadUrl.startsWith(`https://github.com/${repo}/releases/download/`)) {
+              errors.push(`${name} unexpected download host: ${downloadUrl}`);
+            }
+          }
+          if (errors.length) {
+            for (const message of errors) console.error(`::error::${message}`);
+            console.error('Draft verification failed before publish; the release stays invisible as a draft');
+            process.exit(1);
+          }
+          console.log(`Draft release ${release.id} re-verified before publish`);
+          NODE
+      - name: Publish verified draft as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --method PATCH "repos/$REPO/releases/$RELEASE_ID" \
+            -F draft=false -F prerelease=false -f make_latest=true > publish-response.json
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const tag = process.env.TAG;
+          const repo = process.env.REPO;
+          const release = JSON.parse(fs.readFileSync('publish-response.json', 'utf8'));
+          const errors = [];
+          if (release.draft !== false) errors.push('release is still draft');
+          if (release.prerelease !== false) errors.push('release is prerelease');
+          if (release.tag_name !== tag) errors.push(`tag_name ${release.tag_name} != ${tag}`);
+          const expectedUrl = `https://github.com/${repo}/releases/tag/${tag}`;
+          if (release.html_url !== expectedUrl) errors.push(`html_url ${release.html_url} != ${expectedUrl}`);
+          if (release.assets && release.assets.length !== 6) errors.push(`asset count ${release.assets.length} != 6`);
+          if (errors.length) {
+            for (const message of errors) console.error(`::error::${message}`);
+            process.exit(1);
+          }
+          console.log(`Published ${release.html_url}`);
+          NODE
+          latest_tag="$(gh api "repos/$REPO/releases/latest" --jq .tag_name)"
+          if [ "$latest_tag" != "$TAG" ]; then
+            echo "::error::Latest release is $latest_tag, expected $TAG"
+            exit 1
+          fi
+          echo "Release $TAG is public and marked latest"
+      - name: Post-publish verification of public release and assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases/tags/$TAG" > public-release.json
+          mkdir -p public
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const release = JSON.parse(fs.readFileSync('public-release.json', 'utf8'));
+          const urls = {};
+          for (const asset of Array.isArray(release.assets) ? release.assets : []) {
+            urls[asset.name] = asset.browser_download_url;
+          }
+          fs.writeFileSync('public/urls.json', JSON.stringify(urls));
+          NODE
+          node - <<'NODE'
+          (async () => {
+            const fs = require('node:fs');
+            const crypto = require('node:crypto');
+            const { execFileSync } = require('node:child_process');
+            const version = process.env.VERSION;
+            const tag = process.env.TAG;
+            const repo = process.env.REPO;
+            const errors = [];
+            const release = JSON.parse(fs.readFileSync('public-release.json', 'utf8'));
+            const expected = [
+              `WWAxis-${version}-setup.exe`,
+              `WWAxis-${version}-setup.exe.sha256`,
+              `WWAxis-${version}-setup.exe.blockmap`,
+              `WWAxis-${version}-portable.exe`,
+              `WWAxis-${version}-source.zip`,
+              'latest.yml'
+            ];
+            if (release.draft !== false) errors.push('public release is still draft');
+            if (release.prerelease !== false) errors.push('public release is prerelease');
+            if (release.tag_name !== tag) errors.push(`public tag_name ${release.tag_name} != ${tag}`);
+            const assets = Array.isArray(release.assets) ? release.assets : [];
+            const names = assets.map(asset => asset.name).sort();
+            if (JSON.stringify(names) !== JSON.stringify(expected.slice().sort())) {
+              errors.push(`public asset list mismatch: [${names.join(', ')}]`);
+            }
+            for (const name of expected) {
+              const asset = assets.find(item => item.name === name);
+              if (!asset) continue;
+              const local = fs.readFileSync(`release/${name}`);
+              if (asset.size !== local.length) errors.push(`${name} public size ${asset.size} != local size ${local.length}`);
+              const localDigest = 'sha256:' + crypto.createHash('sha256').update(local).digest('hex');
+              if (asset.digest !== localDigest) errors.push(`${name} public digest missing or incorrect`);
+              const url = typeof asset.browser_download_url === 'string' ? asset.browser_download_url : '';
+              if (!url.startsWith(`https://github.com/${repo}/releases/download/`)) errors.push(`${name} unexpected public download host`);
+            }
+            const urls = JSON.parse(fs.readFileSync('public/urls.json', 'utf8'));
+            for (const [name, target] of [['latest.yml', 'public/latest.yml'], ['setup.exe.sha256', 'public/setup.exe.sha256']]) {
+              const assetName = name === 'latest.yml' ? 'latest.yml' : `WWAxis-${version}-setup.exe.sha256`;
+              const url = urls[assetName];
+              if (!url) { errors.push(`missing public url for ${assetName}`); continue; }
+              execFileSync('curl', ['-sSL', '--fail', '-o', target, url], { stdio: ['ignore', 'ignore', 'pipe'] });
+            }
+            // 公开 latest.yml 必须通过生产公钥验签且与本地安装包大小 / SHA-512 一致
+            const { validateLatestManifest } = await import('./tools/verify-update-artifacts.mjs');
+            const setupName = `WWAxis-${version}-setup.exe`;
+            const setup = fs.readFileSync(`release/${setupName}`);
+            const setupSha512 = crypto.createHash('sha512').update(setup).digest('base64');
+            const publicLatest = fs.readFileSync('public/latest.yml', 'utf8');
+            const latestResult = await validateLatestManifest(publicLatest, {
+              version, setupSize: setup.length, setupSha512, requireSignature: true
+            });
+            latestResult.errors.forEach(item => errors.push(`public latest.yml ${item.code}: ${item.message}`));
+            // 公开 setup.exe.sha256 必须与本地一致
+            if (fs.existsSync('public/setup.exe.sha256')) {
+              const publicSum = fs.readFileSync('public/setup.exe.sha256');
+              const localSum = fs.readFileSync(`release/${setupName}.sha256`);
+              if (!publicSum.equals(localSum)) errors.push('public setup.exe.sha256 differs from signed artifact');
+            }
+            if (errors.length) {
+              for (const message of errors) console.error(`::error::${message}`);
+              process.exit(1);
+            }
+            console.log('Post-publish verification passed: public release, assets, signed latest.yml and checksum match');
+          })().catch(err => {
+            console.error('::error::' + (err && err.message ? err.message : err));
+            process.exit(1);
+          });
+          NODE

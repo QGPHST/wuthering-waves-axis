@@ -939,36 +939,49 @@ async function main() {
   }
 
   /* ============================================================
-   * 8. 候选工作流静态校验
+   * 8. 验证构建工作流静态校验（R7 整改：验证构建与受控发布分离）
    * ============================================================ */
 
-  section('8. 候选工作流静态校验');
+  section('8. 验证构建工作流静态校验（release.yml）');
 
   const workflowText = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
-  check('生效工作流与审核稿一致', workflowText === fs.readFileSync(CANDIDATE, 'utf8'));
+  check('生效验证构建工作流与审核稿一致', workflowText === fs.readFileSync(CANDIDATE, 'utf8'));
   let doc = null;
   try {
     doc = yaml.load(workflowText);
   } catch (err) {
     doc = null;
   }
-  check('候选工作流文件存在且可被 YAML 解析', !!doc && typeof doc === 'object', '解析失败');
-  check('候选工作流不含写死的 1.1.0', !workflowText.includes('1.1.0'));
-  check('候选工作流不含任何写死的 x.y.z 版本号', !/\b\d+\.\d+\.\d+\b/.test(workflowText),
+  check('验证构建工作流文件存在且可被 YAML 解析', !!doc && typeof doc === 'object', '解析失败');
+  check('验证构建工作流不含写死的 1.1.0', !workflowText.includes('1.1.0'));
+  check('验证构建工作流不含任何写死的 x.y.z 版本号', !/\b\d+\.\d+\.\d+\b/.test(workflowText),
     (workflowText.match(/\b\d+\.\d+\.\d+\b/g) || []).join(', '));
 
   if (doc && typeof doc === 'object') {
     const jobs = doc.jobs || {};
-    const jobNames = Object.keys(jobs).sort();
-    eq('工作流 jobs 为 build/publish/test/verify', jobNames, ['build', 'publish', 'test', 'verify']);
+    eq('验证构建工作流 jobs 仅为 build/test/verify（无 publish）', Object.keys(jobs).sort(), ['build', 'test', 'verify']);
 
     const triggers = doc.on || doc[true];
-    check('触发包含 push 标签 v*.*.*', !!triggers && Array.isArray(triggers.push && triggers.push.tags) &&
-      triggers.push.tags.includes('v*.*.*'));
-    check('触发包含 workflow_dispatch', !!triggers && Object.prototype.hasOwnProperty.call(triggers, 'workflow_dispatch'));
+    check('验证构建工作流只允许 workflow_dispatch 手动触发',
+      !!triggers && Object.keys(triggers).length === 1 &&
+      Object.prototype.hasOwnProperty.call(triggers, 'workflow_dispatch'),
+      Object.keys(triggers || {}).join(', '));
+    check('验证构建工作流不响应任何 push 标签或分支',
+      !triggers.push && !/^\s+tags:\s*$/m.test(workflowText));
     eq('顶层权限仅 contents: read', doc.permissions && doc.permissions.contents, 'read');
+    check('验证构建工作流无任何 contents: write 权限', !/contents:\s*write/.test(workflowText));
     check('存在 concurrency 且不取消进行中任务',
       !!doc.concurrency && doc.concurrency['cancel-in-progress'] === false);
+    check('验证构建工作流不引用任何机密或发布凭据',
+      !workflowText.includes('secrets.') && !workflowText.includes('GH_TOKEN') && !workflowText.includes('github.token'));
+    check('验证构建工作流不含签名脚本或私钥环境变量',
+      !workflowText.includes('sign-update.cjs') && !workflowText.includes('WWAXIS_UPDATE_PRIVATE_KEY'));
+    check('验证构建工作流不含任何 Release 写入调用',
+      !workflowText.includes('--method POST') && !workflowText.includes('--method PATCH') &&
+      !workflowText.includes('make_latest') && !workflowText.includes('draft=') &&
+      !workflowText.includes('uploads.github.com') && !workflowText.includes('gh release create'));
+    check('全文不存在 --publish always/onTag 等构建期发布',
+      !/--publish\s+(always|onTag|onTagOrDraft)/.test(workflowText));
 
     const needsOf = job => {
       const value = job && job.needs;
@@ -976,7 +989,15 @@ async function main() {
     };
     eq('test 依赖 verify', needsOf(jobs.test), ['verify']);
     eq('build 依赖 verify 与 test', needsOf(jobs.build).slice().sort(), ['test', 'verify']);
-    eq('publish 依赖 verify 与 build', needsOf(jobs.publish).slice().sort(), ['build', 'verify']);
+
+    const usesOf = job => ((job && job.steps) || []).map(step => String(step.uses || '')).filter(Boolean);
+    const allUses = Object.values(jobs).flatMap(usesOf);
+    check('全部 Action 使用 node24 运行时主版本（checkout@v5 / setup-node@v5 / upload-artifact@v6）',
+      allUses.length >= 7 &&
+      allUses.every(name => ['actions/checkout@v5', 'actions/setup-node@v5', 'actions/upload-artifact@v6'].includes(name)),
+      allUses.join(', '));
+    check('不含 Node 20 运行时的 @v4 Action 引用', !/@v4\b/.test(workflowText));
+    check('项目 Node.js 仍固定为 22', /node-version:\s*22/.test(workflowText));
 
     const runsOf = job => ((job && job.steps) || []).map(step =>
       [step.name || '', step.uses || '', step.run || '', JSON.stringify(step.with || {}), JSON.stringify(step.env || {})].join('\n')).join('\n');
@@ -997,9 +1018,10 @@ async function main() {
 
     /* test job */
     const testRuns = runsOf(jobs.test);
-    check('test 在同一 SHA 上运行 lint / coverage / npm test / perf',
-      testRuns.includes('npm run lint') && testRuns.includes('npm run test:coverage') &&
-      testRuns.includes('npm test') && testRuns.includes('npm run test:perf'));
+    check('test 在同一 SHA 上运行 lint / installer / coverage / npm test / perf',
+      testRuns.includes('npm run lint') && testRuns.includes('npm run test:installer') &&
+      testRuns.includes('npm run test:coverage') && testRuns.includes('npm test') &&
+      testRuns.includes('npm run test:perf'));
     check('test 检出 verify 输出的 SHA',
       JSON.stringify(jobs.test).includes('needs.verify.outputs.sha'));
 
@@ -1017,91 +1039,387 @@ async function main() {
       buildRuns.includes('--notes-source') && buildRuns.includes('--summary "$env:GITHUB_STEP_SUMMARY"'));
     check('build 不使用任何发布凭据', !buildText.includes('GH_TOKEN') && !buildText.includes('github.token') &&
       !buildText.includes('secrets.'));
-    check('全文不存在 --publish always/onTag 等构建期发布',
-      !/--publish\s+(always|onTag|onTagOrDraft)/.test(workflowText));
     check('build 上传制品清单包含安装包/blockmap/便携版/源码包/latest.yml/说明',
       buildRuns.includes('WWAxis-${{ needs.verify.outputs.version }}-setup.exe.blockmap') &&
       buildRuns.includes('portable.exe') && buildRuns.includes('source.zip') &&
       buildRuns.includes('dist/latest.yml') && buildRuns.includes('dist/release-notes.md'));
     check('build 使用版本输出表达式而非硬编码',
       buildRuns.includes('needs.verify.outputs.version') && buildRuns.includes('dist/WWAxis-${{ needs.verify.outputs.version }}-setup.exe'));
+  }
 
-    /* publish job */
-    const publish = jobs.publish || {};
-    eq('仅 publish job 拥有 contents: write 权限', publish.permissions && publish.permissions.contents, 'write');
-    check('verify/test/build 均无 contents: write',
-      ['verify', 'test', 'build'].every(name => {
-        const perms = jobs[name] && jobs[name].permissions;
-        return !perms || perms.contents !== 'write';
-      }));
-    const publishIf = String(publish.if || '').replace(/\s+/g, ' ');
-    check('publish if 要求 push 事件', publishIf.includes("github.event_name == 'push'"));
-    check('publish if 要求非删除标签', publishIf.includes('github.event.deleted != true'));
-    check('publish if 要求 ref_type == tag 且引用匹配 verify 标签',
-      publishIf.includes("github.ref_type == 'tag'") &&
-      publishIf.includes("github.ref == format('refs/tags/{0}', needs.verify.outputs.tag)"));
-    check('publish if 要求 verify publish 输出为 true',
-      publishIf.includes("needs.verify.outputs.publish == 'true'"));
-    check('publish if 要求 build 成功且官方仓库',
-      publishIf.includes("needs.build.result == 'success'") &&
-      publishIf.includes("github.repository == 'QGPHST/wuthering-waves-axis'"));
+  /* ============================================================
+   * 9. 受控发布工作流静态校验（release-publish.yml）
+   * ============================================================ */
 
-    const publishSteps = publish.steps || [];
-    const stepIndex = fragment => publishSteps.findIndex(step => String(step.name || '').includes(fragment));
-    const iGuard = stepIndex('Refuse to modify');
-    const iCreate = stepIndex('Create draft release');
-    const iVerifyDraft = stepIndex('Verify uploaded draft assets');
-    const iPublish = stepIndex('Publish verified draft');
-    check('publish 步骤顺序：拒绝覆盖 → 复核提交/标签 → 创建草稿并上传 → 核对草稿 → 公开',
-      iGuard >= 0 && iCreate > iGuard && iVerifyDraft > iCreate && iPublish > iVerifyDraft,
-      `guard=${iGuard} create=${iCreate} verifyDraft=${iVerifyDraft} publish=${iPublish}`);
+  section('9. 受控发布工作流静态校验（release-publish.yml）');
 
-    const guardRun = iGuard >= 0 ? publishSteps[iGuard].run : '';
-    const createRun = iCreate >= 0 ? publishSteps[iCreate].run : '';
-    const draftVerifyRun = iVerifyDraft >= 0 ? publishSteps[iVerifyDraft].run : '';
-    const publishRun = iPublish >= 0 ? publishSteps[iPublish].run : '';
-    const publishRuns = runsOf(publish);
+  const PUBLISH_FIXTURE = path.join(ROOT, 'tests', 'fixtures', 'release', 'release.publish.yml');
+  const publishText = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'release-publish.yml'), 'utf8');
+  check('生效受控发布工作流与审核稿一致', publishText === fs.readFileSync(PUBLISH_FIXTURE, 'utf8'));
+  let pdoc = null;
+  try {
+    pdoc = yaml.load(publishText);
+  } catch (err) {
+    pdoc = null;
+  }
+  check('受控发布工作流可被 YAML 解析', !!pdoc && typeof pdoc === 'object', '解析失败');
+  check('受控发布工作流不含写死的 1.1.0', !publishText.includes('1.1.0'));
+  check('受控发布工作流不含任何写死的 x.y.z 版本号', !/\b\d+\.\d+\.\d+\b/.test(publishText),
+    (publishText.match(/\b\d+\.\d+\.\d+\b/g) || []).join(', '));
 
-    check('publish 前检查已有 Release 并拒绝覆盖', guardRun.includes('releases?per_page=100') &&
-      guardRun.includes('Tag_name') === false && guardRun.includes('already exists') && guardRun.includes('exit 1'));
-    check('publish 复核检出提交与远端标签提交一致',
-      publishRuns.includes('git rev-parse HEAD') && publishRuns.includes('repos/$REPO/commits/$TAG'));
-    check('publish 使用离线依赖校验下载的制品', publishRuns.includes('npm ci --ignore-scripts --omit=optional') &&
-      publishRuns.includes('actions/download-artifact@v4') &&
-      publishRuns.includes('node tools/verify-update-artifacts.mjs artifacts --dist release'));
-    check('publish 以 REST API 创建草稿（draft=true）', createRun.includes('--method POST "repos/$REPO/releases"') &&
-      createRun.includes('-F draft=true') && createRun.includes('target_commitish="$SHA"'));
+  if (pdoc && typeof pdoc === 'object') {
+    const pjobs = pdoc.jobs || {};
+    eq('受控发布工作流 jobs 为 verify/sign/draft/publish', Object.keys(pjobs).sort(), ['draft', 'publish', 'sign', 'verify']);
+    const ptriggers = pdoc.on || pdoc[true];
+    check('受控发布工作流只允许 workflow_dispatch 手动触发',
+      !!ptriggers && Object.keys(ptriggers).length === 1 &&
+      Object.prototype.hasOwnProperty.call(ptriggers, 'workflow_dispatch'),
+      Object.keys(ptriggers || {}).join(', '));
+    const pinputs = (ptriggers && ptriggers.workflow_dispatch && ptriggers.workflow_dispatch.inputs) || {};
+    eq('手动派发输入仅为 tag/run_id/artifact_id/artifact_sha256',
+      Object.keys(pinputs).sort(), ['artifact_id', 'artifact_sha256', 'run_id', 'tag']);
+    check('四个输入均为必填字符串', ['tag', 'run_id', 'artifact_id', 'artifact_sha256']
+      .every(key => pinputs[key] && pinputs[key].required === true));
+    check('输入不接受任意分支、引用或提交（无 ref/branch/sha/commit 输入）',
+      !Object.keys(pinputs).some(key => /ref|branch|commit|sha$/.test(key)) &&
+      !/inputs\.(ref|branch|sha|commit)/.test(publishText));
+    eq('顶层权限仅 contents: read', pdoc.permissions && pdoc.permissions.contents, 'read');
+    check('存在 concurrency 且不取消进行中任务',
+      !!pdoc.concurrency && pdoc.concurrency['cancel-in-progress'] === false);
+
+    const pNeedsOf = job => {
+      const value = job && job.needs;
+      return Array.isArray(value) ? value : (value ? [value] : []);
+    };
+    eq('sign 依赖 verify', pNeedsOf(pjobs.sign), ['verify']);
+    eq('draft 依赖 verify 与 sign', pNeedsOf(pjobs.draft).slice().sort(), ['sign', 'verify']);
+    eq('publish 依赖 verify 与 draft', pNeedsOf(pjobs.publish).slice().sort(), ['draft', 'verify']);
+
+    const pRunsOf = job => ((job && job.steps) || []).map(step =>
+      [step.name || '', step.uses || '', step.run || '', JSON.stringify(step.with || {}), JSON.stringify(step.env || {})].join('\n')).join('\n');
+    const pStepText = (job, fragment) => {
+      const step = ((job && job.steps) || []).find(item => String(item.name || '').includes(fragment));
+      return step ? [step.run || '', JSON.stringify(step.with || {}), JSON.stringify(step.env || {})].join('\n') : '';
+    };
+
+    /* 权限与环境隔离 */
+    eq('仅 draft 与 publish 拥有 contents: write',
+      [pjobs.verify, pjobs.sign, pjobs.draft, pjobs.publish].map(job => (job.permissions && job.permissions.contents) || 'inherit'),
+      ['inherit', 'read', 'write', 'write']);
+    check('签名作业绑定受保护环境 release-signing',
+      pjobs.sign && pjobs.sign.environment === 'release-signing');
+    check('公开作业绑定独立的受保护环境 release-publish',
+      pjobs.publish && pjobs.publish.environment === 'release-publish');
+    check('verify 与 draft 不绑定审批环境',
+      !pjobs.verify.environment && !pjobs.draft.environment);
+    check('草稿创建与公开由不同作业独立控制',
+      String(pjobs.publish.needs || '').includes('draft') && pjobs.publish.name !== pjobs.draft.name);
+
+    /* 机密隔离：仅签名步骤可引用更新私钥 */
+    const signStep = ((pjobs.sign && pjobs.sign.steps) || [])
+      .find(step => String(step.name || '').includes('Sign update metadata')) || {};
+    check('整个工作流只引用一次机密，且仅在签名步骤注入更新私钥',
+      (publishText.match(/secrets\./g) || []).length === 1 &&
+      !!signStep.env && signStep.env.WWAXIS_UPDATE_PRIVATE_KEY === '${{ secrets.WWAXIS_UPDATE_PRIVATE_KEY }}' &&
+      String(signStep.run || '').includes('node tools/sign-update.cjs'));
+    check('签名作业之外不出现更新私钥机密名',
+      [pjobs.verify, pjobs.draft, pjobs.publish].every(job => !JSON.stringify(job).includes('WWAXIS_UPDATE_PRIVATE_KEY')));
+    check('签名作业不获取 contents: write', pjobs.sign.permissions && pjobs.sign.permissions.contents === 'read');
+    check('不使用 gh release create 或内联私钥', !publishText.includes('gh release create') && !/ghp_[A-Za-z0-9]/.test(publishText));
+
+    /* verify 作业：标签 + 运行 + 附件身份绑定 */
+    const pVerifyRuns = pRunsOf(pjobs.verify);
+    check('verify 作业调用校验器 publish 模式并写 GITHUB_OUTPUT',
+      pVerifyRuns.includes('node tools/verify-update-artifacts.mjs publish') &&
+      pVerifyRuns.includes('--tag "$TAG_INPUT"') && pVerifyRuns.includes('--run-id "$RUN_ID"') &&
+      pVerifyRuns.includes('--artifact-id "$ARTIFACT_ID"') && pVerifyRuns.includes('--artifact-sha256 "$ARTIFACT_SHA256"') &&
+      pVerifyRuns.includes('--run-json run.json') && pVerifyRuns.includes('--artifact-json artifact.json') &&
+      pVerifyRuns.includes('--output "$GITHUB_OUTPUT"'));
+    check('verify 作业从 GitHub API 读取运行与附件元数据',
+      pVerifyRuns.includes('repos/$REPOSITORY/actions/runs/$RUN_ID') &&
+      pVerifyRuns.includes('repos/$REPOSITORY/actions/artifacts/$ARTIFACT_ID'));
+    const pVerifyDownload = pStepText(pjobs.verify, 'Download pinned release-files artifact');
+    check('verify 作业按附件 ID 下载并核对 ZIP 的 SHA-256',
+      pVerifyDownload.includes('repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip') &&
+      pVerifyDownload.includes('sha256sum artifact.zip') &&
+      pVerifyDownload.includes('"$actual" != "$ARTIFACT_SHA256"') &&
+      pVerifyDownload.includes('exit 1'));
+    check('verify 作业离线复核产物与说明并限定文件集合',
+      pVerifyDownload.includes('node tools/verify-update-artifacts.mjs artifacts --dist release') &&
+      pVerifyDownload.includes('--notes-source ".github/release-notes/$VERSION.md"') &&
+      pVerifyDownload.includes('--expected-files') && pVerifyDownload.includes('--summary "$GITHUB_STEP_SUMMARY"'));
+    check('verify 作业不引用机密且只有读权限',
+      !JSON.stringify(pjobs.verify).includes('secrets.') &&
+      (!pjobs.verify.permissions || pjobs.verify.permissions.contents !== 'write'));
+
+    /* sign 作业：再次校验固定字节，签名前后字节对照 */
+    const pSignRuns = pRunsOf(pjobs.sign);
+    const pSignDownload = pStepText(pjobs.sign, 'Download pinned artifact again');
+    const pSignVerify = pStepText(pjobs.sign, 'Verify signed manifest');
+    check('sign 作业重新下载同一附件并再次核对摘要与未签产物',
+      pSignDownload.includes('repos/$REPO/actions/artifacts/$ARTIFACT_ID/zip') &&
+      pSignDownload.includes('"$actual" != "$ARTIFACT_SHA256"') &&
+      pSignDownload.includes('--expected-files') &&
+      pSignDownload.includes('release-notes.md') &&
+      pSignDownload.includes('> pre-sign.sha256'));
+    check('sign 作业只安装离线校验依赖且不执行安装脚本',
+      pSignRuns.includes('npm ci --ignore-scripts --omit=optional'));
+    check('sign 作业签名后校验安装包等字节不变且清单只增加签名首行',
+      pSignVerify.includes('sha256sum -c --strict -') &&
+      pSignVerify.includes('tail -n +2 release/latest.yml | cmp - pre-sign-latest.yml'));
+    check('sign 作业以生产公钥复验已签清单并要求文件集合精确匹配',
+      pSignVerify.includes('--require-signature') &&
+      pSignVerify.includes('WWAxis-$VERSION-setup.exe.sha256') &&
+      pSignVerify.includes('--expected-files'));
+    check('sign 作业核对 setup.exe.sha256 内容',
+      pSignVerify.includes('release/WWAxis-$VERSION-setup.exe.sha256') &&
+      pSignVerify.includes('does not match installer digest'));
+    const pSignUpload = ((pjobs.sign.steps || []).find(step => String(step.uses || '').includes('upload-artifact')) || {});
+    check('sign 作业上传 signed-release-files（6 件，3 天保留）',
+      String(pSignUpload.uses || '') === 'actions/upload-artifact@v6' &&
+      pSignUpload.with && pSignUpload.with.name === 'signed-release-files' &&
+      pSignUpload.with['retention-days'] === 3 && pSignUpload.with['if-no-files-found'] === 'error' &&
+      ['setup.exe.sha256', 'setup.exe.blockmap', 'portable.exe', 'source.zip', 'latest.yml']
+        .every(name => String(pSignUpload.with.path).includes(name)));
+
+    /* draft 作业：拒绝覆盖、创建草稿、逐项核对资产 */
+    const pDraftRuns = pRunsOf(pjobs.draft);
+    const pDraftGuard = pStepText(pjobs.draft, 'Refuse to modify');
+    const pDraftCreate = pStepText(pjobs.draft, 'Create draft release');
+    const pDraftVerify = pStepText(pjobs.draft, 'Verify uploaded draft assets');
+    check('draft 作业在创建前拒绝覆盖任何同标签既有 Release 或草稿',
+      pDraftGuard.includes('releases?per_page=100') && pDraftGuard.includes('already exists') &&
+      pDraftGuard.includes('exit 1') && pDraftGuard.includes('head -n 1'));
+    check('draft 作业复核检出提交与远端标签提交一致',
+      pDraftRuns.includes('git rev-parse HEAD') && pDraftRuns.includes('repos/$REPO/commits/$TAG'));
+    check('draft 作业下载已签附件并再次要求签名有效',
+      JSON.stringify(pjobs.draft).includes('actions/download-artifact@v7') &&
+      JSON.stringify(pjobs.draft).includes('"name":"signed-release-files"') &&
+      pDraftRuns.includes('--require-signature'));
+    check('draft 作业以 REST API 创建草稿（draft=true，绑定目标提交）',
+      pDraftCreate.includes('--method POST "repos/$REPO/releases"') &&
+      pDraftCreate.includes('-F draft=true') && pDraftCreate.includes('target_commitish="$SHA"') &&
+      pDraftCreate.includes('.github/release-notes/$VERSION.md'));
     check('草稿创建阶段不写 make_latest / --latest',
-      !createRun.includes('make_latest') && !createRun.includes('--latest'));
-    check('publish 逐个上传 6 个资产（setup/sha256/blockmap/portable/source/latest.yml）',
-      createRun.includes('https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$name') &&
+      !pDraftCreate.includes('make_latest') && !pDraftCreate.includes('--latest'));
+    check('draft 作业逐个上传 6 个资产（setup/sha256/blockmap/portable/source/latest.yml）',
+      pDraftCreate.includes('https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$name') &&
       ['WWAxis-$VERSION-setup.exe.sha256', 'WWAxis-$VERSION-setup.exe', 'WWAxis-$VERSION-setup.exe.blockmap',
         'WWAxis-$VERSION-portable.exe', 'WWAxis-$VERSION-source.zip', 'latest.yml']
-        .every(name => createRun.includes(name)));
-    check('草稿核对校验资产集合、state、大小与 digest',
-      draftVerifyRun.includes('draft-release.json') && draftVerifyRun.includes("asset.state !== 'uploaded'") &&
-      draftVerifyRun.includes('asset.size !== local.length') && draftVerifyRun.includes('asset.digest') &&
-      draftVerifyRun.includes('sha256:') && draftVerifyRun.includes('-portable.exe') &&
-      draftVerifyRun.includes('-source.zip') && draftVerifyRun.includes('latest.yml'));
+        .every(name => pDraftCreate.includes(name)));
+    check('draft 作业核对草稿资产集合、state、大小与 digest',
+      pDraftVerify.includes('draft-release.json') && pDraftVerify.includes("asset.state !== 'uploaded'") &&
+      pDraftVerify.includes('asset.size !== local.length') && pDraftVerify.includes('asset.digest') &&
+      pDraftVerify.includes('sha256:') && pDraftVerify.includes('-portable.exe') &&
+      pDraftVerify.includes('-source.zip') && pDraftVerify.includes('latest.yml'));
+
+    /* publish 作业：独立批准、再次核对、公开、发布后核验 */
+    const pPublishRuns = pRunsOf(pjobs.publish);
+    const pPublishCheck = pStepText(pjobs.publish, 'Re-verify draft release');
+    const pPublishStep = pStepText(pjobs.publish, 'Publish verified draft');
+    const pPost = pStepText(pjobs.publish, 'Post-publish verification');
+    check('publish 作业公开前再次核对草稿状态、目标提交与本地已签资产摘要',
+      pPublishRuns.includes('actions/download-artifact@v7') &&
+      pPublishCheck.includes("release.draft !== true") && pPublishCheck.includes('release.target_commitish !== sha') &&
+      pPublishCheck.includes('asset.size !== local.length') && pPublishCheck.includes('asset.digest') &&
+      pPublishCheck.includes('process.exit(1)'));
     check('公开步骤仅对已核对草稿 PATCH draft=false + make_latest=true',
-      publishRun.includes('--method PATCH "repos/$REPO/releases/$RELEASE_ID"') &&
-      publishRun.includes('-F draft=false') && publishRun.includes('-f make_latest=true'));
+      pPublishStep.includes('--method PATCH "repos/$REPO/releases/$RELEASE_ID"') &&
+      pPublishStep.includes('-F draft=false') && pPublishStep.includes('-f make_latest=true'));
     check('公开响应校验 draft/prerelease/tag/html_url/资产数',
-      publishRun.includes('release.draft !== false') && publishRun.includes('release.prerelease !== false') &&
-      publishRun.includes('release.tag_name !== tag') && publishRun.includes('release.html_url !== expectedUrl') &&
-      publishRun.includes('release.assets.length !== 6'));
+      pPublishStep.includes('release.draft !== false') && pPublishStep.includes('release.prerelease !== false') &&
+      pPublishStep.includes('release.tag_name !== tag') && pPublishStep.includes('release.html_url !== expectedUrl') &&
+      pPublishStep.includes('release.assets.length !== 6'));
     check('公开后确认 releases/latest 指向当前标签',
-      publishRun.includes('repos/$REPO/releases/latest') && publishRun.includes('latest_tag" != "$TAG"'));
-    check('publish 的 GH_TOKEN 仅来自 github.token 环境变量',
-      publishSteps.filter(step => step.env && step.env.GH_TOKEN)
-        .every(step => step.env.GH_TOKEN === '${{ github.token }}') &&
-      publishSteps.some(step => step.env && step.env.GH_TOKEN === '${{ github.token }}'));
-    check('仅签名步骤可引用更新私钥且不使用 gh release create',
-      (workflowText.match(/secrets\./g) || []).length === 1 &&
-      publishSteps.some(step => step.env?.WWAXIS_UPDATE_PRIVATE_KEY === '${{ secrets.WWAXIS_UPDATE_PRIVATE_KEY }}' &&
-        step.run.includes('node tools/sign-update.cjs')) && !publishRuns.includes('gh release create') &&
-      !/ghp_[A-Za-z0-9]/.test(workflowText));
-    check('publish job 的权限声明块内出现 contents: write', /permissions:[\s\S]{0,80}contents: write/.test(workflowText));
+      pPublishStep.includes('repos/$REPO/releases/latest') && pPublishStep.includes('latest_tag" != "$TAG"'));
+    check('发布后核验公开附件、已签 latest.yml 与 setup.exe.sha256',
+      pPost.includes('repos/$REPO/releases/tags/$TAG') && pPost.includes('public/latest.yml') &&
+      pPost.includes('public/setup.exe.sha256') && pPost.includes('validateLatestManifest') &&
+      pPost.includes('requireSignature: true') && pPost.includes('asset.digest !== localDigest'));
+    check('publish 作业的 GH_TOKEN 仅来自 github.token 环境变量',
+      ((pjobs.publish.steps || []).concat(pjobs.draft.steps || [], pjobs.verify.steps || [], pjobs.sign.steps || []))
+        .filter(step => step.env && step.env.GH_TOKEN)
+        .every(step => step.env.GH_TOKEN === '${{ github.token }}'));
+
+    /* Action 运行时（A3） */
+    const pUses = Object.values(pjobs).flatMap(job => (job.steps || []).map(step => String(step.uses || '')).filter(Boolean));
+    check('受控发布全部 Action 使用 node24 主版本（checkout@v5 / setup-node@v5 / upload-artifact@v6 / download-artifact@v7）',
+      pUses.every(name => ['actions/checkout@v5', 'actions/setup-node@v5', 'actions/upload-artifact@v6', 'actions/download-artifact@v7'].includes(name)),
+      pUses.join(', '));
+    check('受控发布不含 @v4 Action 引用且项目 Node 仍为 22',
+      !/@v4\b/.test(publishText) && /node-version:\s*22/.test(publishText));
+  }
+
+  /* ============================================================
+   * 10. 正式发布输入校验、已签清单与文件集合
+   * ============================================================ */
+
+  section('10. 正式发布输入校验与签名/文件集合约束');
+
+  function publishBase(head) {
+    const digest = 'a'.repeat(64);
+    return {
+      eventName: 'workflow_dispatch',
+      ref: 'refs/tags/v1.2.0',
+      refType: 'tag',
+      refName: 'v1.2.0',
+      sha: head,
+      repository: 'QGPHST/wuthering-waves-axis',
+      tag: 'v1.2.0',
+      runId: '52952730417',
+      artifactId: '18324014917',
+      artifactSha256: digest,
+      run: {
+        id: 52952730417,
+        path: '.github/workflows/release.yml',
+        event: 'workflow_dispatch',
+        status: 'completed',
+        conclusion: 'success',
+        head_sha: head,
+        run_attempt: 1,
+        repository: { id: 1496169714, full_name: 'QGPHST/wuthering-waves-axis' },
+        head_repository: { id: 1496169714, full_name: 'QGPHST/wuthering-waves-axis' }
+      },
+      artifact: {
+        id: 18324014917,
+        name: 'release-files',
+        size_in_bytes: 258599089,
+        digest: 'sha256:' + digest,
+        expired: false,
+        archive_download_url: 'https://api.github.com/repos/QGPHST/wuthering-waves-axis/actions/artifacts/18324014917/zip',
+        workflow_run: { id: 52952730417, repository_id: 1496169714, head_repository_id: 1496169714, head_sha: head }
+      },
+      packageVersion: '1.2.0',
+      lockVersion: '1.2.0',
+      lockRootVersion: '1.2.0',
+      notesExists: true,
+      notesSize: 100,
+      headSha: head,
+      tagCommit: head
+    };
+  }
+
+  {
+    const sha = '1'.repeat(40);
+    const okResult = Verify.evaluatePublishInputs(publishBase(sha));
+    check('合法固定输入通过并输出发布参数',
+      okResult.ok === true && okResult.mode === 'release-publish' && okResult.reason === 'pinned_artifact_verified' &&
+      okResult.version === '1.2.0' && okResult.tag === 'v1.2.0' && okResult.sha === sha &&
+      okResult.runId === '52952730417' && okResult.artifactId === '18324014917' &&
+      okResult.artifactSha256 === 'a'.repeat(64), JSON.stringify(okResult.errors));
+
+    const cases = [
+      ['非 workflow_dispatch 事件被拒绝', c => { c.eventName = 'push'; }, 'event_not_allowed'],
+      ['非官方仓库被拒绝', c => { c.repository = 'someone/other'; }, 'repository_not_official'],
+      ['非稳定标签被拒绝', c => { c.tag = 'v1.2.0-beta.1'; }, 'tag_not_stable'],
+      ['分支引用派发被拒绝', c => { c.ref = 'refs/heads/main'; c.refType = 'branch'; c.refName = 'main'; }, 'not_tag_dispatch'],
+      ['标签名与派发引用不一致被拒绝', c => { c.ref = 'refs/tags/v1.2.1'; }, 'not_tag_dispatch'],
+      ['检出提交与派发提交不一致被拒绝', c => { c.headSha = '2'.repeat(40); }, 'checkout_sha_mismatch'],
+      ['标签指向其它提交被拒绝', c => { c.tagCommit = '3'.repeat(40); }, 'tag_commit_mismatch'],
+      ['package.json 版本与标签不一致被拒绝', c => { c.packageVersion = '1.2.1'; }, 'version_mismatch'],
+      ['lockfile 版本不一致被拒绝', c => { c.lockRootVersion = '1.2.1'; }, 'lockfile_mismatch'],
+      ['缺少发布说明被拒绝', c => { c.notesExists = false; c.notesSize = 0; }, 'release_notes_missing'],
+      ['run_id 非数字被拒绝', c => { c.runId = '../52952730417'; }, 'run_id_invalid'],
+      ['artifact_id 非数字被拒绝', c => { c.artifactId = '18324014917x'; }, 'artifact_id_invalid'],
+      ['摘要不是 64 位小写十六进制被拒绝', c => { c.artifactSha256 = 'A'.repeat(64); }, 'artifact_digest_invalid'],
+      ['缺少运行元数据被拒绝', c => { c.run = null; }, 'run_missing'],
+      ['运行 ID 与输入不一致被拒绝', c => { c.run.id = 1; }, 'run_id_mismatch'],
+      ['运行工作流不是 release.yml 被拒绝', c => { c.run.path = '.github/workflows/other.yml'; }, 'run_workflow_mismatch'],
+      ['运行事件不是 workflow_dispatch 被拒绝', c => { c.run.event = 'push'; }, 'run_event_mismatch'],
+      ['运行未成功完成被拒绝', c => { c.run.conclusion = 'failure'; }, 'run_not_successful'],
+      ['运行提交与派发提交不一致被拒绝', c => { c.run.head_sha = '4'.repeat(40); }, 'run_commit_mismatch'],
+      ['运行不属于官方仓库被拒绝', c => { c.run.repository.full_name = 'x/y'; }, 'run_repository_mismatch'],
+      ['缺少附件元数据被拒绝', c => { c.artifact = null; }, 'artifact_missing'],
+      ['附件 ID 与输入不一致被拒绝', c => { c.artifact.id = 42; }, 'artifact_id_mismatch'],
+      ['附件名不是 release-files 被拒绝', c => { c.artifact.name = 'other-files'; }, 'artifact_name_mismatch'],
+      ['附件过期被拒绝', c => { c.artifact.expired = true; }, 'artifact_expired'],
+      ['附件摘要与输入不一致被拒绝', c => { c.artifact.digest = 'sha256:' + 'b'.repeat(64); }, 'artifact_digest_mismatch'],
+      ['附件所属运行与输入不一致被拒绝', c => { c.artifact.workflow_run.id = 7; }, 'artifact_run_mismatch'],
+      ['附件所属提交与派发提交不一致被拒绝', c => { c.artifact.workflow_run.head_sha = '5'.repeat(40); }, 'artifact_commit_mismatch'],
+      ['附件下载地址不是固定官方地址被拒绝', c => { c.artifact.archive_download_url = 'https://evil.example/artifact.zip'; }, 'artifact_download_url']
+    ];
+    for (const [name, mutate, code] of cases) {
+      const ctx = publishBase(sha);
+      mutate(ctx);
+      const result = Verify.evaluatePublishInputs(ctx);
+      check(name, result.ok === false && result.mode === 'blocked' && hasCode(result, code),
+        '实际 ' + JSON.stringify(result.errors.map(item => item.code)));
+    }
+  }
+
+  {
+    const repoInfo = initSyntheticRepo('1.2.0', 'v1.2.0', '# WWAxis 1.2.0 合成发布说明\n');
+    const digest = 'c'.repeat(64);
+    const runJson = path.join(tmpRoot, 'publish-run.json');
+    const artifactJson = path.join(tmpRoot, 'publish-artifact.json');
+    fs.writeFileSync(runJson, JSON.stringify({
+      id: 52952730417, path: '.github/workflows/release.yml', event: 'workflow_dispatch',
+      status: 'completed', conclusion: 'success', head_sha: repoInfo.head, run_attempt: 1,
+      repository: { id: 1496169714, full_name: 'QGPHST/wuthering-waves-axis' },
+      head_repository: { id: 1496169714, full_name: 'QGPHST/wuthering-waves-axis' }
+    }), 'utf8');
+    fs.writeFileSync(artifactJson, JSON.stringify({
+      id: 18324014917, name: 'release-files', size_in_bytes: 258599089, digest: 'sha256:' + digest,
+      expired: false,
+      archive_download_url: 'https://api.github.com/repos/QGPHST/wuthering-waves-axis/actions/artifacts/18324014917/zip',
+      workflow_run: { id: 52952730417, repository_id: 1496169714, head_repository_id: 1496169714, head_sha: repoInfo.head }
+    }), 'utf8');
+    const baseEnv = {
+      EVENT_NAME: 'workflow_dispatch',
+      REF: 'refs/tags/v1.2.0',
+      REF_TYPE: 'tag',
+      REF_NAME: 'v1.2.0',
+      SHA: repoInfo.head,
+      REPOSITORY: 'QGPHST/wuthering-waves-axis',
+      TAG_INPUT: 'v1.2.0',
+      RUN_ID: '52952730417',
+      ARTIFACT_ID: '18324014917',
+      ARTIFACT_SHA256: digest
+    };
+    const argsFor = out => ['publish', '--root', repoInfo.repo, '--tag', 'v1.2.0',
+      '--run-id', '52952730417', '--artifact-id', '18324014917', '--artifact-sha256', digest,
+      '--run-json', runJson, '--artifact-json', artifactJson, '--output', out];
+    const outFile = path.join(tmpRoot, 'publish-output.txt');
+    const okRun = runCli(argsFor(outFile), { env: baseEnv });
+    const okOutput = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : '';
+    const okKv = {};
+    okOutput.split(/\r?\n/).forEach(line => {
+      const idx = line.indexOf('=');
+      if (idx > 0) okKv[line.slice(0, idx)] = line.slice(idx + 1);
+    });
+    check('publish CLI 合法输入退出 0 并写出发布参数',
+      okRun.status === 0 && okKv.ok === 'true' && okKv.version === '1.2.0' &&
+      okKv.tag === 'v1.2.0' && okKv.sha === repoInfo.head && okKv.artifact_sha256 === digest,
+      okRun.stderr || okRun.stdout);
+
+    const badOut = path.join(tmpRoot, 'publish-output-bad.txt');
+    const badRun = runCli(['publish', '--root', repoInfo.repo, '--tag', 'v1.2.0',
+      '--run-id', '52952730417', '--artifact-id', '18324014917', '--artifact-sha256', 'd'.repeat(64),
+      '--run-json', runJson, '--artifact-json', artifactJson, '--output', badOut], { env: baseEnv });
+    const badOutput = fs.existsSync(badOut) ? fs.readFileSync(badOut, 'utf8') : '';
+    check('publish CLI 摘要不一致退出 1 且 ok=false',
+      badRun.status === 1 && badRun.stderr.includes('artifact_digest_mismatch') &&
+      badOutput.includes('ok=false') && badOutput.includes('version=\n'), badRun.stderr || badRun.stdout);
+  }
+
+  {
+    await artifactCase('未签清单在 requireSignature 下被拒绝（signature_missing）',
+      null, 'signature_missing', { verify: () => ({ requireSignature: true }) });
+    const fx = await buildFixture({ version: '1.1.0' });
+    const expected = ['WWAxis-1.1.0-setup.exe', 'WWAxis-1.1.0-setup.exe.blockmap',
+      'WWAxis-1.1.0-portable.exe', 'WWAxis-1.1.0-source.zip', 'latest.yml', 'release-notes.md'];
+    const exact = await Verify.verifyArtifacts({ distDir: fx.dir, version: '1.1.0', expectedFiles: expected });
+    check('expectedFiles 与目录完全一致时通过', exact.ok === true, JSON.stringify(exact.errors));
+    fs.writeFileSync(path.join(fx.dir, 'extra.txt'), 'unexpected', 'utf8');
+    const extra = await Verify.verifyArtifacts({ distDir: fx.dir, version: '1.1.0', expectedFiles: expected });
+    check('产物目录出现未预期文件被拒绝', extra.ok === false && hasCode(extra, 'unexpected_file'),
+      JSON.stringify(extra.errors.map(item => item.code)));
+    fs.unlinkSync(path.join(fx.dir, 'extra.txt'));
+    const missing = await Verify.verifyArtifacts({
+      distDir: fx.dir, version: '1.1.0', expectedFiles: expected.concat(['WWAxis-1.1.0-setup.exe.sha256'])
+    });
+    check('产物目录缺少预期文件被拒绝', missing.ok === false && hasCode(missing, 'expected_file_missing'),
+      JSON.stringify(missing.errors.map(item => item.code)));
   }
 
   /* ---------- 清理与汇总 ---------- */

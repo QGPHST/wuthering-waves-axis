@@ -44,6 +44,7 @@ const SOURCE_REQUIRED = [
   'package.json', 'package-lock.json', 'index.html', 'guide/index.html',
   'tools/package-source.mjs', 'tools/audit-release-artifacts.mjs',
   'tests/fixtures/release/release.candidate.yml',
+  'tests/fixtures/release/release.publish.yml',
   'tests/fixtures/performance/P1-before.json',
   'tests/fixtures/gamepad/glyph-test-page.html',
   'build/installer/installer.nsh',
@@ -504,16 +505,21 @@ function auditSource(zipPath) {
   const emptyImages = readmeScreenshots.filter(name => zip.entries.get(name)?.size === 0);
   check(report, 'README 截图非空', emptyImages.length === 0, emptyImages.slice(0, 5).join(', '));
 
-  // 工作流审核基准与测试夹具必须随源码包发行。
-  const candidateName = prefix + 'tests/fixtures/release/release.candidate.yml';
-  const workflowName = prefix + '.github/workflows/release.yml';
-  if (files.has(candidateName) && files.has(workflowName)) {
-    const normalize = text => text.replace(/\r\n/g, '\n');
-    check(report, '发布工作流审核基准与生效工作流一致',
-      normalize(zip.read(candidateName).toString('utf8')) ===
-      normalize(zip.read(workflowName).toString('utf8')));
-  } else {
-    check(report, '发布工作流审核基准存在', false);
+  // 工作流审核基准与测试夹具必须随源码包发行（验证构建与受控发布两份工作流）。
+  const normalize = text => text.replace(/\r\n/g, '\n');
+  for (const [fixtureRel, workflowRel, label] of [
+    ['tests/fixtures/release/release.candidate.yml', '.github/workflows/release.yml', '验证构建工作流'],
+    ['tests/fixtures/release/release.publish.yml', '.github/workflows/release-publish.yml', '受控发布工作流']
+  ]) {
+    const fixtureName = prefix + fixtureRel;
+    const workflowName = prefix + workflowRel;
+    if (files.has(fixtureName) && files.has(workflowName)) {
+      check(report, `${label}审核基准与生效工作流一致`,
+        normalize(zip.read(fixtureName).toString('utf8')) ===
+        normalize(zip.read(workflowName).toString('utf8')));
+    } else {
+      check(report, `${label}审核基准存在`, false);
+    }
   }
 
   const baselineName = prefix + 'tests/fixtures/performance/P1-before.json';
