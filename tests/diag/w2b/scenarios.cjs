@@ -491,7 +491,7 @@ const scenarios = {
       fs.copyFileSync(path.join(REPO, 'package.json'), path.join(dir, 'package.json'));
       fs.copyFileSync(path.join(REPO, 'package-lock.json'), path.join(dir, 'package-lock.json'));
       fs.copyFileSync(path.join(REPO, 'native', 'uiohook-isolated', 'expected-build.json'), path.join(dir, 'native', 'uiohook-isolated', 'expected-build.json'));
-      fs.copyFileSync(path.join(REPO, 'vendor', 'uiohook-napi-1.5.5-wwaxis.2.tgz'), path.join(dir, 'vendor', 'uiohook-napi-1.5.5-wwaxis.2.tgz'));
+      fs.copyFileSync(path.join(REPO, 'vendor', 'uiohook-napi-1.5.5-wwaxis.3.tgz'), path.join(dir, 'vendor', 'uiohook-napi-1.5.5-wwaxis.3.tgz'));
       fs.copyFileSync(path.join(REPO, 'desktop', 'input-monitor.js'), path.join(dir, 'desktop', 'input-monitor.js'));
       fs.cpSync(path.join(REPO, 'node_modules', 'uiohook-napi'), path.join(dir, 'node_modules', 'uiohook-napi'), { recursive: true });
       if (mutate) mutate(dir);
@@ -670,6 +670,7 @@ const scenarios = {
 };
 
 Object.assign(scenarios, require('./scenarios-w2b1.cjs').scenarios);
+Object.assign(scenarios, require('./scenarios-f21.cjs').scenarios);
 
 async function runScenario(name) {
   const fn = scenarios[name];
@@ -680,6 +681,7 @@ async function runScenario(name) {
 if (require.main === module) {
   const name = process.argv[2];
   runScenario(name).then(result => {
+    if (result === undefined) return; // 交由环境清理/自然退出接管（如 F21-exit-unconfirmed-marker）
     process.stdout.write('\n__W2B_RESULT__' + JSON.stringify(result) + '\n');
     process.exit(0);
   }).catch(err => {

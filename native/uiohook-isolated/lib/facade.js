@@ -68,7 +68,18 @@ function createFacade(addon, options) {
         if (fence < 0) throw new Error('handoff_failed');
         return;
       }
-      const gen = addon.start(onNativeEvent);
+      let gen;
+      try {
+        gen = addon.start(onNativeEvent);
+      } catch (err) {
+        // F2.1：启动未确认（线程已创建但停止/退出/join 失败）时，取得有代际身份的待清理代，
+        // 使 stop() 可用该代际号重试清理；未确认期间 start() 被阻止，旧代清理不影响新代。
+        if (typeof addon.pendingUnconfirmed === 'function') {
+          const pg = addon.pendingUnconfirmed();
+          if (typeof pg === 'number' && Number.isFinite(pg) && pg >= 0) pendingStopGen = pg;
+        }
+        throw err;
+      }
       activeGen = gen;
     },
     stop() {

@@ -30,6 +30,9 @@ const __obs = {
   subUnhang() { return addon.subUnhang(); },
   subReset() { return addon.subReset(); },
   subEmit(n) { return addon.subEmit(n); },
+  pendingUnconfirmed() { return typeof addon.pendingUnconfirmed === 'function' ? addon.pendingUnconfirmed() : -1; },
+  stopGen(gen) { return addon.stop(gen); },
+  subSetFailJoin(v) { return typeof addon.subSetFailJoin === 'function' ? addon.subSetFailJoin(v) : null; },
   currentGen() { return facade.uIOhook.currentGen(); },
   buildInfo() { return addon.buildInfo(); }
 };

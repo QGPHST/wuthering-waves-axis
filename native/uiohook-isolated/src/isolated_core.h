@@ -64,7 +64,7 @@ struct iso_gen {
   volatile LONG64 handoffFence;
   volatile LONG64 pendingSlots, highWaterSlots, slotReuses, capacityRejects;
   volatile LONG64 enqueueAfterClose; /* 关闭屏障生效后仍被提交入队的真实计数（应恒为 0） */
-  volatile LONG entryClosed, workerExited, tsfnFinalized, workerRunning, stopFailed;
+  volatile LONG entryClosed, workerExited, tsfnFinalized, workerRunning, stopFailed, startUnconfirmed;
   volatile LONG64 finalMissing;
   volatile LONG64 finalH, finalD;
   iso_slot_t* slots;
@@ -94,6 +94,7 @@ void iso_worker_push(iso_gen* g, LONG64 n);
 iso_gen* iso_create_and_start(napi_env env, napi_value js_cb, const char** err_msg);
 int iso_stop(iso_gen* g, const char** reason);
 double iso_handoff(iso_gen* g);
+double iso_pending_unconfirmed(void);
 void iso_cleanup_all(void);
 
 /* 工作线程调用：事件入口（gate 内原子完成屏障判定 + 票号/槽位分配 + TSFN 提交） */

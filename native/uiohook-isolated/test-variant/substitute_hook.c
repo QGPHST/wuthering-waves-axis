@@ -21,6 +21,7 @@ static int g_never_enabled = 0;
 static int g_start_delay_ms = 0;
 static int g_stop_requested = 0;
 static int g_running = 0;
+static int g_fail_join = 0;
 
 static void ensure_init(void) {
   if (!g_inited) {
@@ -82,6 +83,14 @@ int hook_run(void) {
     ev.type = EVENT_HOOK_DISABLED;
     g_dispatch(&ev);
   }
+  /* 仅测试：可选写出线程真实退出标记（用于验证 env cleanup 是否覆盖未确认启动线程） */
+  {
+    const char* marker = getenv("WWAXIS_SUBHOOK_MARKER");
+    if (marker && marker[0]) {
+      FILE* fp = fopen(marker, "w");
+      if (fp) { fputs("hook-thread-exited\n", fp); fclose(fp); }
+    }
+  }
   return 0;
 }
 
@@ -129,11 +138,21 @@ void subhook_set_start_delay_ms(int ms) {
   ensure_init();
   uv_mutex_lock(&g_m); g_start_delay_ms = ms < 0 ? 0 : ms; uv_mutex_unlock(&g_m);
 }
+void subhook_set_fail_join(int flag) {
+  ensure_init();
+  uv_mutex_lock(&g_m); g_fail_join = flag ? 1 : 0; uv_mutex_unlock(&g_m);
+}
+int subhook_should_fail_join(void) {
+  int v;
+  ensure_init();
+  uv_mutex_lock(&g_m); v = g_fail_join; uv_mutex_unlock(&g_m);
+  return v;
+}
 void subhook_reset(void) {
   ensure_init();
   uv_mutex_lock(&g_m);
   g_run_status = 0; g_stop_status = 0; g_stop_hangs = 0; g_emit_before_exit = 0;
-  g_never_enabled = 0; g_start_delay_ms = 0; g_stop_requested = 0;
+  g_never_enabled = 0; g_start_delay_ms = 0; g_stop_requested = 0; g_fail_join = 0;
   uv_cond_broadcast(&g_c);
   uv_mutex_unlock(&g_m);
 }

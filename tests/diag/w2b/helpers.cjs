@@ -9,10 +9,11 @@ const fs = require('node:fs');
 const Module = require('node:module');
 
 const REPO = path.resolve(__dirname, '..', '..', '..');
-const W2A_ROOT = process.env.WWAXIS_W2A_DIR ||
-  path.join(process.env.LOCALAPPDATA || '', 'WWAxis-W1', 'SprintBuild', '20261231T131750Z-ce6efad2-W2A');
-const W2A_MODULE = path.join(W2A_ROOT, 'repo', 'native', 'input-diag', 'index.js');
-const W2A_REPO = path.join(W2A_ROOT, 'repo');
+/* 历史修前基线（W2A）仅通过外部环境变量显式提供；仓库内不包含任何本机/内部路径。
+ * 未提供时 B-* 对照在运行器中记为 SKIP（不计入 PASS）。 */
+const W2A_ROOT = process.env.WWAXIS_W2A_DIR || '';
+const W2A_MODULE = W2A_ROOT ? path.join(W2A_ROOT, 'repo', 'native', 'input-diag', 'index.js') : '';
+const W2A_REPO = W2A_ROOT ? path.join(W2A_ROOT, 'repo') : '';
 
 function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
 
@@ -55,7 +56,7 @@ function loadWorkerCtrl() {
 }
 
 function loadW2A() {
-  if (!fs.existsSync(W2A_MODULE)) throw new Error('W2A baseline module missing: ' + W2A_MODULE);
+  if (!W2A_MODULE || !fs.existsSync(W2A_MODULE)) throw new Error('W2A baseline module not provided (set WWAXIS_W2A_DIR)');
   process.env.WWAXIS_INPUT_DIAG_MODE = 'A';
   delete require.cache[require.resolve(W2A_MODULE)];
   return require(W2A_MODULE);
@@ -158,6 +159,7 @@ function workerCtrlBackend() {
     subSetEmitBeforeExit(v) { return obs.subSetEmitBeforeExit(v); },
     subSetNeverEnabled(v) { return obs.subSetNeverEnabled(v); },
     subSetStartDelay(v) { return obs.subSetStartDelay(v); },
+    subSetFailJoin(v) { return obs.subSetFailJoin(v); },
     subUnhang() { return obs.subUnhang(); },
     subReset() { return obs.subReset(); }
   };

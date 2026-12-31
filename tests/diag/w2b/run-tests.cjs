@@ -16,10 +16,9 @@ const W2B1_ROOT = path.resolve(REPO, '..');
 const EVIDENCE_DIR = path.join(W2B1_ROOT, 'evidence');
 const REPORT_PATH = path.join(EVIDENCE_DIR, 'w2b1-tests-report.json');
 
-const W2A_MODULE = path.join(
-  process.env.WWAXIS_W2A_DIR || path.join(process.env.LOCALAPPDATA || '', 'WWAxis-W1', 'SprintBuild', '20261231T131750Z-ce6efad2-W2A'),
-  'repo', 'native', 'input-diag', 'index.js'
-);
+const W2A_MODULE = process.env.WWAXIS_W2A_DIR
+  ? path.join(process.env.WWAXIS_W2A_DIR, 'repo', 'native', 'input-diag', 'index.js')
+  : '';
 
 const SCENARIOS = [
   /* 原有 W2B 回归 */
@@ -34,6 +33,8 @@ const SCENARIOS = [
   'F4-reject-reasons', 'F4-duplicate-negative',
   'F5-handoff-paths', 'F5-handoff-negative', 'F5-handoff-stress',
   'F1-gen-stress-100',
+  /* R8-D F2.1 */
+  'F21-normal-control', 'F21-unconfirmed-stop-failure', 'F21-unconfirmed-wait-timeout', 'F21-unconfirmed-join-fail',
   /* 修前基线（仅本机存在 W2A 时执行；缺失时记 SKIP 且不计入 PASS） */
   'B-T1-positive', 'B-T2', 'B-T5', 'B-T7', 'B-T11', 'B-swap'
 ];
@@ -47,7 +48,10 @@ const TIMEOUTS = {
   'F2-join-failure': 40000,
   'F5-handoff-stress': 90000,
   'F1-gen-stress-100': 90000,
-  'T7-stress': 90000
+  'T7-stress': 90000,
+  'F21-unconfirmed-stop-failure': 30000,
+  'F21-unconfirmed-wait-timeout': 30000,
+  'F21-unconfirmed-join-fail': 30000
 };
 
 function runScenarioChild(name, timeoutMs) {
@@ -98,8 +102,10 @@ function runScenarioChild(name, timeoutMs) {
 function runSpecial(name, expected) {
   return new Promise(resolve => {
     const started = Date.now();
+    const childEnv = Object.assign({}, process.env);
+    if (expected.markerPath) childEnv.WWAXIS_SUBHOOK_MARKER = expected.markerPath;
     const child = spawn(process.execPath, [SCENARIO_SCRIPT, name], {
-      cwd: HERE, env: Object.assign({}, process.env), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
+      cwd: HERE, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true
     });
     let stdout = '';
     let stderr = '';
@@ -121,14 +127,19 @@ function runSpecial(name, expected) {
     child.on('close', (code, signal) => {
       clearTimeout(timer);
       let pass = false;
+      let markerOk = null;
+      if (expected.markerPath) {
+        markerOk = fs.existsSync(expected.markerPath) && fs.readFileSync(expected.markerPath, 'utf8').includes('hook-thread-exited');
+      }
       if (!timedOut && ready) {
         if (expected.killOnReady) pass = (Date.now() - killedAt) < 8000 && (code !== 0 || !!signal);
+        else if (expected.markerPath) pass = code === expected.exitCode && markerOk === true;
         else pass = code === expected.exitCode;
       }
       resolve({
         name, code, signal, ready, timedOut, durationMs: Date.now() - started,
         status: timedOut ? 'TIMEOUT' : (pass ? 'PASS' : (signal ? 'SIGNAL' : 'FAIL')),
-        exitCode: code, exitSignal: signal, pass, checksTotal: 1, checksPassed: pass ? 1 : 0,
+        exitCode: code, exitSignal: signal, pass, markerOk, checksTotal: 1, checksPassed: pass ? 1 : 0,
         stderrTail: stderr.trim().slice(-400)
       });
     });
@@ -138,7 +149,7 @@ function runSpecial(name, expected) {
 async function main() {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
   const startedAt = new Date().toISOString();
-  const hasW2A = fs.existsSync(W2A_MODULE);
+  const hasW2A = !!W2A_MODULE && fs.existsSync(W2A_MODULE);
   const results = [];
   for (const name of SCENARIOS) {
     if (name.startsWith('B-') && !hasW2A) {
@@ -160,6 +171,14 @@ async function main() {
   const killed = await runSpecial('T10-killed', { killOnReady: true });
   results.push(killed);
   console.log(`${killed.status} T10-killed  (exit=${killed.exitCode}, signal=${killed.exitSignal}, ${killed.durationMs}ms)`);
+  const markerPath = path.join(EVIDENCE_DIR, 'f21-hook-thread-exit.marker');
+  try { fs.rmSync(markerPath, { force: true }); } catch (e) { /* ignore */ }
+  const markerChild = await runSpecial('F21-exit-unconfirmed-marker', { exitCode: 0, markerPath });
+  results.push(markerChild);
+  console.log(`${markerChild.status} F21-exit-unconfirmed-marker  (exit=${markerChild.exitCode}, marker=${markerChild.markerOk}, ${markerChild.durationMs}ms)`);
+  const exit9 = await runSpecial('F21-exit-unconfirmed-unrecoverable', { exitCode: 9 });
+  results.push(exit9);
+  console.log(`${exit9.status} F21-exit-unconfirmed-unrecoverable  (exit=${exit9.exitCode}, ${exit9.durationMs}ms)`);
 
   const count = st => results.filter(r => r.status === st).length;
   const summary = {

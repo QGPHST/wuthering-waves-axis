@@ -399,6 +399,14 @@ iso_gen* iso_create_and_start(napi_env env, napi_value js_cb, const char** err_m
       *err_msg = "worker_start_failed";
     } else {
       InterlockedExchange(&g->stopFailed, 1);
+      InterlockedExchange(&g->startUnconfirmed, 1);
+      /* 释放 JS 投递通道（TSFN），避免未确认启动的线程句柄阻止事件循环自然退出，
+       * 从而保证进程退出时的 env cleanup 能覆盖并清理该线程；线程及同步原语仍保留。 */
+      if (g->tsfn != NULL) {
+        napi_threadsafe_function t = g->tsfn;
+        napi_release_threadsafe_function(t, napi_tsfn_release);
+        g->tsfn = NULL;
+      }
       *err_msg = "worker_start_unconfirmed";
     }
     return NULL;
@@ -425,6 +433,7 @@ int iso_stop(iso_gen* g, const char** reason) {
   g->workerStarted = 0;
   InterlockedExchange(&g->workerExited, 1);
   InterlockedExchange(&g->stopFailed, 0);
+  InterlockedExchange(&g->startUnconfirmed, 0);
   if (g->tsfn != NULL) {
     napi_threadsafe_function t = g->tsfn;
     napi_release_threadsafe_function(t, napi_tsfn_release);
@@ -448,11 +457,20 @@ double iso_handoff(iso_gen* g) {
   return (double)l64(&g->handoffFence);
 }
 
+/* 仅当存在未确认启动且尚未清理的活动代时返回其代际号，否则返回 -1。
+ * 供 JS 门面取得有代际身份的恢复入口（不允许无身份全局强停）。 */
+double iso_pending_unconfirmed(void) {
+  iso_gen* g = g_current;
+  if (g != NULL && l32(&g->startUnconfirmed) != 0) return (double)g->gen;
+  return -1;
+}
+
 void iso_cleanup_all(void) {
   iso_gen* g;
   AcquireSRWLockExclusive(&g_lock);
   for (g = g_gens; g != NULL; g = g->next) {
-    if (l32(&g->workerRunning) != 0 && g->workerStarted) {
+    /* 覆盖未完成启动线程：不依赖 workerStarted，只要线程可能存活或代仍标记运行即尝试清理 */
+    if (l32(&g->workerRunning) != 0 || g->worker.running || g->workerStarted) {
       AcquireSRWLockExclusive(&g->gate);
       InterlockedExchange(&g->entryClosed, 1);
       ReleaseSRWLockExclusive(&g->gate);
@@ -460,7 +478,16 @@ void iso_cleanup_all(void) {
         g->workerStarted = 0;
         InterlockedExchange(&g->workerExited, 1);
         InterlockedExchange(&g->workerRunning, 0);
+        InterlockedExchange(&g->stopFailed, 0);
+        InterlockedExchange(&g->startUnconfirmed, 0);
+        if (g->tsfn != NULL) {
+          napi_threadsafe_function t = g->tsfn;
+          napi_release_threadsafe_function(t, napi_tsfn_release);
+          g->tsfn = NULL;
+        }
+        if (g_current == g) g_current = NULL;
       }
+      /* 清理失败：保留线程与同步资源，不伪造 workerExited */
     }
   }
   ReleaseSRWLockExclusive(&g_lock);
@@ -508,6 +535,7 @@ napi_value iso_make_snapshot(napi_env env, iso_gen* g) {
   SET_NUM("workerRunning", l32(&g->workerRunning));
   SET_NUM("active", g_current == g ? 1 : 0);
   SET_NUM("stopFailed", l32(&g->stopFailed));
+  SET_NUM("startUnconfirmed", l32(&g->startUnconfirmed));
   SET_NUM("slotsAvailable", g->slots != NULL ? 1 : 0);
   SET_NUM("capacity", ISO_SLOT_COUNT);
   SET_NUM("pendingSlots", pending);

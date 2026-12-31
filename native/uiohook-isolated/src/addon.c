@@ -55,6 +55,13 @@ static napi_value StopFn(napi_env env, napi_callback_info info) {
   return out;
 }
 
+static napi_value PendingUnconfirmedFn(napi_env env, napi_callback_info info) {
+  napi_value out;
+  (void)info;
+  napi_create_double(env, iso_pending_unconfirmed(), &out);
+  return out;
+}
+
 static napi_value HandoffFn(napi_env env, napi_callback_info info) {
   size_t argc = 1;
   napi_value argv[1];
@@ -299,6 +306,8 @@ static napi_value SubSetStopHangsFn(napi_env env, napi_callback_info info) { ret
 static napi_value SubSetEmitBeforeExitFn(napi_env env, napi_callback_info info) { return SubSetIntFn(env, info, sub_wrap_emit_before); }
 static napi_value SubSetNeverEnabledFn(napi_env env, napi_callback_info info) { return SubSetIntFn(env, info, sub_wrap_never); }
 static napi_value SubSetStartDelayFn(napi_env env, napi_callback_info info) { return SubSetIntFn(env, info, sub_wrap_delay); }
+static void sub_wrap_fail_join(int v) { subhook_set_fail_join(v); }
+static napi_value SubSetFailJoinFn(napi_env env, napi_callback_info info) { return SubSetIntFn(env, info, sub_wrap_fail_join); }
 static napi_value SubUnhangFn(napi_env env, napi_callback_info info) {
   napi_value out; (void)info;
   subhook_unhang();
@@ -341,6 +350,7 @@ NAPI_MODULE_INIT() {
   EXPORT_FN("start", StartFn);
   EXPORT_FN("stop", StopFn);
   EXPORT_FN("handoff", HandoffFn);
+  EXPORT_FN("pendingUnconfirmed", PendingUnconfirmedFn);
   EXPORT_FN("buildInfo", BuildInfoFn);
 #ifdef ISO_TEST_VARIANT
   EXPORT_FN("push", PushFn);
@@ -363,6 +373,7 @@ NAPI_MODULE_INIT() {
   EXPORT_FN("subSetEmitBeforeExit", SubSetEmitBeforeExitFn);
   EXPORT_FN("subSetNeverEnabled", SubSetNeverEnabledFn);
   EXPORT_FN("subSetStartDelay", SubSetStartDelayFn);
+  EXPORT_FN("subSetFailJoin", SubSetFailJoinFn);
   EXPORT_FN("subUnhang", SubUnhangFn);
   EXPORT_FN("subReset", SubResetFn);
   EXPORT_FN("subEmit", SubEmitFn);

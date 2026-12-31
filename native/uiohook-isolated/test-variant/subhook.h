@@ -14,5 +14,7 @@ void subhook_set_never_enabled(int flag);
 void subhook_set_start_delay_ms(int ms);
 int subhook_emit(int n);
 void subhook_reset(void);
+void subhook_set_fail_join(int flag);
+int subhook_should_fail_join(void);
 
 #endif

@@ -1,9 +1,9 @@
-# uiohook-isolated（W2B 生产原生输入依赖，`uiohook-napi@1.5.5-wwaxis.2`）
+# uiohook-isolated（W2B 生产原生输入依赖，`uiohook-napi@1.5.5-wwaxis.3`）
 
 本目录是 WWAxis 1.1.0 生产使用的只读键鼠监听原生依赖：以 `uiohook-napi@1.5.5`
 的投递架构（`reference-addon.c` / `reference-worker.c` / `reference-binding.gyp` /
 `reference-index.js` 为原始参考副本）为基线，加入**原生周期（gen）隔离、入口关闭屏障、
-逐票终态结算与消费者交接栅栏**。通过本地 tarball `vendor/uiohook-napi-1.5.5-wwaxis.2.tgz`
+逐票终态结算与消费者交接栅栏**。通过本地 tarball `vendor/uiohook-napi-1.5.5-wwaxis.3.tgz`
 安装为 `node_modules/uiohook-napi`，替代原官方预编译包。
 
 ## 来源与许可
@@ -15,7 +15,7 @@
 
 ## 与官方 uiohook-napi@1.5.5 的差异
 
-| 维度 | 官方 1.5.5 | 本包 1.5.5-wwaxis.2 |
+| 维度 | 官方 1.5.5 | 本包 1.5.5-wwaxis.3 |
 | --- | --- | --- |
 | 运行标志/TSFN/线程状态 | 全局静态变量（`threadsafe_fn`、`is_worker_running`） | 每代 `iso_gen` 独立持有 TSFN、工作线程状态、逐票表与计数 |
 | 事件身份 | 无 | 每票 `ticket`（单调、入队前分配）+ 代 `gen`（52 位随机） |
@@ -29,7 +29,7 @@
 
 ## 构建与接入
 
-- 安装：`package.json` 的 `optionalDependencies` 指向 `file:vendor/uiohook-napi-1.5.5-wwaxis.2.tgz`；
+- 安装：`package.json` 的 `optionalDependencies` 指向 `file:vendor/uiohook-napi-1.5.5-wwaxis.3.tgz`；
   `npm ci` 解包后执行 `install-native.cjs`（仅 win32 调用 `node-gyp rebuild --release`；优先使用
   `npm_config_node_gyp`，离线可设 `npm_config_nodedir`）。electron-builder 构建时会经
   `@electron/rebuild` 针对 Electron 45 头文件重建（N-API 8 稳定 ABI）。
@@ -62,3 +62,8 @@
 - **worker 控制流安全（F2）**：`uiohook_worker_real.c` 检查 `hook_stop` 与 `uv_thread_join` 结果与超时；停止失败/join 未确认时不置 `workerExited`、不释放 TSFN/不销毁仍被线程使用的同步原语、保留 current 阻止新代启动；`stop` 可重试并在确认退出后完成恢复。`test-variant/substitute_hook.c` 以 libuiohook 符号替代方式验证同一份生产 worker 源码（不安装真实钩子）。
 - **消费者交接（F5）**：`handoff` 返回 -1（无活动代/已关闭/停止失败）、函数缺失、抛错均视为失败；`desktop/input-monitor.js` 交接失败时保留原消费者并报告 `handoff-failed`；`stop()` 无现役会话时也会调用后端幂等 stop 以支持停止失败后的重试恢复。
 - 生产导出与隔离要求不变：仅 `start/stop/handoff/buildInfo`；测试变体（`test-variant/` 合成线程 + `workerctrl-index.js` 替代 hook）不进入 tarball/正式包。
+
+## R8-D F2.1 补正
+
+- `worker_start_unconfirmed`：启动失败且线程退出未确认时保留 current 并标记 `startUnconfirmed`，新增原生导出 `pendingUnconfirmed()` 返回待清理代际号；JS 门面据此设置 `pendingStopGen`，`stop()` 以代际号重试清理，未确认期间阻止新启动；旧代清理请求（`stop(oldGen)`）不影响新代。
+- `iso_cleanup_all` 不再依赖 `workerStarted`，对未完成启动但仍可能存活的线程尝试 `hook_stop`/等待/join 清理；失败时保留资源不伪造 `workerExited`。

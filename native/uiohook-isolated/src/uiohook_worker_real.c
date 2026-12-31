@@ -17,6 +17,9 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <uiohook.h>
+#ifdef ISO_WORKERCTRL_TEST
+#include "subhook.h"
+#endif
 
 static iso_gen* volatile g_active_worker_gen = NULL;
 
@@ -139,7 +142,14 @@ int iso_worker_start(iso_gen* g) {
     g->worker.stop_status = hs;
     (void)done;
     if (wait_thread_done(g, ISO_WORKER_WAIT_MS) == 0) {
-      int jr = uv_thread_join(&g->worker.thread);
+      int jr;
+#ifdef ISO_WORKERCTRL_TEST
+      if (subhook_should_fail_join()) {
+        g->worker.join_status = -3;
+        return 2; /* 仅测试注入：模拟 join 失败，线程退出未确认 */
+      }
+#endif
+      jr = uv_thread_join(&g->worker.thread);
       g->worker.join_status = jr;
       if (jr == 0) {
         g->worker.running = 0;
@@ -167,6 +177,12 @@ int iso_worker_stop(iso_gen* g) {
     g->worker.join_status = -2;
     return 2; /* 线程未在超时内退出 */
   }
+#ifdef ISO_WORKERCTRL_TEST
+  if (subhook_should_fail_join()) {
+    g->worker.join_status = -3;
+    return 2; /* 仅测试注入：模拟 join 失败 */
+  }
+#endif
   jr = uv_thread_join(&g->worker.thread);
   g->worker.join_status = jr;
   if (jr != 0) return 2; /* join 失败：不得销毁仍被线程使用的资源 */
