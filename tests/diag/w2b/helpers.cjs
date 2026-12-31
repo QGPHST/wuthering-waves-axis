@@ -48,6 +48,12 @@ function loadW2B() {
   return require(entry);
 }
 
+function loadWorkerCtrl() {
+  const entry = path.join(REPO, 'native', 'uiohook-isolated', 'test-variant', 'workerctrl-index.js');
+  delete require.cache[require.resolve(entry)];
+  return require(entry);
+}
+
 function loadW2A() {
   if (!fs.existsSync(W2A_MODULE)) throw new Error('W2A baseline module missing: ' + W2A_MODULE);
   process.env.WWAXIS_INPUT_DIAG_MODE = 'A';
@@ -95,9 +101,9 @@ function verdict(snap) {
   if (snap.entryClosed !== 1) errors.push('entryClosed');
   if (snap.enqueueAfterClose !== 0) errors.push('enqueueAfterClose');
   if (snap.staleCrossGen !== 0) errors.push('staleCrossGen');
-  if (snap.R_tsfn_closing !== 0) errors.push('R_tsfn_closing');
-  if (snap.R_tsfn_error !== 0) errors.push('R_tsfn_error');
-  if (snap.R_overflow !== 0) errors.push('R_overflow');
+  /* R_* 为独立拒收分类（R 另计，不进入 E/H/D 合同）；仅校验终态一致性 */
+  if ((snap.pendingSlots || 0) !== 0) errors.push('pendingSlots');
+  if ((snap.stopFailed || 0) !== 0) errors.push('stopFailed');
   return { ok: errors.length === 0, errors };
 }
 
@@ -119,7 +125,41 @@ function w2bBackend() {
     stop() { u.stop(); },
     handoff() { return u.handoff(); },
     setDelay(gen, ms) { return obs.setDispatchDelay(gen, ms); },
-    failNextStart() { return obs.setNextStartFailure(true); }
+    failNextStart() { return obs.setNextStartFailure(true); },
+    slots(gen) { return obs.slots(gen); },
+    tickets(gen) { const used = obs.slotsUsed(gen); return used.map(x => (x.state === 1 ? 0 : 2)); },
+    slotsUsed(gen) { return obs.slotsUsed(gen); },
+    forceSettle(gen, slot, ticket, outcome, reason) { return obs.forceSettle(gen, slot, ticket, outcome, reason); },
+    setBarrierDisabled(gen, flag) { return obs.setBarrierDisabled(gen, flag); },
+    setHandoffDisabled(gen, flag) { return obs.setHandoffDisabled(gen, flag); },
+    setForceSubmitStatus(gen, code) { return obs.setForceSubmitStatus(gen, code); },
+    setFailNextAlloc(gen) { return obs.setFailNextAlloc(gen); }
+  };
+}
+
+/* worker-control 测试变体（与生产共用 uiohook_worker_real.c + isolated_core.c + facade） */
+function workerCtrlBackend() {
+  const mod = loadWorkerCtrl();
+  const u = mod.uIOhook;
+  const obs = mod.__obs;
+  return {
+    kind: 'workerctrl',
+    mod, u, obs,
+    start() { u.start(); return u.currentGen(); },
+    currentGen() { return u.currentGen(); },
+    snapshot(gen) { return gen == null ? null : obs.snapshot(gen); },
+    all() { return obs.all(); },
+    stop() { u.stop(); },
+    handoff() { return u.handoff(); },
+    emit(n) { return obs.subEmit(n); },
+    subSetNextRunStatus(v) { return obs.subSetNextRunStatus(v); },
+    subSetStopStatus(v) { return obs.subSetStopStatus(v); },
+    subSetStopHangs(v) { return obs.subSetStopHangs(v); },
+    subSetEmitBeforeExit(v) { return obs.subSetEmitBeforeExit(v); },
+    subSetNeverEnabled(v) { return obs.subSetNeverEnabled(v); },
+    subSetStartDelay(v) { return obs.subSetStartDelay(v); },
+    subUnhang() { return obs.subUnhang(); },
+    subReset() { return obs.subReset(); }
   };
 }
 
@@ -147,6 +187,6 @@ function w2aBackend() {
 
 module.exports = {
   REPO, W2A_ROOT, W2A_REPO, W2A_MODULE,
-  sleep, waitUntil, spinUntil, createChecks, loadW2B, loadW2A, loadMonitor, isTerminal, waitTerminal, verdict,
-  w2bBackend, w2aBackend
+  sleep, waitUntil, spinUntil, createChecks, loadW2B, loadWorkerCtrl, loadW2A, loadMonitor, isTerminal, waitTerminal, verdict,
+  w2bBackend, w2aBackend, workerCtrlBackend
 };

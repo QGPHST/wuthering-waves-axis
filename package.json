@@ -217,7 +217,7 @@
     ]
   },
   "optionalDependencies": {
-    "uiohook-napi": "file:vendor/uiohook-napi-1.5.5-wwaxis.1.tgz"
+    "uiohook-napi": "file:vendor/uiohook-napi-1.5.5-wwaxis.2.tgz"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",

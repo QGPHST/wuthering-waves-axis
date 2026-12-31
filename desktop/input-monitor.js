@@ -116,10 +116,12 @@ function status() {
   const running = !!active?.started;
   const reason = !ok ? 'module-unavailable' : !counts ? 'cleanup-unknown' :
     !running && counts.reserved.some(n => n >= LIMIT) ? 'cleanup-limit' :
-      running ? '' : failure === 'start-failed' ? failure : '';
+      failure === 'handoff-failed' ? 'handoff-failed' :
+        running ? '' : failure === 'start-failed' ? failure : '';
   const error = reason.startsWith('cleanup-') ? CLEANUP_ERROR :
     reason === 'module-unavailable' ? (loadError?.message || '原生模块未安装') :
-      reason === 'start-failed' ? (loadError?.message || '全局键鼠监听启动失败') : null;
+      reason === 'handoff-failed' ? '键鼠监听消费者交接失败，已保留原会话' :
+        reason === 'start-failed' ? (loadError?.message || '全局键鼠监听启动失败') : null;
   return {
     available: ok, running, canStart: ok && (running || !!counts &&
       !active && counts.reserved.every(n => n < LIMIT)),
@@ -239,14 +241,19 @@ function start(onEvent) {
   if (active) {
     if (!active.started) return false;
     // 同一原生代更换业务消费者：先建立原生交接栅栏（旧票由原生结算为 D(handoff)），
-    // 再切换消费者；栅栏失败时不交接并拒绝本次启动。
+    // 再切换消费者；函数缺失、抛错或返回 -1（不可交接）时一律拒绝交接，保留原消费者。
     try {
-      if (typeof b.uIOhook.handoff === 'function') b.uIOhook.handoff();
+      if (typeof b.uIOhook.handoff !== 'function') throw new Error('后端缺少交接栅栏');
+      const fence = b.uIOhook.handoff();
+      if (typeof fence !== 'number' || !Number.isFinite(fence) || fence < 0) {
+        throw new Error('交接栅栏拒绝（fence=' + String(fence) + '）');
+      }
     } catch (err) {
       console.warn('[input-monitor] 消费者交接失败:', err.message);
-      return refusal('start-failed');
+      return refusal('handoff-failed');
     }
     active.consume = onEvent;
+    failure = '';
     return true;
   }
   if (!prepareStart() || active) return false;
@@ -334,7 +341,16 @@ function detach(owner) {
 
 function stop() {
   const owner = active;
-  if (!owner) return sweepRetired(true);
+  if (!owner) {
+    // 无现役会话时仍允许向后端发起幂等 stop：若上次原生停止失败，这里用于重试恢复；
+    // 正常无待停止代时后端 stop 为空操作。
+    try {
+      if (backend && backend.uIOhook && typeof backend.uIOhook.stop === 'function') backend.uIOhook.stop();
+    } catch (err) {
+      console.warn('[input-monitor] 停止重试异常:', err.message);
+    }
+    return sweepRetired(true);
+  }
   active = null;
   try {
     if (owner.started) backend.uIOhook.stop();

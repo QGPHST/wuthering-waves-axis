@@ -491,7 +491,7 @@ const scenarios = {
       fs.copyFileSync(path.join(REPO, 'package.json'), path.join(dir, 'package.json'));
       fs.copyFileSync(path.join(REPO, 'package-lock.json'), path.join(dir, 'package-lock.json'));
       fs.copyFileSync(path.join(REPO, 'native', 'uiohook-isolated', 'expected-build.json'), path.join(dir, 'native', 'uiohook-isolated', 'expected-build.json'));
-      fs.copyFileSync(path.join(REPO, 'vendor', 'uiohook-napi-1.5.5-wwaxis.1.tgz'), path.join(dir, 'vendor', 'uiohook-napi-1.5.5-wwaxis.1.tgz'));
+      fs.copyFileSync(path.join(REPO, 'vendor', 'uiohook-napi-1.5.5-wwaxis.2.tgz'), path.join(dir, 'vendor', 'uiohook-napi-1.5.5-wwaxis.2.tgz'));
       fs.copyFileSync(path.join(REPO, 'desktop', 'input-monitor.js'), path.join(dir, 'desktop', 'input-monitor.js'));
       fs.cpSync(path.join(REPO, 'node_modules', 'uiohook-napi'), path.join(dir, 'node_modules', 'uiohook-napi'), { recursive: true });
       if (mutate) mutate(dir);
@@ -668,6 +668,8 @@ const scenarios = {
     return out('B-swap', 'w2a', checks, {}, { oldToB, evB: evB.length });
   }
 };
+
+Object.assign(scenarios, require('./scenarios-w2b1.cjs').scenarios);
 
 async function runScenario(name) {
   const fn = scenarios[name];

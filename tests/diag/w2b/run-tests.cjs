@@ -1,6 +1,9 @@
 'use strict';
-/* W2B 隔离测试总调度：每个场景独立 Node 子进程运行（含 T10 子进程退出/终止场景）。
- * 仅合成事件；不安装系统钩子、不做输入模拟。报告写入 <W2B>/evidence/w2b-tests-report.json */
+/* W2B.1 隔离测试总调度（F6 可信度修正）：
+ *  - 每个场景独立 Node 子进程；分类输出 executed / passed / failed / skipped / blocked / timeout / signal；
+ *  - SKIPPED 不计入 PASS；仅当 failed=blocked=timeout=signal=0 且 executed>0 时退出码 0；
+ *  - 保留每个场景真实退出码与信号；报告写入 <W2B1>/evidence/w2b-tests-report.json。
+ * 仅合成事件 / 替代 hook 符号；不安装系统钩子、不做输入模拟。 */
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,17 +12,43 @@ const { spawn } = require('node:child_process');
 const HERE = __dirname;
 const SCENARIO_SCRIPT = path.join(HERE, 'scenarios.cjs');
 const REPO = path.resolve(HERE, '..', '..', '..');
-const W2B_ROOT = path.resolve(REPO, '..');
-const EVIDENCE_DIR = path.join(W2B_ROOT, 'evidence');
-const REPORT_PATH = path.join(EVIDENCE_DIR, 'w2b-tests-report.json');
+const W2B1_ROOT = path.resolve(REPO, '..');
+const EVIDENCE_DIR = path.join(W2B1_ROOT, 'evidence');
+const REPORT_PATH = path.join(EVIDENCE_DIR, 'w2b1-tests-report.json');
+
+const W2A_MODULE = path.join(
+  process.env.WWAXIS_W2A_DIR || path.join(process.env.LOCALAPPDATA || '', 'WWAxis-W1', 'SprintBuild', '20261231T131750Z-ce6efad2-W2A'),
+  'repo', 'native', 'input-diag', 'index.js'
+);
 
 const SCENARIOS = [
+  /* 原有 W2B 回归 */
   'T0', 'T1', 'T2-rapid-reopen', 'T3-backlog', 'T3-inflight',
   'T4-d10', 'T5-stale', 'T6-repeat', 'T6-reentrant', 'T6-swap-consumer', 'T6-start-fail',
   'T7-stress', 'T8-timeout', 'T8-abnormal', 'T9-restart', 'T10-normal',
   'T11-monitor', 'T11-degrade-old-module', 'T11-degrade-missing', 'gate-controls',
+  /* W2B.1 F1–F5 与压力 */
+  'F1-boundaries', 'F1-capacity-exhaustion', 'F1-100k', 'F1-1M',
+  'F2-worker-normal', 'F2-start-failure', 'F2-start-delayed', 'F2-never-enabled', 'F2-stop-failure', 'F2-join-failure',
+  'F3-barrier-interleavings', 'F3-barrier-negative',
+  'F4-reject-reasons', 'F4-duplicate-negative',
+  'F5-handoff-paths', 'F5-handoff-negative', 'F5-handoff-stress',
+  'F1-gen-stress-100',
+  /* 修前基线（仅本机存在 W2A 时执行；缺失时记 SKIP 且不计入 PASS） */
   'B-T1-positive', 'B-T2', 'B-T5', 'B-T7', 'B-T11', 'B-swap'
 ];
+
+const TIMEOUTS = {
+  'F1-boundaries': 90000,
+  'F1-capacity-exhaustion': 90000,
+  'F1-100k': 90000,
+  'F1-1M': 300000,
+  'F2-never-enabled': 40000,
+  'F2-join-failure': 40000,
+  'F5-handoff-stress': 90000,
+  'F1-gen-stress-100': 90000,
+  'T7-stress': 90000
+};
 
 function runScenarioChild(name, timeoutMs) {
   return new Promise(resolve => {
@@ -33,7 +62,7 @@ function runScenarioChild(name, timeoutMs) {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; try { child.kill(); } catch (e) { /* ignore */ } }, timeoutMs || 30000);
+    const timer = setTimeout(() => { timedOut = true; try { child.kill(); } catch (e) { /* ignore */ } }, timeoutMs || 40000);
     child.stdout.on('data', d => { stdout += d.toString(); });
     child.stderr.on('data', d => { stderr += d.toString(); });
     child.on('close', (code, signal) => {
@@ -45,12 +74,22 @@ function runScenarioChild(name, timeoutMs) {
         try { result = JSON.parse(line); } catch (e) { result = null; }
       }
       const errorIdx = stdout.indexOf('__W2B_ERROR__');
+      const checks = result && Array.isArray(result.checks) ? result.checks : [];
+      const checksOk = !!result && checks.length > 0 && checks.every(c => c.pass);
+      let status = 'FAIL';
+      if (timedOut) status = 'TIMEOUT';
+      else if (signal) status = 'SIGNAL';
+      else if (code === 0 && checksOk) status = 'PASS';
+      else if (code === 0 && result && checks.length === 0) status = 'BLOCKED';
       resolve({
         name, code, signal, timedOut, durationMs: Date.now() - started,
+        status,
+        exitCode: code, exitSignal: signal,
         result,
         error: errorIdx >= 0 ? stdout.slice(errorIdx + '__W2B_ERROR__'.length).trim().slice(0, 2000) : null,
         stderrTail: stderr.trim().slice(-800),
-        pass: code === 0 && !timedOut && !!result && Array.isArray(result.checks) && result.checks.every(c => c.pass)
+        checksTotal: checks.length,
+        checksPassed: checks.filter(c => c.pass).length
       });
     });
   });
@@ -83,13 +122,15 @@ function runSpecial(name, expected) {
       clearTimeout(timer);
       let pass = false;
       if (!timedOut && ready) {
-        if (expected.killOnReady) {
-          pass = (Date.now() - killedAt) < 8000 && (code !== 0 || !!signal);
-        } else {
-          pass = code === expected.exitCode;
-        }
+        if (expected.killOnReady) pass = (Date.now() - killedAt) < 8000 && (code !== 0 || !!signal);
+        else pass = code === expected.exitCode;
       }
-      resolve({ name, code, signal, ready, timedOut, durationMs: Date.now() - started, pass, stderrTail: stderr.trim().slice(-400) });
+      resolve({
+        name, code, signal, ready, timedOut, durationMs: Date.now() - started,
+        status: timedOut ? 'TIMEOUT' : (pass ? 'PASS' : (signal ? 'SIGNAL' : 'FAIL')),
+        exitCode: code, exitSignal: signal, pass, checksTotal: 1, checksPassed: pass ? 1 : 0,
+        stderrTail: stderr.trim().slice(-400)
+      });
     });
   });
 }
@@ -97,41 +138,52 @@ function runSpecial(name, expected) {
 async function main() {
   fs.mkdirSync(EVIDENCE_DIR, { recursive: true });
   const startedAt = new Date().toISOString();
+  const hasW2A = fs.existsSync(W2A_MODULE);
   const results = [];
-  const w2aModule = path.join(process.env.WWAXIS_W2A_DIR || path.join(process.env.LOCALAPPDATA || '', 'WWAxis-W1', 'SprintBuild', '20261231T131750Z-ce6efad2-W2A'), 'repo', 'native', 'input-diag', 'index.js');
-  const hasW2ABaseline = fs.existsSync(w2aModule);
   for (const name of SCENARIOS) {
-    if (name.startsWith('B-') && !hasW2ABaseline) {
-      const skipped = { name, skipped: true, pass: true, note: 'W2A baseline module not present (skipped baseline comparison)', checks: [] };
-      results.push(skipped);
-      console.log(`SKIP ${name}  (W2A baseline not present)`);
+    if (name.startsWith('B-') && !hasW2A) {
+      results.push({
+        name, status: 'SKIP', skipped: true, note: 'W2A baseline module not present locally; historical red comparison not executed',
+        exitCode: null, exitSignal: null, checksTotal: 0, checksPassed: 0
+      });
+      console.log(`SKIP ${name}  (W2A baseline not present; not counted as PASS)`);
       continue;
     }
-    const r = await runScenarioChild(name, 40000);
+    const r = await runScenarioChild(name, TIMEOUTS[name]);
     results.push(r);
-    const checks = r.result && Array.isArray(r.result.checks) ? r.result.checks : [];
-    console.log(`${r.pass ? 'PASS' : 'FAIL'} ${name}  (checks ${checks.filter(c => c.pass).length}/${checks.length}, exit=${r.code}, ${r.durationMs}ms)` +
-      (r.pass ? '' : '  ' + (r.error || r.stderrTail || checks.filter(c => !c.pass).map(c => c.name + ': ' + c.detail).join(' | ')).split('\n').slice(0, 2).join(' | ')));
+    console.log(`${r.status} ${name}  (checks ${r.checksPassed}/${r.checksTotal}, exit=${r.exitCode}, signal=${r.exitSignal || '-'}, ${r.durationMs}ms)` +
+      (r.status === 'PASS' ? '' : '  ' + (r.error || r.stderrTail || (r.result && r.result.checks ? r.result.checks.filter(c => !c.pass).map(c => c.name + ': ' + c.detail).join(' | ') : '') || '').split('\n').slice(0, 2).join(' | ')));
   }
   const exitNoStop = await runSpecial('T10-exit-without-stop', { exitCode: 7 });
   results.push(exitNoStop);
-  console.log(`${exitNoStop.pass ? 'PASS' : 'FAIL'} T10-exit-without-stop  (exit=${exitNoStop.code}, ${exitNoStop.durationMs}ms)`);
+  console.log(`${exitNoStop.status} T10-exit-without-stop  (exit=${exitNoStop.exitCode}, ${exitNoStop.durationMs}ms)`);
   const killed = await runSpecial('T10-killed', { killOnReady: true });
   results.push(killed);
-  console.log(`${killed.pass ? 'PASS' : 'FAIL'} T10-killed  (exit=${killed.code}, signal=${killed.signal}, ${killed.durationMs}ms)`);
+  console.log(`${killed.status} T10-killed  (exit=${killed.exitCode}, signal=${killed.exitSignal}, ${killed.durationMs}ms)`);
 
+  const count = st => results.filter(r => r.status === st).length;
+  const summary = {
+    executed: results.filter(r => r.status !== 'SKIP').length,
+    passed: count('PASS'),
+    failed: count('FAIL'),
+    skipped: count('SKIP'),
+    blocked: count('BLOCKED'),
+    timeout: count('TIMEOUT'),
+    signal: count('SIGNAL')
+  };
   const report = {
-    kind: 'wwaxis-w2b-isolation-report',
+    kind: 'wwaxis-w2b1-isolation-report',
     startedAt, finishedAt: new Date().toISOString(),
     node: process.version, platform: process.platform, arch: process.arch,
+    w2aBaselinePresent: hasW2A,
+    summary,
     total: results.length,
-    passed: results.filter(r => r.pass).length,
-    failed: results.filter(r => !r.pass).map(r => r.name),
+    exitCode: (summary.failed || summary.blocked || summary.timeout || summary.signal) ? 1 : 0,
     scenarios: results
   };
   fs.writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2) + '\n', 'utf8');
-  console.log(`\nsummary: ${report.passed}/${report.total} passed; report=${REPORT_PATH}`);
-  process.exitCode = report.failed.length ? 1 : 0;
+  console.log(`\nsummary: executed=${summary.executed} passed=${summary.passed} failed=${summary.failed} skipped=${summary.skipped} blocked=${summary.blocked} timeout=${summary.timeout} signal=${summary.signal}; report=${REPORT_PATH}`);
+  process.exitCode = report.exitCode;
 }
 
 main().catch(err => { console.error('run-tests fatal:', err && err.stack || err); process.exitCode = 2; });

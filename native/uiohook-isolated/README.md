@@ -1,9 +1,9 @@
-# uiohook-isolated（W2B 生产原生输入依赖，`uiohook-napi@1.5.5-wwaxis.1`）
+# uiohook-isolated（W2B 生产原生输入依赖，`uiohook-napi@1.5.5-wwaxis.2`）
 
 本目录是 WWAxis 1.1.0 生产使用的只读键鼠监听原生依赖：以 `uiohook-napi@1.5.5`
 的投递架构（`reference-addon.c` / `reference-worker.c` / `reference-binding.gyp` /
 `reference-index.js` 为原始参考副本）为基线，加入**原生周期（gen）隔离、入口关闭屏障、
-逐票终态结算与消费者交接栅栏**。通过本地 tarball `vendor/uiohook-napi-1.5.5-wwaxis.1.tgz`
+逐票终态结算与消费者交接栅栏**。通过本地 tarball `vendor/uiohook-napi-1.5.5-wwaxis.2.tgz`
 安装为 `node_modules/uiohook-napi`，替代原官方预编译包。
 
 ## 来源与许可
@@ -15,7 +15,7 @@
 
 ## 与官方 uiohook-napi@1.5.5 的差异
 
-| 维度 | 官方 1.5.5 | 本包 1.5.5-wwaxis.1 |
+| 维度 | 官方 1.5.5 | 本包 1.5.5-wwaxis.2 |
 | --- | --- | --- |
 | 运行标志/TSFN/线程状态 | 全局静态变量（`threadsafe_fn`、`is_worker_running`） | 每代 `iso_gen` 独立持有 TSFN、工作线程状态、逐票表与计数 |
 | 事件身份 | 无 | 每票 `ticket`（单调、入队前分配）+ 代 `gen`（52 位随机） |
@@ -29,7 +29,7 @@
 
 ## 构建与接入
 
-- 安装：`package.json` 的 `optionalDependencies` 指向 `file:vendor/uiohook-napi-1.5.5-wwaxis.1.tgz`；
+- 安装：`package.json` 的 `optionalDependencies` 指向 `file:vendor/uiohook-napi-1.5.5-wwaxis.2.tgz`；
   `npm ci` 解包后执行 `install-native.cjs`（仅 win32 调用 `node-gyp rebuild --release`；优先使用
   `npm_config_node_gyp`，离线可设 `npm_config_nodedir`）。electron-builder 构建时会经
   `@electron/rebuild` 针对 Electron 45 头文件重建（N-API 8 稳定 ABI）。
@@ -53,3 +53,12 @@
 - 不得在测试之外调用真实钩子（真实输入验证仅在授权的隔离 Win11 现场阶段进行）；
 - 不得把 `test-variant/`、观测接口、合成事件入口或逐票明细加入生产构建/发行包；
 - 不得依赖手动修改 `node_modules` 或覆盖预编译二进制；必须经 tarball + 安装脚本从源码重建。
+
+## W2B.1 加固说明（本版本相对 1.5.5-wwaxis.1 的补正）
+
+- **累计票号与在途槽位分离（F1）**：`nextTicket` 单调累计永不复用（身份）；在途槽位池固定 `ISO_SLOT_COUNT=65536`，结算即释放并可安全复用（`slotReuses`/`highWaterSlots`/`pendingSlots` 可观测）；单代可累计处理百万级事件，仅真实槽位耗尽时拒收 `R_capacity` 并在释放后恢复。
+- **关闭屏障与提交原子化（F3）**：`iso_dispatch_event` 在每代 `gate` 排他区内完成「入口关闭判定 + 票号/槽位分配 + TSFN 提交」，`stop` 在同一 gate 内置位 `entryClosed`；`enqueueAfterClose` 为真实计数（正常恒 0，负向对照可触发）。
+- **结算一致性（F4）**：`E=H+D`，拒绝独立计 `R = R_after_close + R_tsfn_closing + R_tsfn_error + R_alloc_failed + R_capacity`；提交/分配失败回滚票号与槽位；逐票以槽位 ticket 身份核对 + CAS 结算，重复/错位只计 `duplicates`；`missing` 在 finalize 时按仍占用槽位计算。
+- **worker 控制流安全（F2）**：`uiohook_worker_real.c` 检查 `hook_stop` 与 `uv_thread_join` 结果与超时；停止失败/join 未确认时不置 `workerExited`、不释放 TSFN/不销毁仍被线程使用的同步原语、保留 current 阻止新代启动；`stop` 可重试并在确认退出后完成恢复。`test-variant/substitute_hook.c` 以 libuiohook 符号替代方式验证同一份生产 worker 源码（不安装真实钩子）。
+- **消费者交接（F5）**：`handoff` 返回 -1（无活动代/已关闭/停止失败）、函数缺失、抛错均视为失败；`desktop/input-monitor.js` 交接失败时保留原消费者并报告 `handoff-failed`；`stop()` 无现役会话时也会调用后端幂等 stop 以支持停止失败后的重试恢复。
+- 生产导出与隔离要求不变：仅 `start/stop/handoff/buildInfo`；测试变体（`test-variant/` 合成线程 + `workerctrl-index.js` 替代 hook）不进入 tarball/正式包。

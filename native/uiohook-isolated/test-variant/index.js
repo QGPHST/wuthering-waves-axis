@@ -14,9 +14,15 @@ const __obs = {
   push(gen, n) { return addon.push(gen, n); },
   snapshot(gen) { return addon.snapshot(gen); },
   all() { return addon.snapshotAll(); },
-  tickets(gen) { return addon.tickets(gen); },
+  slots(gen) { return addon.slots(gen); },
+  slotsUsed(gen) { return addon.slotsUsed(gen); },
+  forceSettle(gen, slot, ticket, outcome, reason) { return addon.forceSettle(gen, slot, ticket, outcome, reason); },
   setNextStartFailure(flag) { return addon.setNextStartFailure(!!flag); },
   setDispatchDelay(gen, ms) { return addon.setDispatchDelay(gen, ms); },
+  setBarrierDisabled(gen, flag) { return addon.setBarrierDisabled(gen, !!flag); },
+  setHandoffDisabled(gen, flag) { return addon.setHandoffDisabled(gen, !!flag); },
+  setForceSubmitStatus(gen, code) { return addon.setForceSubmitStatus(gen, code); },
+  setFailNextAlloc(gen) { return addon.setFailNextAlloc(gen); },
   currentGen() { return facade.uIOhook.currentGen(); },
   buildInfo() { return addon.buildInfo(); }
 };

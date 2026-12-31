@@ -1,14 +1,16 @@
 /* ============================================================
- * WWAxis uiohook-isolated 共享核心实现
+ * WWAxis uiohook-isolated 共享核心实现（W2B.1）
  *
- * 关键不变量：
- *  - 每代 iso_gen 独立拥有 TSFN、工作线程状态、逐票表与计数器；
- *  - 入口关闭屏障：iso_stop 先原子置 entryClosed，之后 dispatch 一律拒绝（R_after_close）；
- *  - 关闭后已接受但尚未交付的事件在旧代结算为 D(closed_gen)，绝不调用 JS；
- *  - 消费者交接屏障：iso_handoff 记录当前已分配票号栅栏，票号 < 栅栏的旧票结算为 D(handoff)；
- *  - 每票 CAS 0->1(H)/2(D) 恰好一次终态；重复结算只计 duplicates；
- *  - stop 在 JS 线程同步 join 工作线程并 release TSFN，不等待队列/finalize；
- *    finalize 由 Node 事件循环在队列排空后调用，记录终态并释放逐票表。
+ * 不变量：
+ *  - 累计票号 nextTicket 单调递增、永不复用；在途槽位池有界（ISO_SLOT_COUNT），
+ *    结算即释放槽位可安全复用（身份与容量分离）；
+ *  - dispatch 在 gate 排他区内原子完成「入口关闭判定 + 票号/槽位分配 + TSFN 提交」，
+ *    stop 在同一 gate 内置位 entryClosed，故关闭生效后不存在被接受入队的事件；
+ *    enqueueAfterClose 为真实计数（正常恒 0，负向对照可被触发）；
+ *  - 每票通过槽位 ticket 身份核对 + CAS 1->0 恰好结算一次（H 或 D+原因），
+ *    重复/错位结算只计 duplicates，不影响计数；
+ *  - stop 失败/join 未确认时不置 workerExited、不释放 TSFN/不销毁仍被线程使用的同步原语、
+ *    保留 current 阻止不安全新代启动；可重试 stop 完成恢复。
  * ============================================================ */
 #include "isolated_core.h"
 #include "napi_helpers.h"
@@ -16,6 +18,7 @@
 typedef struct iso_msg {
   iso_gen* gen;
   uint64_t ticket;
+  int slot;
   uiohook_event ev;
 } iso_msg;
 
@@ -51,12 +54,6 @@ iso_gen* iso_current(void) { return g_current; }
 int iso_retained_count(void) { return g_gen_count; }
 void iso_set_next_start_failure(int flag) { InterlockedExchange(&g_next_start_failure, flag ? 1 : 0); }
 
-int iso_ticket_state(iso_gen* g, uint64_t ticket) {
-  if (!g || ticket >= ISO_MAX_TICKETS) return -1;
-  if (g->tickets == NULL) return -1;
-  return (int)l32(&g->tickets[ticket]);
-}
-
 static void bump_d_reason(iso_gen* g, int reason) {
   switch (reason) {
     case ISO_D_REASON_CLOSED_GEN: InterlockedIncrement64(&g->D_closed_gen); break;
@@ -67,22 +64,50 @@ static void bump_d_reason(iso_gen* g, int reason) {
   }
 }
 
-/* 逐票唯一终态结算（CAS 0 -> outcome） */
-static int iso_settle(iso_gen* g, uint64_t ticket, int outcome, int reason) {
-  LONG prev;
-  if (!g || ticket >= ISO_MAX_TICKETS || g->tickets == NULL) return -1;
-  prev = InterlockedCompareExchange(&g->tickets[ticket], (LONG)outcome, 0);
-  if (prev == 0) {
-    if (outcome == 1) {
-      InterlockedIncrement64(&g->H);
-    } else {
-      InterlockedIncrement64(&g->D);
-      bump_d_reason(g, reason);
+/* 分配在途槽位（在 gate 排他区内由工作线程调用）。票号已先分配。 */
+static int alloc_slot(iso_gen* g, uint64_t ticket, int* slot_out) {
+  int n = ISO_SLOT_COUNT;
+  int i;
+  for (i = 0; i < n; i++) {
+    int idx = g->slotCursor;
+    g->slotCursor = (idx + 1) % n;
+    if (InterlockedCompareExchange(&g->slots[idx].state, 1, 0) == 0) {
+      g->slots[idx].ticket = (LONG64)ticket;
+      if (InterlockedCompareExchange(&g->slots[idx].used, 1, 0) == 0) {
+        /* 首次使用 */
+      } else {
+        InterlockedIncrement64(&g->slotReuses);
+      }
+      InterlockedIncrement64(&g->pendingSlots);
+      if (l64(&g->pendingSlots) > l64(&g->highWaterSlots)) {
+        InterlockedExchange64(&g->highWaterSlots, l64(&g->pendingSlots));
+      }
+      *slot_out = idx;
+      return 1;
     }
-    return 1;
   }
-  InterlockedIncrement64(&g->duplicates);
   return 0;
+}
+
+/* 逐票唯一终态结算：核对槽位 ticket 身份 + CAS state 1->0。 */
+static int iso_settle(iso_gen* g, int slot, uint64_t ticket, int outcome, int reason) {
+  if (!g || !g->slots || slot < 0 || slot >= ISO_SLOT_COUNT) return -1;
+  if ((uint64_t)l64(&g->slots[slot].ticket) != ticket) {
+    InterlockedIncrement64(&g->duplicates);
+    return 0;
+  }
+  if (InterlockedCompareExchange(&g->slots[slot].state, 0, 1) != 1) {
+    InterlockedIncrement64(&g->duplicates);
+    return 0;
+  }
+  InterlockedDecrement64(&g->pendingSlots);
+  if (outcome == 1) {
+    InterlockedIncrement64(&g->H);
+  } else {
+    InterlockedIncrement64(&g->D);
+    bump_d_reason(g, reason);
+  }
+  return 1;
 }
 
 static napi_value make_js_event(napi_env env, uiohook_event* ev) {
@@ -118,28 +143,23 @@ static napi_value make_js_event(napi_env env, uiohook_event* ev) {
 
 static void tsfn_finalize(napi_env env, void* finalize_data, void* finalize_hint) {
   iso_gen* g = (iso_gen*)finalize_data;
-  int64_t lim, i, missing = 0, h = 0, d = 0;
+  int64_t pending = 0;
+  int i;
   (void)env; (void)finalize_hint;
   if (!g) return;
-  if (g->tickets != NULL) {
-    lim = l64(&g->nextTicket);
-    if (lim > ISO_MAX_TICKETS) lim = ISO_MAX_TICKETS;
-    for (i = 0; i < lim; i++) {
-      LONG st = g->tickets[i];
-      if (st == 0) missing++;
-      else if (st == 1) h++;
-      else d++;
+  if (g->slots != NULL) {
+    for (i = 0; i < ISO_SLOT_COUNT; i++) {
+      if (l32(&g->slots[i].state) == 1) pending++;
     }
-    free((void*)g->tickets);
-    g->tickets = NULL;
-    InterlockedExchange64(&g->finalMissing, missing);
-    g->finalH = h;
-    g->finalD = d;
+    free(g->slots);
+    g->slots = NULL;
+    InterlockedExchange64(&g->finalMissing, pending);
+    g->finalH = l64(&g->H);
+    g->finalD = l64(&g->D);
   }
   InterlockedExchange(&g->tsfnFinalized, 1);
 }
 
-/* TSFN JS 线程回调：关闭后旧代票在此结算为 D(closed_gen)，不调用 JS；交接栅栏前的票结算 D(handoff)。 */
 static void iso_call_js(napi_env env, napi_value js_cb, void* context, void* data) {
   iso_msg* msg = (iso_msg*)data;
   iso_gen* g;
@@ -154,17 +174,23 @@ static void iso_call_js(napi_env env, napi_value js_cb, void* context, void* dat
   InterlockedDecrement64(&g->queueDepth);
 
   if (env == NULL || js_cb == NULL) {
-    iso_settle(g, msg->ticket, 2, ISO_D_REASON_ENV_NULL);
+    iso_settle(g, msg->slot, msg->ticket, 2, ISO_D_REASON_ENV_NULL);
     free(msg);
     return;
   }
-  if ((int64_t)msg->ticket < l64(&g->handoffFence)) {
-    iso_settle(g, msg->ticket, 2, ISO_D_REASON_HANDOFF);
-    free(msg);
-    return;
+#ifdef ISO_TEST_VARIANT
+  if (l32(&g->test_handoff_disabled) == 0) {
+#endif
+    if ((int64_t)msg->ticket < l64(&g->handoffFence)) {
+      iso_settle(g, msg->slot, msg->ticket, 2, ISO_D_REASON_HANDOFF);
+      free(msg);
+      return;
+    }
+#ifdef ISO_TEST_VARIANT
   }
+#endif
   if (l32(&g->entryClosed) != 0) {
-    iso_settle(g, msg->ticket, 2, ISO_D_REASON_CLOSED_GEN);
+    iso_settle(g, msg->slot, msg->ticket, 2, ISO_D_REASON_CLOSED_GEN);
     free(msg);
     return;
   }
@@ -192,11 +218,11 @@ static void iso_call_js(napi_env env, napi_value js_cb, void* context, void* dat
 
   if (failed) {
     InterlockedIncrement64(&g->jsErrors);
-    iso_settle(g, msg->ticket, 2, ISO_D_REASON_JS_REJECTED);
+    iso_settle(g, msg->slot, msg->ticket, 2, ISO_D_REASON_JS_REJECTED);
   } else if (!accepted) {
-    iso_settle(g, msg->ticket, 2, ISO_D_REASON_HANDOFF);
+    iso_settle(g, msg->slot, msg->ticket, 2, ISO_D_REASON_HANDOFF);
   } else {
-    iso_settle(g, msg->ticket, 1, 0);
+    iso_settle(g, msg->slot, msg->ticket, 1, 0);
   }
   {
     iso_gen* cur = g_current;
@@ -205,62 +231,91 @@ static void iso_call_js(napi_env env, napi_value js_cb, void* context, void* dat
   free(msg);
 }
 
+/* 事件入口：gate 内原子完成「关闭屏障判定 + 票号/槽位分配 + TSFN 提交」 */
 void iso_dispatch_event(iso_gen* g, uiohook_event* ev) {
   iso_msg* msg;
   int64_t t;
+  int slot = -1;
   napi_status status;
+  int barrierDisabled = 0;
 
   if (!g) return;
-  /* 入口关闭屏障：屏障后一律拒绝入队（R，不计入 E） */
-  if (l32(&g->entryClosed) != 0) {
+  AcquireSRWLockExclusive(&g->gate);
+#ifdef ISO_TEST_VARIANT
+  barrierDisabled = l32(&g->test_barrier_disabled) != 0;
+#endif
+  if (!barrierDisabled && l32(&g->entryClosed) != 0) {
     InterlockedIncrement64(&g->R_after_close);
     InterlockedIncrement64(&g->R);
+    ReleaseSRWLockExclusive(&g->gate);
     return;
   }
   if (g->tsfn == NULL) {
     InterlockedIncrement64(&g->R_after_close);
     InterlockedIncrement64(&g->R);
-    return;
-  }
-  if (l64(&g->nextTicket) >= ISO_MAX_TICKETS) {
-    InterlockedIncrement64(&g->R_overflow);
-    InterlockedIncrement64(&g->R);
+    ReleaseSRWLockExclusive(&g->gate);
     return;
   }
   t = InterlockedIncrement64(&g->nextTicket) - 1;
-  if (t >= ISO_MAX_TICKETS) {
+  if (!alloc_slot(g, (uint64_t)t, &slot)) {
     InterlockedDecrement64(&g->nextTicket);
-    InterlockedIncrement64(&g->R_overflow);
+    InterlockedIncrement64(&g->R_capacity);
+    InterlockedIncrement64(&g->capacityRejects);
     InterlockedIncrement64(&g->R);
+    ReleaseSRWLockExclusive(&g->gate);
     return;
   }
   msg = (iso_msg*)malloc(sizeof(iso_msg));
+#ifdef ISO_TEST_VARIANT
+  if (msg && InterlockedCompareExchange(&g->test_fail_next_alloc_active, 0, 1) == 1) {
+    free(msg);
+    msg = NULL;
+  }
+#endif
   if (!msg) {
+    InterlockedCompareExchange(&g->slots[slot].state, 0, 1);
+    InterlockedDecrement64(&g->pendingSlots);
     InterlockedDecrement64(&g->nextTicket);
-    InterlockedIncrement64(&g->R_overflow);
+    InterlockedIncrement64(&g->R_alloc_failed);
     InterlockedIncrement64(&g->R);
+    ReleaseSRWLockExclusive(&g->gate);
     return;
   }
   msg->gen = g;
   msg->ticket = (uint64_t)t;
+  msg->slot = slot;
   memcpy(&msg->ev, ev, sizeof(uiohook_event));
 
-  InterlockedIncrement64(&g->E);
   InterlockedIncrement64(&g->queueDepth);
+#ifdef ISO_TEST_VARIANT
+  {
+    LONG forced = InterlockedExchange(&g->test_force_submit_status, 0);
+    if (forced == 1) status = napi_closing;
+    else if (forced == 2) status = napi_invalid_arg;
+    else status = napi_call_threadsafe_function(g->tsfn, msg, napi_tsfn_nonblocking);
+  }
+#else
   status = napi_call_threadsafe_function(g->tsfn, msg, napi_tsfn_nonblocking);
-  if (status == napi_ok) return;
-
-  InterlockedDecrement64(&g->E);
+#endif
+  if (status == napi_ok) {
+    InterlockedIncrement64(&g->E);
+    /* 真实计数：若提交时入口已关闭（屏障失效的负向对照）则如实记录 */
+    if (l32(&g->entryClosed) != 0) InterlockedIncrement64(&g->enqueueAfterClose);
+    ReleaseSRWLockExclusive(&g->gate);
+    return;
+  }
   InterlockedDecrement64(&g->queueDepth);
   free(msg);
+  InterlockedCompareExchange(&g->slots[slot].state, 0, 1);
+  InterlockedDecrement64(&g->pendingSlots);
+  InterlockedDecrement64(&g->nextTicket);
   if (status == napi_closing) {
     InterlockedIncrement64(&g->R_tsfn_closing);
-    g->tsfn = NULL;
   } else {
     InterlockedIncrement64(&g->R_tsfn_error);
   }
   InterlockedIncrement64(&g->R);
-  iso_settle(g, (uint64_t)t, 2, ISO_D_REASON_OTHER);
+  ReleaseSRWLockExclusive(&g->gate);
 }
 
 static void evict_old_gens(void) {
@@ -290,22 +345,29 @@ iso_gen* iso_create_and_start(napi_env env, napi_value js_cb, const char** err_m
 
   AcquireSRWLockExclusive(&g_lock);
   if (g_current != NULL) {
+    const char* reason = l32(&g_current->stopFailed) != 0 ? "previous_stop_failed" : "already_running";
     ReleaseSRWLockExclusive(&g_lock);
-    *err_msg = "already_running";
+    *err_msg = reason;
+    return NULL;
+  }
+  if (InterlockedCompareExchange(&g_next_start_failure, 0, 1) == 1) {
+    ReleaseSRWLockExclusive(&g_lock);
+    *err_msg = "worker_start_failed";
     return NULL;
   }
   evict_old_gens();
   g = (iso_gen*)calloc(1, sizeof(iso_gen));
   if (!g) { ReleaseSRWLockExclusive(&g_lock); *err_msg = "out_of_memory"; return NULL; }
   g->gen = next_gen_id();
-  g->tickets = (volatile LONG*)calloc(ISO_MAX_TICKETS, sizeof(LONG));
-  if (!g->tickets) { free(g); ReleaseSRWLockExclusive(&g_lock); *err_msg = "out_of_memory"; return NULL; }
+  g->slots = (iso_slot_t*)calloc(ISO_SLOT_COUNT, sizeof(iso_slot_t));
+  if (!g->slots) { free(g); ReleaseSRWLockExclusive(&g_lock); *err_msg = "out_of_memory"; return NULL; }
+  InitializeSRWLock(&g->gate);
 
   napi_create_string_utf8(env, "WWAXIS_UIOHOOK_ISOLATED", NAPI_AUTO_LENGTH, &resource_name);
   status = napi_create_threadsafe_function(env, js_cb, NULL, resource_name, 0, 1,
     g, tsfn_finalize, NULL, iso_call_js, &g->tsfn);
   if (status != napi_ok) {
-    free((void*)g->tickets); free(g);
+    free(g->slots); free(g);
     ReleaseSRWLockExclusive(&g_lock);
     *err_msg = "tsfn_create_failed";
     return NULL;
@@ -320,18 +382,25 @@ iso_gen* iso_create_and_start(napi_env env, napi_value js_cb, const char** err_m
 
   ws = iso_worker_start(g);
   if (ws != 0) {
-    /* 启动失败回滚：立即关闭入口、释放 TSFN；gen 保留至 finalize 后由环形淘汰 */
+    /* 启动失败回滚：入口关闭；若工作线程尚未确认退出则保留资源并标记 stopFailed 阻止不安全重开 */
+    AcquireSRWLockExclusive(&g->gate);
     InterlockedExchange(&g->entryClosed, 1);
-    InterlockedExchange(&g->workerRunning, 0);
-    AcquireSRWLockExclusive(&g_lock);
-    if (g_current == g) g_current = NULL;
-    ReleaseSRWLockExclusive(&g_lock);
-    if (g->tsfn != NULL) {
-      napi_threadsafe_function t = g->tsfn;
-      napi_release_threadsafe_function(t, napi_tsfn_release);
-      g->tsfn = NULL;
+    ReleaseSRWLockExclusive(&g->gate);
+    if (ws == 1) {
+      InterlockedExchange(&g->workerRunning, 0);
+      AcquireSRWLockExclusive(&g_lock);
+      if (g_current == g) g_current = NULL;
+      ReleaseSRWLockExclusive(&g_lock);
+      if (g->tsfn != NULL) {
+        napi_threadsafe_function t = g->tsfn;
+        napi_release_threadsafe_function(t, napi_tsfn_release);
+        g->tsfn = NULL;
+      }
+      *err_msg = "worker_start_failed";
+    } else {
+      InterlockedExchange(&g->stopFailed, 1);
+      *err_msg = "worker_start_unconfirmed";
     }
-    *err_msg = "worker_start_failed";
     return NULL;
   }
   g->workerStarted = 1;
@@ -339,15 +408,23 @@ iso_gen* iso_create_and_start(napi_env env, napi_value js_cb, const char** err_m
 }
 
 int iso_stop(iso_gen* g, const char** reason) {
+  int wr;
   if (!g) { *reason = "unknown_gen"; return 0; }
   if (l32(&g->workerRunning) == 0) { *reason = "not_running"; return 0; }
-  /* 先置入口关闭屏障，再停止并 join 工作线程 */
+  /* 入口关闭屏障与 dispatch 提交在同一 gate 内序列化 */
+  AcquireSRWLockExclusive(&g->gate);
   InterlockedExchange(&g->entryClosed, 1);
-  if (g->workerStarted) {
-    iso_worker_stop(g);
-    g->workerStarted = 0;
+  ReleaseSRWLockExclusive(&g->gate);
+
+  wr = iso_worker_stop(g);
+  if (wr != 0) {
+    InterlockedExchange(&g->stopFailed, 1);
+    *reason = (wr == 1) ? "stop_failed" : "join_failed";
+    return 0;
   }
+  g->workerStarted = 0;
   InterlockedExchange(&g->workerExited, 1);
+  InterlockedExchange(&g->stopFailed, 0);
   if (g->tsfn != NULL) {
     napi_threadsafe_function t = g->tsfn;
     napi_release_threadsafe_function(t, napi_tsfn_release);
@@ -362,7 +439,8 @@ int iso_stop(iso_gen* g, const char** reason) {
 
 double iso_handoff(iso_gen* g) {
   int64_t fence;
-  if (!g || l32(&g->workerRunning) == 0) return -1;
+  if (!g) return -1;
+  if (l32(&g->workerRunning) == 0 || l32(&g->entryClosed) != 0) return -1;
   fence = l64(&g->nextTicket);
   if (fence > l64(&g->handoffFence)) {
     InterlockedExchange64(&g->handoffFence, fence);
@@ -375,15 +453,13 @@ void iso_cleanup_all(void) {
   AcquireSRWLockExclusive(&g_lock);
   for (g = g_gens; g != NULL; g = g->next) {
     if (l32(&g->workerRunning) != 0 && g->workerStarted) {
+      AcquireSRWLockExclusive(&g->gate);
       InterlockedExchange(&g->entryClosed, 1);
-      iso_worker_stop(g);
-      g->workerStarted = 0;
-      InterlockedExchange(&g->workerExited, 1);
-      InterlockedExchange(&g->workerRunning, 0);
-      if (g->tsfn != NULL) {
-        napi_threadsafe_function t = g->tsfn;
-        napi_release_threadsafe_function(t, napi_tsfn_release);
-        g->tsfn = NULL;
+      ReleaseSRWLockExclusive(&g->gate);
+      if (iso_worker_stop(g) == 0) {
+        g->workerStarted = 0;
+        InterlockedExchange(&g->workerExited, 1);
+        InterlockedExchange(&g->workerRunning, 0);
       }
     }
   }
@@ -392,21 +468,14 @@ void iso_cleanup_all(void) {
 
 napi_value iso_make_snapshot(napi_env env, iso_gen* g) {
   napi_value obj, v;
-  int64_t missing = 0, h = 0, d = 0, lim, i;
+  int64_t missing = 0, pending = 0;
   if (!g) { napi_get_null(env, &obj); return obj; }
   napi_create_object(env, &obj);
 #define SET_NUM(name, val) do { napi_create_double(env, (double)(val), &v); napi_set_named_property(env, obj, name, v); } while (0)
-  if (g->tickets != NULL) {
-    lim = l64(&g->nextTicket);
-    if (lim > ISO_MAX_TICKETS) lim = ISO_MAX_TICKETS;
-    for (i = 0; i < lim; i++) {
-      LONG st = g->tickets[i];
-      if (st == 0) missing++; else if (st == 1) h++; else d++;
-    }
+  if (g->slots != NULL) {
+    pending = l64(&g->pendingSlots);
   } else {
     missing = l64(&g->finalMissing);
-    h = g->finalH;
-    d = g->finalD;
   }
   SET_NUM("gen", (double)g->gen);
   SET_NUM("E", l64(&g->E));
@@ -416,7 +485,8 @@ napi_value iso_make_snapshot(napi_env env, iso_gen* g) {
   SET_NUM("R_after_close", l64(&g->R_after_close));
   SET_NUM("R_tsfn_closing", l64(&g->R_tsfn_closing));
   SET_NUM("R_tsfn_error", l64(&g->R_tsfn_error));
-  SET_NUM("R_overflow", l64(&g->R_overflow));
+  SET_NUM("R_alloc_failed", l64(&g->R_alloc_failed));
+  SET_NUM("R_capacity", l64(&g->R_capacity));
   SET_NUM("D_closed_gen", l64(&g->D_closed_gen));
   SET_NUM("D_handoff", l64(&g->D_handoff));
   SET_NUM("D_js_rejected", l64(&g->D_js_rejected));
@@ -425,10 +495,9 @@ napi_value iso_make_snapshot(napi_env env, iso_gen* g) {
   SET_NUM("queueDepth", l64(&g->queueDepth));
   SET_NUM("inFlight", l64(&g->inFlight));
   SET_NUM("duplicates", l64(&g->duplicates));
-  SET_NUM("enqueueAfterClose", 0); /* 入口屏障在入队前原子判定，结构上不存在关闭后被接受的事件 */
   SET_NUM("missing", missing);
-  SET_NUM("settledH", h);
-  SET_NUM("settledD", d);
+  SET_NUM("settledH", l64(&g->H));
+  SET_NUM("settledD", l64(&g->D));
   SET_NUM("jsErrors", l64(&g->jsErrors));
   SET_NUM("staleCrossGen", l64(&g->staleCrossGen));
   SET_NUM("nextTicket", l64(&g->nextTicket));
@@ -438,24 +507,65 @@ napi_value iso_make_snapshot(napi_env env, iso_gen* g) {
   SET_NUM("tsfnFinalized", l32(&g->tsfnFinalized));
   SET_NUM("workerRunning", l32(&g->workerRunning));
   SET_NUM("active", g_current == g ? 1 : 0);
-  SET_NUM("ticketsAvailable", g->tickets != NULL ? 1 : 0);
+  SET_NUM("stopFailed", l32(&g->stopFailed));
+  SET_NUM("slotsAvailable", g->slots != NULL ? 1 : 0);
+  SET_NUM("capacity", ISO_SLOT_COUNT);
+  SET_NUM("pendingSlots", pending);
+  SET_NUM("highWaterSlots", l64(&g->highWaterSlots));
+  SET_NUM("slotReuses", l64(&g->slotReuses));
+  SET_NUM("capacityRejects", l64(&g->capacityRejects));
+  SET_NUM("enqueueAfterClose", l64(&g->enqueueAfterClose));
+  SET_NUM("workerEnabled", g->worker.enabled);
+  SET_NUM("workerDisabled", g->worker.disabled);
+  SET_NUM("workerThreadDone", g->worker.thread_done);
+  SET_NUM("workerThreadStatus", g->worker.thread_status);
+  SET_NUM("workerStopStatus", g->worker.stop_status);
+  SET_NUM("workerJoinStatus", g->worker.join_status);
+  SET_NUM("retainedGens", g_gen_count);
 #undef SET_NUM
   return obj;
 }
 
-napi_value iso_make_tickets(napi_env env, iso_gen* g) {
-  napi_value arr, v;
-  int64_t lim, i;
+napi_value iso_make_slots(napi_env env, iso_gen* g) {
+  napi_value arr, item, v;
+  uint32_t idx = 0;
+  int i;
   napi_create_array(env, &arr);
-  if (!g || g->tickets == NULL) return arr;
-  lim = l64(&g->nextTicket);
-  if (lim > ISO_MAX_TICKETS) lim = ISO_MAX_TICKETS;
-  for (i = 0; i < lim; i++) {
-    napi_create_uint32(env, (uint32_t)g->tickets[i], &v);
-    napi_set_element(env, arr, (uint32_t)i, v);
+  if (!g || g->slots == NULL) return arr;
+  for (i = 0; i < ISO_SLOT_COUNT; i++) {
+    if (l32(&g->slots[i].state) != 1) continue;
+    napi_create_object(env, &item);
+    napi_create_uint32(env, (uint32_t)i, &v); napi_set_named_property(env, item, "slot", v);
+    napi_create_double(env, (double)l64(&g->slots[i].ticket), &v); napi_set_named_property(env, item, "ticket", v);
+    napi_set_element(env, arr, idx++, item);
+    if (idx >= 4096) break; /* 观测上限，避免大积压时构造超大数组 */
   }
   return arr;
 }
+
+#ifdef ISO_TEST_VARIANT
+int iso_test_force_settle(iso_gen* g, int slot, uint64_t ticket, int outcome, int reason) {
+  return iso_settle(g, slot, ticket, outcome, reason);
+}
+
+napi_value iso_make_slots_used(napi_env env, iso_gen* g) {
+  napi_value arr, item, v;
+  uint32_t idx = 0;
+  int i;
+  napi_create_array(env, &arr);
+  if (!g || g->slots == NULL) return arr;
+  for (i = 0; i < ISO_SLOT_COUNT; i++) {
+    if (l32(&g->slots[i].used) == 0) continue;
+    napi_create_object(env, &item);
+    napi_create_uint32(env, (uint32_t)i, &v); napi_set_named_property(env, item, "slot", v);
+    napi_create_double(env, (double)l64(&g->slots[i].ticket), &v); napi_set_named_property(env, item, "ticket", v);
+    napi_create_uint32(env, (uint32_t)l32(&g->slots[i].state), &v); napi_set_named_property(env, item, "state", v);
+    napi_set_element(env, arr, idx++, item);
+    if (idx >= 4096) break;
+  }
+  return arr;
+}
+#endif
 
 napi_value iso_make_all_snapshots(napi_env env) {
   napi_value arr, snap;
