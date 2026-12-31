@@ -125,7 +125,102 @@ check('完成页包含队列点击保护', nsh.includes('$fedFinishTick') && nsh
 
 // 真实进度：不得写死进度 / 不发送 PBM_SETPOS
 check('安装器脚本不发送 PBM_SETPOS / 不写死进度', !/0x0402/.test(nsh) && !/0x0406/.test(nsh));
-check('百分比由原生进度条位置换算', nsh.includes('SendMessage $fedInstProgress 0x0408 0 0 $fedTickPos') && nsh.includes('IntOp $fedTickPct $fedTickPct / 30000'));
+// Native 1004 can be written by multiple installation mechanisms, so an
+// arbitrary position does not establish a reliable global completion ratio.
+// Keep the real control and report only the known phase.
+const phaseTick = nsh.match(/Function FedInstTick\s([\s\S]*?)FunctionEnd/)?.[1] ?? '';
+const phaseShow = nsh.match(/Function FedInstShow\s([\s\S]*?)FunctionEnd/)?.[1] ?? '';
+const phaseLeave = nsh.match(/Function FedInstLeave\s([\s\S]*?)FunctionEnd/)?.[1] ?? '';
+const fileHook = nsh.match(/!macro customFiles_x64\s([\s\S]*?)!macroend/)?.[1] ?? '';
+const finishPage = nsh.match(/Function FedFinishCreate\s([\s\S]*?)FunctionEnd/)?.[1] ?? '';
+const linesOf = body => body.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith(';'));
+const containsLine = (body, line) => linesOf(body).includes(line);
+const count = (body, pattern) => (body.match(pattern) ?? []).length;
+check('没有可信整体百分比时原生1004保留且不由回调读取猜算',
+  !/\b(?:0x040[789]|PBM_GETPOS|PBM_GETRANGE)\b/.test(phaseTick) &&
+  !/\bIntOp\b/.test(phaseTick) &&
+  !/(?:IntOp|SendMessage)\s+\$fedInstProgress\s+(?:0x040[23657A]|[0-9]+)\b/i.test(nsh));
+check('活动页标题明确非总进度，阶段文案中英文齐备',
+  containsLine(phaseShow, '!insertmacro FED_TEXT $fedTmpText "安装活动（非总进度）" "Activity (not total)"') &&
+  containsLine(phaseShow, '!insertmacro FED_TEXT $fedTextActive "进行中" "Active"') &&
+  containsLine(phaseShow, '!insertmacro FED_TEXT $fedTextFinal "收尾" "Final"') &&
+  containsLine(phaseShow, 'StrCpy $fedTmpText $fedTextActive') &&
+  !/"[^"\r\n]*\d+%[^"\r\n]*"/.test(phaseShow + '\n' + phaseTick));
+check('原生活动只做样式与裁剪，状态保留模板的真实事件输出',
+  phaseShow.includes('GetDlgItem $fedInstProgress $fedInstDialog 1004') &&
+  phaseShow.includes('SetWindowRgn(p $fedInstProgress') &&
+  phaseShow.includes('GetDlgItem $fedInstStatus $fedInstDialog 1006') &&
+  phaseShow.includes('GetDlgItem $fedInstLog $fedInstDialog 1016') &&
+  !/\bSendMessage\s+\$fedInstStatus\b/.test(phaseTick));
+check('收尾阶段只从模板解包返回后的文件钩子产生',
+  count(nsh, /^\s*StrCpy \$fedInstPhase "finalizing"\s*$/gm) === 1 &&
+  containsLine(fileHook, 'StrCpy $fedInstPhase "finalizing"') &&
+  containsLine(fileHook, 'DetailPrint "$fedTmpText"') &&
+  count(nsh, /^\s*StrCpy \$fedInstPhase\b/gm) === 3 &&
+  [phaseShow, phaseLeave].every(body => count(body, /^\s*StrCpy \$fedInstPhase\b/gm) === 1));
+check('4206动态文本使用专属不透明背景及保留布局',
+  /CreateWindowExW\(i 0, w "Static", w "\$fedTmpText", i 0x54000202,[^\r\n]*?i 4206, p 0, p 0\) p\.R9'[\r\n]+\s*StrCpy \$fedPct \$R9[\r\n]+\s*SetCtlColors \$fedPct 0x88F2EC 0x0E163A/.test(phaseShow) &&
+  containsLine(phaseShow, '!insertmacro FED_SCALE4 900 193 73 27') &&
+  containsLine(phaseShow, '!insertmacro FED_APPLY_FONT $fedPct $fedFontPct') &&
+  /!insertmacro FED_FONT \$fedFontPct "Consolas" 18 700/.test(nsh) &&
+  !/SetCtlColors\s+\$fedPct[^\r\n]*transparent/i.test(nsh));
+check('无未经证明的百分比，包括100%；既有完成页和启动入口不被活动阶段调用',
+  !linesOf(nsh).some(line => /"[^"\r\n]*\d+%[^"\r\n]*"/.test(line)) &&
+  containsLine(finishPage, '!insertmacro FED_TEXT $fedTmpText "安装完成" "Installation Complete"') &&
+  containsLine(finishPage, '!insertmacro FED_TEXT $fedTmpText "准备就绪，开始编排你的第一条轴。" "Ready to plan your first rotation."') &&
+  !/(?:\bCall|\bGoto)\s+FedFinishCreate\b/.test(phaseTick + '\n' + phaseShow + '\n' + fileHook) &&
+  !/\b(?:Quit|Abort|SetErrorLevel)\b/.test(fileHook) &&
+  /!macro customFinishPage\s+Page custom FedFinishCreate FedFinishLeave\s+!macroend/.test(nsh));
+check('入页重置活动状态，离页销毁定时器并清理，不留下回调状态',
+  ['StrCpy $fedInstPhase "active"', 'StrCpy $fedInstPhaseShown "active"'].every(line => containsLine(phaseShow, line)) &&
+  ['StrCpy $fedInstPhase ""', 'StrCpy $fedInstPhaseShown ""'].every(line => containsLine(phaseLeave, line)) &&
+  containsLine(phaseShow, '${StdUtils.TimerCreate} $fedTimerId FedInstTick 100') &&
+  /\${StdUtils\.TimerDestroy\} \$fedTmpText \$fedTimerId[\r\n]+\s*StrCpy \$fedTimerId ""/.test(phaseLeave) &&
+  /!define MUI_PAGE_CUSTOMFUNCTION_LEAVE FedInstLeave/.test(nsh));
+
+// Interpret only the actual phase branch with synthetic WM_SETTEXT outcomes.
+// This tests phase transition/dedup/retry control flow, not NSIS rendering.
+function probeStage(phase, shown, writeResult) {
+  const lines = linesOf(phaseTick.split('fed_tick_phase:')[1] ?? '');
+  const labels = new Map(lines.flatMap((line, index) => line.endsWith(':') ? [[line.slice(0, -1), index]] : []));
+  const vars = new Map([['$fedInstPhase', phase], ['$fedInstPhaseShown', shown], ['$fedTextFinal', 'Final']]);
+  const value = token => token?.startsWith('$') ? vars.get(token) : token?.replace(/^"|"$/g, '');
+  let writes = 0, pc = 0;
+  for (let limit = 0; limit < 25 && pc < lines.length; limit++, pc++) {
+    const line = lines[pc];
+    if (line.endsWith(':')) continue;
+    if (line === 'Return') return [writes, vars.get('$fedInstPhaseShown')];
+    const [op, a, b, yes, no] = line.split(/\s+/);
+    if (op === 'StrCmp') {
+      const target = value(a) === value(b) ? yes : no;
+      if (!target || target === '0') continue;
+      if (!labels.has(target)) throw Error('unexpected branch');
+      pc = labels.get(target) - 1;
+    } else if (op === 'StrCpy') {
+      vars.set(a, value(b));
+    } else if (line === 'SendMessage $fedPct ${WM_SETTEXT} 0 "STR:$fedTickText" $fedTickState') {
+      if (vars.get('$fedTickText') !== 'Final') throw Error('unexpected label text');
+      writes++;
+      vars.set('$fedTickState', String(writeResult));
+    } else {
+      throw Error('unexpected instruction: ' + line);
+    }
+  }
+  throw Error('callback failed to return');
+}
+for (const [label, phase, shown, result, expected] of [
+  ['初始活动不重绘', 'active', 'active', 1, [0, 'active']],
+  ['真实阶段转换', 'finalizing', 'active', 1, [1, 'finalizing']],
+  ['转换消息失败保留先前状态', 'finalizing', 'active', 0, [1, 'active']],
+  ['已显示收尾不重绘', 'finalizing', 'finalizing', 1, [0, 'finalizing']],
+  ['未知阶段不误显示收尾', 'unknown', 'active', 1, [0, 'active']],
+  ['离页状态不写入', '', '', 1, [0, '']]
+]) {
+  let actual; let ok = false;
+  try { actual = probeStage(phase, shown, result); ok = JSON.stringify(actual) === JSON.stringify(expected); }
+  catch (error) { actual = error.message; }
+  check('真实阶段回调：' + label, ok, '实际 ' + JSON.stringify(actual) + '，期望 ' + JSON.stringify(expected));
+}
 check('进度页复用原生 instfiles 控件 1004/1006/1016', ['1004', '1006', '1016'].every((id) => nsh.includes(`GetDlgItem $fedInst${id === '1004' ? 'Progress' : id === '1006' ? 'Status' : 'Log'} $fedInstDialog ${id}`)));
 check('详情列表默认收起且可由原生复选框切换', nsh.includes('ShowWindow(p $fedInstLog, i 0)') && nsh.includes('BM_GETCHECK') && nsh.includes('0x54011F83'));
 

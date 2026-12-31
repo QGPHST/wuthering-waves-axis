@@ -89,8 +89,10 @@ Var fedDetailsOpen
 Var fedTextShow
 Var fedTextHide
 Var fedTickState
-Var fedTickPos
-Var fedTickPct
+Var fedInstPhase
+Var fedInstPhaseShown
+Var fedTextActive
+Var fedTextFinal
 Var fedTickText
 Var fedFinishTick
 Var fedLaunched
@@ -411,7 +413,7 @@ Function FedCreateFonts
   !insertmacro FED_FONT $fedFontLink "$fedTmpText" 14 400
   !insertmacro FED_FONT $fedFontButton "$fedTmpText" 19 700
   !insertmacro FED_FONT $fedFontVersion "Consolas" 11 700
-  !insertmacro FED_FONT $fedFontPct "Consolas" 23 700
+  !insertmacro FED_FONT $fedFontPct "Consolas" 18 700
 FunctionEnd
 
 ; 将当前语言的文字绘入独立的斜角位图，返回 HBITMAP 到 $R8。
@@ -956,6 +958,10 @@ Function FedInstShow
   StrCpy $fedDetailsOpen "0"
   StrCpy $fedTickState "0"
   StrCpy $fedTimerId ""
+  StrCpy $fedInstPhase "active"
+  StrCpy $fedInstPhaseShown "active"
+  !insertmacro FED_TEXT $fedTextActive "进行中" "Active"
+  !insertmacro FED_TEXT $fedTextFinal "收尾" "Final"
   !insertmacro FED_TEXT $fedTextShow "查看详情" "View details"
   !insertmacro FED_TEXT $fedTextHide "收起详情" "Hide details"
   Call FedExtractButtons
@@ -1020,14 +1026,17 @@ Function FedInstShow
   IntOp $R2 $R2 - 8
   System::Call 'user32::SendMessageW(p $fedInstLog, i 0x101E, i 0, i $R2)'
   System::Call 'user32::ShowWindow(p $fedInstLog, i 0)'
-  ; 标题行：左侧标题 + 右侧百分比（由定时回调按原生进度条位置换算）
-  !insertmacro FED_TEXT $fedTmpText "正在安装" "Installing"
+  ; 原生进度条为安装活动，不同阶段可能使用不同尺度，不能换算成总体百分比。
+  !insertmacro FED_TEXT $fedTmpText "安装活动（非总进度）" "Activity (not total)"
   !insertmacro FED_W32_LABEL $fedTitle 624 193 220 27 0x54000200 4200
   SetCtlColors $fedTitle 0xF3F6FF transparent
   !insertmacro FED_APPLY_FONT $fedTitle $fedFontTitle
-  StrCpy $fedTmpText "0%"
-  !insertmacro FED_W32_LABEL $fedPct 900 193 73 27 0x54000202 4206
-  SetCtlColors $fedPct 0x88F2EC transparent
+  ; 4206 为动态阶段文案，使用与背景接近的不透明底色避免叠印。
+  StrCpy $fedTmpText $fedTextActive
+  !insertmacro FED_SCALE4 900 193 73 27
+  System::Call 'user32::CreateWindowExW(i 0, w "Static", w "$fedTmpText", i 0x54000202, i $R0, i $R1, i $R2, i $R3, p $fedInstDialog, i 4206, p 0, p 0) p.R9'
+  StrCpy $fedPct $R9
+  SetCtlColors $fedPct 0x88F2EC 0x0E163A
   !insertmacro FED_APPLY_FONT $fedPct $fedFontPct
   !insertmacro FED_CREATE_CHROME_W32 1
   ; 保留自动复选框的切换语义，BS_PUSHLIKE | BS_BITMAP 去掉多余的方框。
@@ -1043,34 +1052,33 @@ Function FedInstShow
   SendMessage $fedInstBtn 0x00F7 0 $fedShowBmp
   StrCpy $fedBgFile "bg-progress.bmp"
   Call FedCreateBackgroundW32
-  ; 定时器：同步详情开关与真实百分比
+  ; 定时器：同步详情开关与已知安装阶段（无可信总体百分比）
   ; 回调只用内置指令与本脚本私有变量，不使用寄存器 / 栈 / 插件调用
   ${StdUtils.TimerCreate} $fedTimerId FedInstTick 100
 FunctionEnd
 
 Function FedInstTick
   SendMessage $fedInstBtn ${BM_GETCHECK} 0 0 $fedTickState
-  StrCmp $fedTickState $fedDetailsOpen fed_tick_pct
+  StrCmp $fedTickState $fedDetailsOpen fed_tick_phase
   StrCpy $fedDetailsOpen $fedTickState
   StrCmp $fedTickState "1" fed_tick_show
     ShowWindow $fedInstLog ${SW_HIDE}
     SendMessage $fedInstBtn ${WM_SETTEXT} 0 "STR:$fedTextShow"
     SendMessage $fedInstBtn 0x00F7 0 $fedShowBmp
-    Goto fed_tick_pct
+    Goto fed_tick_phase
   fed_tick_show:
     ShowWindow $fedInstLog ${SW_SHOW}
     SendMessage $fedInstBtn ${WM_SETTEXT} 0 "STR:$fedTextHide"
     SendMessage $fedInstBtn 0x00F7 0 $fedHideBmp
-  fed_tick_pct:
-  SendMessage $fedInstProgress 0x0408 0 0 $fedTickPos
-  IntOp $fedTickPct $fedTickPos * 100
-  IntOp $fedTickPct $fedTickPct / 30000
-  IntCmp $fedTickPct 100 fed_tick_fmt fed_tick_fmt fed_tick_cap
-  fed_tick_cap:
-    StrCpy $fedTickPct 100
-  fed_tick_fmt:
-  StrCpy $fedTickText "$fedTickPct%"
-  SendMessage $fedPct ${WM_SETTEXT} 0 "STR:$fedTickText"
+  fed_tick_phase:
+  ; 两个原生进度写入者共享 1004；只有真实模板阶段钩子能切换文案。
+  StrCmp $fedInstPhase $fedInstPhaseShown fed_tick_end
+  StrCmp $fedInstPhase "finalizing" 0 fed_tick_end
+  StrCpy $fedTickText $fedTextFinal
+  SendMessage $fedPct ${WM_SETTEXT} 0 "STR:$fedTickText" $fedTickState
+  StrCmp $fedTickState "0" fed_tick_end
+  StrCpy $fedInstPhaseShown $fedInstPhase
+  fed_tick_end:
   Return
 FunctionEnd
 
@@ -1079,6 +1087,8 @@ Function FedInstLeave
     ${StdUtils.TimerDestroy} $fedTmpText $fedTimerId
     StrCpy $fedTimerId ""
   ${EndIf}
+  StrCpy $fedInstPhase ""
+  StrCpy $fedInstPhaseShown ""
 FunctionEnd
 
 /* ---------- 安装完成页 ---------- */
@@ -1216,6 +1226,8 @@ FunctionEnd
 
 ; 应用包解压并写入安装目录后记录真实阶段
 !macro customFiles_x64
+  ; 原模板解包与复制流程已返回；后续是安装信息与链接等收尾动作。
+  StrCpy $fedInstPhase "finalizing"
   !insertmacro FED_TEXT $fedTmpText "应用文件写入完成：$INSTDIR" "Application files written to: $INSTDIR"
   DetailPrint "$fedTmpText"
 !macroend
