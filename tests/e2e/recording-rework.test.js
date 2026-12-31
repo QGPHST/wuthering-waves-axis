@@ -154,6 +154,10 @@ async function run() {
       }
       return snap().phase === 'preparing';
     }, '进入录制准备');
+    // R8-D2：等待渲染层 prepare() 完成（recordTarget 已绑定且准备提示已显示）后再允许启动/停止录制，
+    // 避免主进程 record:done 早于 recordTarget 赋值时被 onDone 忽略（空录制提示竞态）。
+    await waitFor(() => mainJs("document.getElementById('status-toast').textContent.includes('录制悬浮窗已打开')"),
+      '录制准备提示就绪');
     return snap();
   };
   const startRecording = async () => {
