@@ -23,6 +23,7 @@ const AppRecorder = (function () {
   let busy = false;
   // 本轮录制目标：文档 / 编辑版本 / 队伍 / 会话令牌，防止覆盖录制期间切换或修改后的轴
   let recordTarget = null;
+  let lastPreparedSessionId = null;
   let gameInputEdited = false;
   let recovery = null;
   let ready = false;
@@ -362,6 +363,7 @@ const AppRecorder = (function () {
       ? result.sessionId
       : (result.status && Number.isFinite(result.status.sessionId) ? result.status.sessionId : null);
     recordTarget = Object.assign({ sessionId }, targetSnapshot);
+    lastPreparedSessionId = sessionId;
     recovery?.arm(recordTarget);
     if (statePushes === pushesBeforePrepare) applyStatus(result.status || result);
     if (recovery) void recovery.check();
@@ -414,8 +416,22 @@ const AppRecorder = (function () {
       return;
     }
     const doneSessionId = resolveDoneSessionId(result);
+    if (!recordTarget && doneSessionId !== null && doneSessionId === lastPreparedSessionId) {
+      // R8-D2：状态查询/推送的 idle 可能早于 record:done 到达并清空 recordTarget；
+      // 对同一准备会话的完成结果仍需正常收尾（尤其是空录制提示），不能被静默丢弃。
+      clearRecordTarget();
+      lastPreparedSessionId = null;
+      latestStatus = null;
+      setPhase('idle');
+      updateModalStatus();
+      if (!result || !Array.isArray(result.steps) || !result.steps.length) {
+        ctx.toast('没有记录到操作：请确认游戏窗口在前台，且按了对应按键');
+      }
+      return;
+    }
     if (!recordTarget || doneSessionId === null || recordTarget.sessionId !== doneSessionId) return;
     const target = recordTarget;
+    lastPreparedSessionId = null;
     clearRecordTarget();
     latestStatus = null;
     setPhase('idle');
