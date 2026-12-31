@@ -40,7 +40,7 @@
 
 ## 4. 第三方依赖
 
-运行时依赖 Electron、electron-updater、uiohook-napi（WWAxis 隔离构建 1.5.5-wwaxis.3，MIT + LGPL-3.0 libUIOHook，源码见 native/uiohook-isolated/）等，均遵循各自的许可证；
+运行时依赖 Electron、electron-updater、uiohook-napi（WWAxis 隔离构建 1.5.5-wwaxis.4，MIT + LGPL-3.0 libUIOHook，源码见 native/uiohook-isolated/）等，均遵循各自的许可证；
 Electron 内含 Chromium / Node.js 及其第三方组件。
 
 完整清单与许可证说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

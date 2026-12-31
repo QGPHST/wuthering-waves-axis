@@ -1,6 +1,6 @@
 {
   "name": "uiohook-napi",
-  "version": "1.5.5-wwaxis.3",
+  "version": "1.5.5-wwaxis.4",
   "description": "WWAxis isolated read-only input hook: fork of uiohook-napi 1.5.5 delivery architecture with per-generation lifecycle, close barrier and consumer handoff fence",
   "main": "index.js",
   "license": "MIT",

@@ -15,7 +15,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const TARBALL_REL = 'vendor/uiohook-napi-1.5.5-wwaxis.3.tgz';
+const TARBALL_REL = 'vendor/uiohook-napi-1.5.5-wwaxis.4.tgz';
 const EXPECTED_BINDING_REL = 'build/Release/uiohook_isolated.node';
 const SOURCE_HASH_RE = /^[0-9a-f]{64}$/;
 

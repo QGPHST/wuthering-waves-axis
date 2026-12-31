@@ -1,9 +1,9 @@
-# uiohook-isolated（W2B 生产原生输入依赖，`uiohook-napi@1.5.5-wwaxis.3`）
+# uiohook-isolated（W2B 生产原生输入依赖，`uiohook-napi@1.5.5-wwaxis.4`）
 
 本目录是 WWAxis 1.1.0 生产使用的只读键鼠监听原生依赖：以 `uiohook-napi@1.5.5`
 的投递架构（`reference-addon.c` / `reference-worker.c` / `reference-binding.gyp` /
 `reference-index.js` 为原始参考副本）为基线，加入**原生周期（gen）隔离、入口关闭屏障、
-逐票终态结算与消费者交接栅栏**。通过本地 tarball `vendor/uiohook-napi-1.5.5-wwaxis.3.tgz`
+逐票终态结算与消费者交接栅栏**。通过本地 tarball `vendor/uiohook-napi-1.5.5-wwaxis.4.tgz`
 安装为 `node_modules/uiohook-napi`，替代原官方预编译包。
 
 ## 来源与许可
@@ -15,7 +15,7 @@
 
 ## 与官方 uiohook-napi@1.5.5 的差异
 
-| 维度 | 官方 1.5.5 | 本包 1.5.5-wwaxis.3 |
+| 维度 | 官方 1.5.5 | 本包 1.5.5-wwaxis.4 |
 | --- | --- | --- |
 | 运行标志/TSFN/线程状态 | 全局静态变量（`threadsafe_fn`、`is_worker_running`） | 每代 `iso_gen` 独立持有 TSFN、工作线程状态、逐票表与计数 |
 | 事件身份 | 无 | 每票 `ticket`（单调、入队前分配）+ 代 `gen`（52 位随机） |
@@ -29,7 +29,7 @@
 
 ## 构建与接入
 
-- 安装：`package.json` 的 `optionalDependencies` 指向 `file:vendor/uiohook-napi-1.5.5-wwaxis.3.tgz`；
+- 安装：`package.json` 的 `optionalDependencies` 指向 `file:vendor/uiohook-napi-1.5.5-wwaxis.4.tgz`；
   `npm ci` 解包后执行 `install-native.cjs`（仅 win32 调用 `node-gyp rebuild --release`；优先使用
   `npm_config_node_gyp`，离线可设 `npm_config_nodedir`）。electron-builder 构建时会经
   `@electron/rebuild` 针对 Electron 45 头文件重建（N-API 8 稳定 ABI）。

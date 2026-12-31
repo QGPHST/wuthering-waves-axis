@@ -71,7 +71,9 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --foreground-scripts
+      - name: Report native build toolchain
+        run: node tools/native-toolchain.cjs
       - name: Verify isolated native input module
         run: node tools/verify-native-input.cjs --root .
       - name: Build isolated input test variant (synthetic source)
@@ -124,7 +126,9 @@ jobs:
           New-Item -ItemType Directory -Path dist -Force | Out-Null
           Copy-Item -LiteralPath $notes -Destination dist/release-notes.md -Force
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --foreground-scripts
+      - name: Report native build toolchain
+        run: node tools/native-toolchain.cjs
       - name: Verify isolated native input module
         run: node tools/verify-native-input.cjs --root .
       - name: Resolve Electron binary on a clean runner

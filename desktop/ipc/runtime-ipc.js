@@ -16,7 +16,14 @@ module.exports = function registerRuntimeIpc(ctx) {
       case 'getState': return ctx.pad.rescan();
       case 'getDisplayState': return ctx.pad.displayState();
       case 'selectDevice': return ctx.pad.selectDevice(value);
-      case 'save': return ctx.pad.save(value);
+      case 'save': {
+        const saved = ctx.pad.save(value);
+        // R8-D2：输入源/手柄设置保存后立即按当前来源重算输入跟随模式。
+        // 若启动时键鼠原生模块不可用，runtime 初始为 timed；切换到手柄源后仍须进入 input 模式，
+        // 否则手柄不会接管播放/断连暂停（与手柄测试夹具及实际使用场景一致）。
+        applyInputFollow(!!Settings.get().inputFollow.enabled);
+        return saved;
+      }
       case 'startTest': return ctx.pad.startTest();
       case 'stopTest': return ctx.pad.stopTest();
       case 'closePanel': return ctx.pad.closePanel();

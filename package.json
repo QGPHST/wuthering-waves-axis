@@ -132,7 +132,8 @@
     "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.0",
-    "js-yaml": "^4.3.3"
+    "js-yaml": "^4.3.3",
+    "node-gyp": "12.4.0"
   },
   "build": {
     "appId": "com.wutheringwavestool.axis",
@@ -217,7 +218,7 @@
     ]
   },
   "optionalDependencies": {
-    "uiohook-napi": "file:vendor/uiohook-napi-1.5.5-wwaxis.3.tgz"
+    "uiohook-napi": "file:vendor/uiohook-napi-1.5.5-wwaxis.4.tgz"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
