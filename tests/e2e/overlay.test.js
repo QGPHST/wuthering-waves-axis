@@ -301,6 +301,9 @@ async function main() {
       layout: root.dataset.layout,
       density: root.dataset.density,
       name: document.getElementById('axis-name').textContent,
+      bgSlider: document.getElementById('slider-bg').value,
+      bgLabel: document.getElementById('adj-bg-val').textContent,
+      bgClear: root.classList.contains('bg-clear'),
       bgVar: root.style.getPropertyValue('--overlay-bg-alpha'),
       contentVar: root.style.getPropertyValue('--overlay-content-alpha'),
       pointerVar: root.style.getPropertyValue('--overlay-pointer-alpha'),
@@ -342,10 +345,11 @@ async function main() {
   })()`);
 
   eq('轴名渲染', snap.name, AXIS.name);
-  eq('背景透明度变量 = 0', snap.bgVar, '0');
+  eq('首次打开背景不透明度为 35%', snap.bgVar, '0.35');
+  eq('默认背景调节条', [snap.bgSlider, snap.bgLabel, snap.bgClear], ['35', '35%', false]);
+  eq('默认面板底色', snap.panelBg, 'rgba(13, 15, 26, 0.35)');
   eq('内容透明度变量 = 0.9', snap.contentVar, '0.9');
   eq('指针透明度变量 = 1', snap.pointerVar, '1');
-  eq('背景最低档完全透明（面板无底色）', snap.panelBg, 'rgba(13, 15, 26, 0)');
   eq('默认皮肤为通用音乐弹窗风格', snap.skin, 'music');
   eq('顶栏不单独铺底色（跟随整面板背景滑杆）', snap.topBg, 'rgba(0, 0, 0, 0)');
   eq('状态条不单独铺底色（跟随整面板背景滑杆）', snap.statusBg, 'rgba(0, 0, 0, 0)');
@@ -376,6 +380,23 @@ async function main() {
     hitArea.top <= -5 && hitArea.bottom <= -5, JSON.stringify(hitArea));
   eq('body 背景透明', snap.bodyBg, 'rgba(0, 0, 0, 0)');
   eq('默认进入可调态（根节点带 editing）', snap.editingClass, true);
+
+  async function setBackground(alpha) {
+    await win.webContents.executeJavaScript(`window.overlayAPI.saveSettings({ bgAlpha: ${alpha} })`);
+    const synced = await waitFor(() => win.webContents.executeJavaScript(`(() => {
+      const root = document.getElementById('overlay-root');
+      return root.style.getPropertyValue('--overlay-bg-alpha') === '${alpha}' &&
+        root.classList.contains('bg-clear') === ${alpha === 0} &&
+        document.getElementById('slider-bg').value === '${alpha * 100}' &&
+        document.getElementById('adj-bg-val').textContent === '${alpha * 100}%';
+    })()`), 5000);
+    check('背景设置与调节条同步 ' + alpha, synced);
+    return win.webContents.executeJavaScript(
+      "getComputedStyle(document.querySelector('.overlay-panel')).backgroundColor"
+    );
+  }
+
+  eq('背景最低档完全透明（面板无底色）', await setBackground(0), 'rgba(13, 15, 26, 0)');
 
   // 窗口与面板等大：面板外阴影会被窗口边界裁成圆角外的残留色块，必须完全清除
   const cornerShadow = await win.webContents.executeJavaScript(`(() => {
@@ -1083,6 +1104,8 @@ async function main() {
     mode: 'timed', step: null
   });
   await sleep(120);
+
+  eq('恢复默认背景', await setBackground(0.35), 'rgba(13, 15, 26, 0.35)');
 
   /* 6. 设置落盘（含钳制） */
 

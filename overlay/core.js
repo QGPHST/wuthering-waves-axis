@@ -88,7 +88,7 @@ const OverlayCore = (function () {
     axis: null,
     index: 0,                 // 轨道 DOM 下标（含启动段偏移）
     pointerRatio: 0.3,
-    bgAlpha: 0,
+    bgAlpha: 0.35,
     contentAlpha: 0.9,
     pointerAlpha: 1,
     scale: 1,

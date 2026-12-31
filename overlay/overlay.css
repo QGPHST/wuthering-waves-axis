@@ -17,7 +17,7 @@
   --fs-scale: 1;
   --card-radius: 12px;
 
-  --overlay-bg-alpha: 0;
+  --overlay-bg-alpha: 0.35;
   --overlay-content-alpha: 0.9;
   --overlay-pointer-alpha: 1;
   --pointer-ratio: 0.3;

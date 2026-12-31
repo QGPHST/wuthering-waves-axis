@@ -38,7 +38,7 @@ const DEFAULTS = {
     width: 980,
     height: 200,
     scale: 1,
-    bgAlpha: 0,
+    bgAlpha: 0.35,
     contentAlpha: 0.9,
     pointerAlpha: 1,
     pointerRatio: 0.3,

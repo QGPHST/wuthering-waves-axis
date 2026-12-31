@@ -224,7 +224,7 @@
 
     const params = new URLSearchParams(location.search);
     OverlayEditBar.applyOverlaySettings({
-      bgAlpha: 0,
+      bgAlpha: 0.35,
       contentAlpha: 0.9,
       pointerAlpha: 1,
       pointerRatio: 0.3,

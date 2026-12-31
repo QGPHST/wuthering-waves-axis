@@ -87,7 +87,9 @@ function writeRaw(data) {
 section('默认配置');
 
 Settings.init();
+const SettingsBackup = require(path.join(ROOT, 'js', 'settings-backup.js'));
 const defaults = Settings.get();
+eq('全新配置背景不透明度', defaults.overlay.bgAlpha, 0.35);
 eq('默认普攻推进间隔 150ms', defaults.play.normalRepeatMs, 150);
 eq('默认 schema 4', defaults.schema, 4);
 eq('默认语言中文', defaults.app.language, 'zh');
@@ -193,6 +195,28 @@ Settings.init();
 const v2 = Settings.get();
 eq('v2 保留用户关闭识别', v2.inputFollow.enabled, false);
 eq('v2 循环轴立即继续', v2.play.loopCountdown, false);
+
+for (const alpha of [undefined, 0, 0.25, 1]) {
+  const expected = alpha === undefined ? 0.35 : alpha;
+  writeRaw({ schema: 4, overlay: { width: 900, bgAlpha: alpha } });
+  Settings.init();
+  eq('旧配置背景 ' + alpha, Settings.get().overlay.bgAlpha, expected);
+  const backup = SettingsBackup.create({ overlay: { bgAlpha: alpha } });
+  const imported = SettingsBackup.parse(SettingsBackup.serialize(backup));
+  check('旧备份可解析 ' + alpha, imported.ok);
+  Settings.patch({ overlay: { bgAlpha: 0.6 } });
+  Settings.patch({ overlay: imported.data.overlay });
+  Settings.init();
+  eq('导入背景，缺失时保持当前值 ' + alpha, Settings.get().overlay.bgAlpha,
+    alpha === undefined ? 0.6 : alpha);
+  writeRaw({ schema: 4, overlay: { width: 900, bgAlpha: alpha } });
+  Settings.init();
+  Settings.patch({ play: { normalRepeatMs: 250 } });
+  Settings.init();
+  const restored = Settings.get().overlay;
+  eq('非外观设置保存重启后保留背景与宽度 ' + alpha,
+    [restored.bgAlpha, restored.width], [expected, 900]);
+}
 
 writeRaw({ schema: 3, inputFollow: { enabled: false }, play: { loopCountdown: true } });
 Settings.init();
