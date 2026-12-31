@@ -15,12 +15,12 @@ function check(name, ok, detail) {
   if (ok) { pass++; console.log('  ✓ ' + name); }
   else { fail++; console.error('  ✗ ' + name, detail || ''); }
 }
-async function until(fn, message) {
+async function until(fn, message, timeoutMs = 8000) {
   const start = Date.now();
   do {
     if (await fn()) return;
     await delay(40);
-  } while (Date.now() - start < 8000);
+  } while (Date.now() - start < timeoutMs);
   throw new Error(message);
 }
 

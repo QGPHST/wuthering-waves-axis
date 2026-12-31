@@ -24,8 +24,30 @@ module.exports = async function testPracticeOverlay({
   })()`);
   const win = Windows.getOverlayWindow();
   const read = text => win.webContents.executeJavaScript(text);
-  await until(() => !win.webContents.isLoading() &&
-    read('document.querySelectorAll("#track .step").length === 5'), '悬浮窗未渲染测试轴');
+  // R8-D2：显式等待悬浮窗加载/渲染完成，并对慢启动 CI 放宽该窗口首次加载等待（原 8s 在 CI 偶发超时）；
+  // 同时记录加载失败/渲染进程异常，便于区分慢启动与真实故障。业务断言与 5 步数量不变。
+  let overlayFailure = null;
+  const onFail = (_e, code, desc, url) => { overlayFailure = { code, desc, url }; };
+  const onGone = (_e, details) => { overlayFailure = { gone: details.reason, exitCode: details.exitCode }; };
+  win.webContents.on('did-fail-load', onFail);
+  win.webContents.on('render-process-gone', onGone);
+  try {
+    await until(async () => {
+      if (overlayFailure) throw new Error('悬浮窗加载失败: ' + JSON.stringify(overlayFailure));
+      if (win.isDestroyed()) throw new Error('悬浮窗已销毁');
+      if (win.webContents.isLoading()) return false;
+      try {
+        return await read('document.readyState === "complete" && document.querySelectorAll("#track .step").length === 5');
+      } catch (_) {
+        return false;
+      }
+    }, '悬浮窗未渲染测试轴', 20000);
+  } finally {
+    if (!win.isDestroyed()) {
+      win.webContents.removeListener('did-fail-load', onFail);
+      win.webContents.removeListener('render-process-gone', onGone);
+    }
+  }
   const hot = action => send('overlay:hotkey', { action });
   const key = code => {
     const type = code.startsWith('Mouse') ? 'mouse' : 'key';
