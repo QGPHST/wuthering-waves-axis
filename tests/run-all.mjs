@@ -29,7 +29,7 @@ const updateUnits = [];
 for (const suite of [
   'update-engine', 'update-engine-ipc', 'update-engine-adapter', 'update-ui',
   'update-data-archive', 'update-data-backup', 'update-data-renderer',
-  'update-artifacts', 'update-lifecycle'
+  'update-artifacts', 'update-lifecycle', 'update-security-matrix', 'update-signing'
 ]) {
   updateUnits.push(await run(process.execPath, ['tests/unit/' + suite + '.test.js'], '应用更新 · ' + suite));
 }
