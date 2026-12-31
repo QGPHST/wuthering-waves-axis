@@ -85,6 +85,7 @@ async function run() {
   };
   let hookStartOk = true;
   InputMonitor.available = () => hookAvailable;
+  InputMonitor.prepareStart = () => hookAvailable;
   InputMonitor.status = () => ({ running: hookRunning, available: hookAvailable, backend: 'uiohook-napi' });
   InputMonitor.start = cb => {
     hookStartCalls += 1;

@@ -2,7 +2,7 @@
 const AppRecordRecovery = (() => {
   'use strict';
 
-  function create(ctx, api) {
+  function create(ctx, api, changedTargetReason) {
     const modal = document.getElementById('modal-record-recovery');
     const el = name => document.getElementById('record-recovery-' + name);
     let target = null;
@@ -10,13 +10,26 @@ const AppRecordRecovery = (() => {
     let adopted = null;
     let working = false;
     let dismissed = null;
-    let recheck = false;
+    let recheck = null;
+    let itemReason = '';
+
+    // All callers waiting behind the current operation share one fresh read.
+    function queueCheck(explicit) {
+      if (!recheck) {
+        let resolve;
+        const promise = new Promise(done => { resolve = done; });
+        recheck = { explicit: false, promise, resolve };
+      }
+      if (explicit) recheck.explicit = true;
+      return recheck.promise;
+    }
 
     function finish() {
       working = false;
       if (recheck) {
-        recheck = false;
-        void check();
+        const next = recheck;
+        recheck = null;
+        next.resolve(check(next.explicit));
       }
     }
 
@@ -64,23 +77,33 @@ const AppRecordRecovery = (() => {
     }
 
     async function check(explicit = false) {
-      if (working) {
-        recheck = true;
-        return true;
-      }
+      if (working) return queueCheck(explicit);
       working = true;
+      let reading = true;
       try {
         const pending = await api.getRecordRecovery();
+        reading = false;
+        // A newer notification/click arrived during this read. Process its fresh
+        // snapshot first; the older response must not open or adopt anything.
+        if (recheck) return queueCheck(explicit);
         if (pending === null) return false;
         if (!pending?.recoveryId && !pending?.unreadable) throw Error('busy');
-        if (!item || item.recoveryId !== pending.recoveryId) adopted = null;
+        if (!item || item.recoveryId !== pending.recoveryId) {
+          adopted = null;
+          itemReason = '';
+        }
         item = pending;
         if (!explicit && dismissed === item.recoveryId) return true;
         const original = target;
-        const match = !item.unreadable && original && original.sessionId === item.sessionId &&
+        const knownTarget = !item.unreadable && original && original.sessionId === item.sessionId &&
           original.token === item.target?.token && original.documentId === item.target.documentId &&
-          original.revision === item.target.revision && original.identity === ctx.getSaveIdentity() &&
+          original.revision === item.target.revision &&
           original.team.every((id,i) => id === (item.team[i] || null));
+        const match = knownTarget && original.identity === ctx.getSaveIdentity();
+        if (knownTarget && !match) {
+          itemReason = changedTargetReason?.(original) || '';
+          if (itemReason) ctx.toast(itemReason);
+        }
         target = null;
         if (match && !adopted) {
           if (ctx.applyRecordedSteps(structuredClone(item.steps)) !== true) {
@@ -91,10 +114,11 @@ const AppRecordRecovery = (() => {
           ctx.toast('已生成 ' + item.steps.length + ' 步，正在保存草稿');
           await saveAdopted();
         } else {
-          show(adopted ? '' : '无法确认原录制目标，未覆盖当前轴。');
+          show(adopted ? '' : itemReason || '无法确认原录制目标，未覆盖当前轴。');
         }
         return !!item;
       } catch {
+        if (reading && recheck) return queueCheck(explicit);
         if (item) show('处理未完成。');
         else ctx.toast('暂时无法核对录制结果，请稍后重试');
         return true;

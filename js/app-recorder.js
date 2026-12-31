@@ -28,6 +28,7 @@ const AppRecorder = (function () {
   let ready = false;
   let prepareEpoch = 0;
   let statePushes = 0;
+  let openRequest = null;
   function recoverPending() {
     ready = true;
     return recovery?.check();
@@ -164,18 +165,39 @@ const AppRecorder = (function () {
     el.textContent = text + suffix;
   }
 
+  function changedTargetReason(target) {
+    if (!sameTeam(target.team, currentTeam())) return tr('录制期间队伍已切换，录制结果未写入当前轴');
+    if (timelineDocumentId() !== target.documentId) return tr('录制期间当前轴已切换，录制结果未写入新轴');
+    if (timelineRevision() !== target.revision) return tr('录制期间当前轴已被修改，录制结果未覆盖当前轴');
+    return '';
+  }
+
   async function open() {
+    if (openRequest) return;
+    const request = {};
+    openRequest = request;
+    const identity = ctx.getSaveIdentity?.();
+    try {
+      await openChecked(() => openRequest === request && ctx.getSaveIdentity?.() === identity);
+    } finally {
+      if (openRequest === request) openRequest = null;
+    }
+  }
+
+  async function openChecked(current) {
     if (!desktopApi()) {
       ctx.alertDialog('操作录制只在桌面程序中可用\n\n请用 npm start 启动，或运行打包后的 exe。');
       return;
     }
     if (recovery && await recovery.check(true)) return;
+    if (!current()) return;
     let status = null;
     try {
       if (typeof window.wwDesktop.getRecordStatus === 'function') {
         status = await window.wwDesktop.getRecordStatus();
       }
     } catch (err) { /* 状态查询失败按空闲处理 */ }
+    if (!current()) return;
     const team = currentTeam();
     if (!team.some(Boolean)) {
       ctx.alertDialog('当前队伍是空的\n\n先在左侧选择角色（最多 3 人），再开始记录。');
@@ -205,6 +227,7 @@ const AppRecorder = (function () {
   }
 
   function close() {
+    openRequest = null;
     ctx.closeModal(ctx.els.modalRecord);
   }
 
@@ -386,6 +409,7 @@ const AppRecorder = (function () {
 
   function onDone(result) {
     if (recovery && (result?.recoveryId || result?.steps?.length)) {
+      openRequest = null;
       if (!busy) recovery.check();
       return;
     }
@@ -483,7 +507,7 @@ const AppRecorder = (function () {
     ctx = bridge;
     bind();
     if (typeof window.wwDesktop?.getRecordRecovery === 'function') {
-      recovery = AppRecordRecovery.create(ctx, window.wwDesktop);
+      recovery = AppRecordRecovery.create(ctx, window.wwDesktop, changedTargetReason);
       window.addEventListener('focus', () => {
         if (ready && !busy) recovery.check();
       });
@@ -495,6 +519,7 @@ const AppRecorder = (function () {
     if (window.wwDesktop && typeof window.wwDesktop.onRecordState === 'function') {
       window.wwDesktop.onRecordState(status => {
         statePushes++;
+        if (phase !== 'idle' || status?.phase !== 'idle') openRequest = null;
         applyStatus(status);
         if (ready && !busy && status?.phase === 'idle') recovery?.check();
       });

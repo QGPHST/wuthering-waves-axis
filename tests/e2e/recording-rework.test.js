@@ -72,6 +72,7 @@ async function run() {
   let hookRunning = false;
   InputMonitor.available = () => true;
   InputMonitor.status = () => ({ running: hookRunning, available: true, backend: 'uiohook-napi' });
+  InputMonitor.prepareStart = () => InputMonitor.status().available && (!hookRunning || typeof hookCb === 'function');
   InputMonitor.start = cb => {
     hookCb = cb;
     hookRunning = true;
@@ -171,6 +172,42 @@ async function run() {
     return result;
   };
 
+  // A mismatched result must survive "later" and block a new recording.
+  // Explicitly discard only this test's verified synthetic result through the UI.
+  const settleProtectedResult = async name => {
+    const before = await readState();
+    const readPending = () => mainJs('wwDesktop.getRecordRecovery()');
+    const modalOn = id => mainJs(`document.getElementById(${JSON.stringify(id)}).classList.contains('on')`);
+    const click = id => mainJs(`document.getElementById(${JSON.stringify(id)}).click(); true`);
+    await waitFor(() => modalOn('modal-record-recovery'), name + ' 显示恢复弹窗');
+    const pending = await readPending();
+    const done = await mainJs('window.__doneLog.at(-1)');
+    if (!pending?.persisted || !done?.recoveryId || pending.recoveryId !== done.recoveryId ||
+        pending.sessionId !== done.sessionId || !pending.target?.token ||
+        pending.target.token !== done.target?.token || !pending.steps.length ||
+        JSON.stringify(pending.steps) !== JSON.stringify(done.steps)) {
+      throw Error(name + ': 未确认独立恢复副本与本次测试录制相符，拒绝处理');
+    }
+    await click('record-recovery-keep');
+    await waitFor(async () => !await modalOn('modal-record-recovery'), name + ' 稍后处理');
+    await click('ae-record');
+    await waitFor(() => modalOn('modal-record-recovery'), name + ' 重开前保留恢复项');
+    const retained = await readPending();
+    check(name + ' 未处理时保留同一副本且不准开始新录制',
+      retained?.recoveryId === pending.recoveryId && retained.persisted &&
+      JSON.stringify(retained.steps) === JSON.stringify(pending.steps) && !await modalOn('modal-record'));
+    if (retained?.recoveryId !== pending.recoveryId) throw Error(name + ': 恢复身份变化，拒绝放弃');
+    await click('record-recovery-discard');
+    await waitFor(() => modalOn('modal-ui-dialog'), name + ' 放弃前二次确认');
+    await click('ui-dialog-ok');
+    await waitFor(async () => (await readPending()) === null && !await modalOn('modal-record-recovery'),
+      name + ' 显式放弃本次模拟录制');
+    const after = await readState();
+    check(name + ' 显式处理不修改当前文档',
+      before.docId === after.docId && before.revision === after.revision &&
+      JSON.stringify([before.team, before.startup, before.loop]) === JSON.stringify([after.team, after.startup, after.loop]));
+  };
+
   let guardEvidence = null;
   try {
     await once(mainWin.webContents, 'did-finish-load');
@@ -265,6 +302,8 @@ async function run() {
     };
     await shot('13-document-guard-toast.png');
 
+    await settleProtectedResult('同阵容异文档');
+
     /* ---------- 4. 不同队伍、不同文档 ---------- */
     console.log('\n4. 不同阵容不同文档保护');
     await resetDoc(TEAM, [skill('yinlin', 'resonance', 1.2)], [switchStep('changli')]);
@@ -290,6 +329,8 @@ async function run() {
       protectedDocId: protectedOtherTeam[0], afterDocId: otherTeamAfter.docId,
       team: otherTeamAfter.team, toast: otherTeamAfter.toast
     };
+
+    await settleProtectedResult('异阵容异文档');
 
     /* ---------- 5. 录制期间手动修改原轴步骤 ---------- */
     console.log('\n5. 录制期间手动修改原轴步骤');
@@ -323,6 +364,8 @@ async function run() {
       duration: editAfter.startup[0].duration, toast: editAfter.toast
     };
 
+    await settleProtectedResult('手工编辑');
+
     /* ---------- 6. 录制期间从轴库载入其他轴 ---------- */
     console.log('\n6. 录制期间从轴库载入其他轴');
     await resetDoc(TEAM, [skill('yinlin', 'resonance', 1.2)], [switchStep('changli')]);
@@ -353,6 +396,8 @@ async function run() {
       startupAction: libraryAfter.startup[0] && libraryAfter.startup[0].action,
       toast: libraryAfter.toast
     };
+
+    await settleProtectedResult('轴库载入');
 
     /* ---------- 7. 录制期间导入其他轴 ---------- */
     console.log('\n7. 录制期间导入其他轴');
@@ -388,6 +433,8 @@ async function run() {
       startupAction: importAfter.startup[0] && importAfter.startup[0].action,
       toast: importAfter.toast
     };
+
+    await settleProtectedResult('导入文档');
 
     /* ---------- 8. 仅视图切换 / 滚动 / 窗口缩放不应误判 ---------- */
     console.log('\n8. 视图 / 滚动 / 窗口缩放非内容操作');

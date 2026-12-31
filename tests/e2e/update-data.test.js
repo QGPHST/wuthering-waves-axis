@@ -42,12 +42,21 @@ async function run() {
   let callbacks;
   auto.init = arg => { callbacks = arg; };
   let relaunches = 0;
-  const testApp = Object.create(app);
-  Object.assign(testApp, {
+  // 原生 Electron App 方法必须接收到真实 app，不能从原型继承后以替身调用。
+  const testApp = {
+    getPath(name) {
+      assert.equal(name, 'userData', '只允许访问测试用户资料路径');
+      const result = app.getPath(name);
+      assert.equal(path.resolve(result), path.resolve(userDataDir), '用户资料路径必须留在独立测试目录');
+      return result;
+    },
     getVersion: () => app.getVersion(),
+    isPackaged: app.isPackaged,
+    on: (...args) => app.on(...args),
+    once: (...args) => app.once(...args),
     relaunch: () => { relaunches++; },
     quit: () => {}
-  });
+  };
   const services = register({ app: testApp, backend, controller, sendToOverlay, dataGuard });
   services.ensureAutoUpdate();
   const win = Windows.createMainWindow();

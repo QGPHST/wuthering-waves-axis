@@ -117,7 +117,14 @@ function hotkeyInfo(action) {
   };
 }
 
-function registerIpc(Settings) {
+function registerIpc(Settings, Windows, dataGuard) {
+  const { createRecordRecovery } = require('../../desktop/record-recovery');
+  const { createRecordDelivery } = require('../../desktop/record-state');
+  const { trustedFrame } = require('../../desktop/record-permission');
+  const recovery = createRecordRecovery(USER_DATA);
+  const { sendToMain } = createRecordDelivery({
+    ipcMain, Windows, dataGuard, recordRecovery: recovery
+  }, trustedFrame);
   ipcMain.handle('window:is-maximized', () => ({ maximized: false }));
   ipcMain.handle('window:minimize', () => { windowCalls.push('minimize'); return true; });
   ipcMain.handle('window:maximize-toggle', () => { windowCalls.push('maximize'); return { maximized: false }; });
@@ -171,15 +178,19 @@ function registerIpc(Settings) {
   });
   // 操作录制（主窗口只负责打开准备悬浮窗与接收结果，正式录制由悬浮窗开始）
   let recordPhase = 'idle';
-  ipcMain.handle('record:prepare', (_e, payload) => {
-    recordCalls.push(payload && typeof payload === 'object' ? payload : {});
-    recordPhase = 'preparing';
+  let sessionSerial = 0;
+  let prepared = null;
+  ipcMain.handle('record:prepare', (event, payload) => {
+    if (!trustedFrame(event, Windows.getMainWindow()) || recovery.busy()) return { ok: false };
     const data = payload && typeof payload === 'object' ? payload : {};
+    recordCalls.push(data);
+    prepared = { sessionId: ++sessionSerial, target: data.target, team: data.team };
+    recordPhase = 'preparing';
     return {
       ok: true,
-      sessionId: 1,
+      sessionId: prepared.sessionId,
       status: {
-        phase: 'preparing', recording: false, team: data.team || [],
+        phase: 'preparing', recording: false, sessionId: prepared.sessionId, team: data.team || [],
         startSlot: data.startSlot, count: 0, recent: [], elapsedMs: 0
       }
     };
@@ -188,7 +199,7 @@ function registerIpc(Settings) {
     ok: true, status: { phase: 'countdown', recording: false, countdown: 3 }
   }));
   ipcMain.handle('record:stop', () => ({ ok: true, steps: [] }));
-  ipcMain.handle('record:cancel', () => { recordPhase = 'idle'; return { ok: true }; });
+  ipcMain.handle('record:cancel', () => { prepared = null; recordPhase = 'idle'; return { ok: true }; });
   ipcMain.handle('record:status', () => ({ phase: recordPhase, recording: false }));
   ipcMain.handle('input-follow:get', () => ({
     requested: false, active: false, available: false, mode: 'timed',
@@ -220,6 +231,22 @@ function registerIpc(Settings) {
     return { ok: true, packs: packList, dir: '' };
   });
   ipcMain.handle('packs:get-all', () => ({ ok: true, packs: [] }));
+
+  return {
+    completeRecording(steps) {
+      if (!prepared || !prepared.target) throw Error('录制模拟缺少已准备的会话或目标');
+      const { sessionId, target, team } = prepared;
+      const delivery = recovery.capture({
+        ok: true, reason: 'manual', count: steps.length, team, steps, sessionId
+      }, target);
+      // 与正式桥接相同：先保留结果、推送完成，再广播空闲。不启动真实输入。
+      sendToMain('record:done', delivery);
+      prepared = null;
+      recordPhase = 'idle';
+      sendToMain('record:state', { phase: recordPhase, recording: false });
+      return delivery;
+    }
+  };
 }
 
 /* ---------- 主流程 ---------- */
@@ -233,7 +260,6 @@ async function main() {
   const backend = await createAppServer({ port: 0 });
   Settings.init();
   Windows.init(backend.port);
-  registerIpc(Settings);
   // 轴文件管理走真实桌面模块（temp userData），避免 mock 掩盖字段缺失
   require('../../desktop/ipc/axis-files/library')({
     ipcMain, Settings, axisFiles: AxisFiles
@@ -249,6 +275,7 @@ async function main() {
     port: backend.port, originalPort: backend.port
   });
   require('../../desktop/update-data/ipc')({ app, ipcMain }, dataGuard);
+  const recording = registerIpc(Settings, Windows, dataGuard);
 
   const win = Windows.createMainWindow();
   check('主窗口已创建', !!win);
@@ -1106,6 +1133,9 @@ async function main() {
     Timeline.clear();
     AppAxisEditor.open();
     await new Promise(r => setTimeout(r, 120));
+    // 上一份轴的元数据必须先于录制目标快照存在；准备后改动会触发真实覆盖保护。
+    App.getAxisMeta().variables.e2e = 1;
+    App.getAxisMeta().conditions.push({ name: 'e2e' });
     document.getElementById('ae-record').click();
     await new Promise(r => setTimeout(r, 120));
     const modal = document.getElementById('modal-record');
@@ -1146,31 +1176,24 @@ async function main() {
     recordCalls[0].startSlot === 1,
     JSON.stringify(recordCalls));
 
-  // 模拟主进程录制完成推送
-  await win.webContents.executeJavaScript(`(() => {
-    App.getAxisMeta().variables.e2e = 1;
-    App.getAxisMeta().conditions.push({ name: 'e2e' });
-    return true;
-  })()`);
-  win.webContents.send('record:done', {
-    ok: true,
-    reason: 'manual',
-    count: 4,
-    team: ['yinlin', 'changli', 'jiyan'],
-    steps: [
-      { type: 'skill', charId: 'yinlin', action: 'resonance', duration: 1.2 },
-      { type: 'switch', to: 'changli', duration: 0.5 },
-      { type: 'skill', charId: 'changli', action: 'echo', duration: 0.8 },
-      { type: 'skill', charId: 'jiyan', action: 'ultimate', duration: 2.5 }
-    ]
-  });
-  await sleep(400);
-  const recorded = await waitFor(win, `(() => {
+  // 注入合成录制结果；真实恢复存储负责持久化、身份匹配及清理。
+  const delivery = recording.completeRecording([
+    { type: 'skill', charId: 'yinlin', action: 'resonance', duration: 1.2 },
+    { type: 'switch', to: 'changli', duration: 0.5 },
+    { type: 'skill', charId: 'changli', action: 'echo', duration: 0.8 },
+    { type: 'skill', charId: 'jiyan', action: 'ultimate', duration: 2.5 }
+  ]);
+  check('新增：模拟录制完成先持久化对应会话和目标的恢复副本',
+    delivery.persisted === true && delivery.sessionId > 0 &&
+    delivery.target.token === recordCalls[0].target.token &&
+    delivery.target.documentId === recordCalls[0].target.documentId &&
+    delivery.target.revision === recordCalls[0].target.revision);
+  const recorded = await waitFor(win, `(async () => {
     const startup = Timeline.getStartupSteps().length;
     const workspace = document.querySelector('.page-editor').dataset.layout === 'studio' &&
       document.querySelector('.page-editor.active')?.dataset.page === 'editor' &&
       document.querySelectorAll('#timeline-container .tl-step').length > 0;
-    if (startup !== 4 || !workspace) return null;
+    if (startup !== 4 || !workspace || await wwDesktop.getRecordRecovery() !== null) return null;
     return {
       startup,
       loop: Timeline.getLoopSteps().length,
@@ -1190,6 +1213,9 @@ async function main() {
   check('录制生成的轴不继承上一份轴变量 / 条件',
     !!recorded && recorded.variables === 0 && recorded.conditions === 0,
     JSON.stringify(recorded));
+  check('新增：真实归档校验成功后清理恢复副本', !!recorded &&
+    !fs.existsSync(path.join(USER_DATA, 'pending-recording.json')) &&
+    !fs.existsSync(path.join(USER_DATA, 'pending-recording.json.tmp')));
 
   const splitSnap = await waitFor(win, `(async () => {
     if (!window.__splitStarted) {
