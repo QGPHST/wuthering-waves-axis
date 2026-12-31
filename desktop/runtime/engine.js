@@ -316,6 +316,20 @@ const ENGINE_METHODS = {
     this._advance(true, { buffered: true });
   },
 
+  // 键鼠来源失焦/断开时清除其状态，但不丢失独立 SDL 手柄输入。
+  resetKeyboardInputs() {
+    const keyboardCode = code => typeof code === 'string' && !code.startsWith('pad:');
+    for (const code of this._held) {
+      if (!keyboardCode(code)) continue;
+      this._held.delete(code);
+      this._heldAt.delete(code);
+    }
+    if (keyboardCode(this._holdPending?.code)) this._clearHold();
+    if (keyboardCode(this._normalRepeat?.event?.code)) this._clearNormalRepeat();
+    if (keyboardCode(this._normalRepeatBlockedHold)) this._normalRepeatBlockedHold = null;
+    this._recent = this._recent.filter(item => item.event?.code?.startsWith('pad:'));
+  },
+
   _cancelHold(code) {
     if (!this._holdPending || this._holdPending.code !== code) return;
     const { step, holdMs } = this._holdPending;

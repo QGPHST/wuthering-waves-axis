@@ -643,7 +643,11 @@
           <input type="checkbox" id="set-input-follow">
           <span>识别键鼠或手柄操作（只读监听，按游戏按键推进悬浮窗）</span>
         </label>
-        <div class="settings-hint" id="set-input-follow-status">默认开启：只读识别键鼠；关闭后为安全计时模式，按步骤时长自动推进。</div>
+        <label class="settings-toggle" id="set-input-game-compatibility-row" hidden>
+          <input type="checkbox" id="set-input-game-compatibility">
+          <span>鸣潮兼容跟练</span>
+        </label>
+        <div class="settings-hint" id="set-input-follow-status" role="status">默认开启：只读识别键鼠；关闭后为安全计时模式，按步骤时长自动推进。</div>
         <div class="settings-hint settings-warn">
           ACE 风险声明：开启后使用系统级只读键鼠钩子（uiohook-napi），只接收按键事件，
           不拦截、不吞键、不模拟输入、不读取游戏内存、不注入游戏进程。但鸣潮使用 ACE 反作弊，
@@ -1040,6 +1044,22 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-record-recovery">
+  <div class="modal record-modal" role="dialog" aria-labelledby="record-recovery-title" style="width:560px">
+    <div class="modal-header"><h2 id="record-recovery-title">待处理的录制结果</h2></div>
+    <div class="modal-body">
+      <p class="record-note" id="record-recovery-message" role="status"></p>
+      <p class="record-note small">另存为独立轴文件不会替换编辑器内容。稍后处理时，可点“记录操作”再次打开。处理完成前暂停新录制和更新。</p>
+      <div class="record-actions" style="flex-wrap:wrap">
+        <button class="btn primary" id="record-recovery-export">另存为轴文件</button>
+        <button class="btn ghost" id="record-recovery-retry">重试保存</button>
+        <button class="btn ghost" id="record-recovery-keep">稍后处理</button>
+        <button class="btn ghost" id="record-recovery-discard">放弃此结果</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ========== 操作录制弹窗 ========== -->
 <div class="modal-overlay" id="modal-record">
   <div class="modal record-modal" style="width:600px">
@@ -1049,26 +1069,32 @@
     </div>
     <div class="modal-body">
       <div class="record-note">
-        <b>先在游戏里把队伍配成与下面 1 / 2 / 3 号位一致</b>，再开始记录；
-        记录期间悬浮窗会显示当前角色与最近操作。
+        <b>先在游戏里把队伍配成与下面 1 / 2 / 3 号位一致</b>；点「打开录制悬浮窗」后可先调整悬浮窗位置和大小，
+        再在悬浮窗中点击「开始录制」。打开准备窗口或取消不会修改当前轴，只有成功停止并生成轴后才会替换当前轴（启动轴 + 循环轴）。
       </div>
       <div class="record-team" id="record-team"></div>
       <div class="record-start-row">
         <span class="record-start-label">起始角色</span>
         <div class="record-start-modes" id="record-start-mode">
-          <button type="button" class="filter-btn active" data-slot="0">等待首次按键</button>
-          <button type="button" class="filter-btn" data-slot="1">1 号位</button>
+          <button type="button" class="filter-btn active" data-slot="1">1 号位</button>
           <button type="button" class="filter-btn" data-slot="2">2 号位</button>
           <button type="button" class="filter-btn" data-slot="3">3 号位</button>
+          <button type="button" class="filter-btn" data-slot="0">等待首次切人</button>
         </div>
       </div>
       <div class="record-note small">
-        按 E / Q / R / 鼠标左键 / Shift / 鼠标右键 记录对应操作，按 1 / 2 / 3 切人并继续记录；
-        按住左键超过重击阈值会记为「重击」。停止可点悬浮窗按钮或按 F9；开始记录会替换当前轴（启动轴 + 循环轴）。
+        默认从当前队伍第一个有效号位开始；也可在悬浮窗准备界面改选。按 E / Q / R / 鼠标左键 / Shift / 鼠标右键 记录对应操作，
+        按 1 / 2 / 3 切人并继续记录；按住左键超过重击阈值会记为「重击」。等待首次切人模式下需先按 1 / 2 / 3 选择起始角色，
+        选择前的技能操作不会写入轴。停止可点悬浮窗按钮或按 F9。
       </div>
-      <div class="record-warn">仅使用系统级只读键鼠钩子，不注入、不拦截游戏操作；请自行评估 ACE 风险。</div>
+      <div class="record-note small" id="record-status" hidden></div>
+      <label class="record-game-option" hidden>
+        <input type="checkbox" id="record-game-input">
+        <span>鸣潮兼容录制（仅在游戏前台读取绑定键鼠，适用于进游戏后仍为 0 步）</span>
+      </label>
+      <div class="record-warn">仅使用系统只读输入接口，不注入、不拦截游戏操作。请自行评估 ACE 风险。</div>
       <div class="record-actions">
-        <button class="btn primary" id="record-start"><span class="ui-ico" data-ui="play"></span>打开悬浮窗并开始记录</button>
+        <button class="btn primary" id="record-start"><span class="ui-ico" data-ui="play"></span>打开录制悬浮窗</button>
         <button class="btn ghost" id="record-cancel">取消</button>
       </div>
     </div>
@@ -1326,6 +1352,7 @@
 <script src="js/gamepad-settings-model.js"></script>
 <script src="js/gamepad-editor.js"></script>
 <script src="js/app-settings-gamepad.js"></script>
+<script src="js/app-practice-permission.js"></script>
 <script src="js/app-settings-input.js"></script>
 <script src="js/app-settings-gpu.js"></script>
 <script src="js/app-settings.js"></script>
@@ -1345,6 +1372,7 @@
 <script src="js/app-axis-editor-tools.js"></script>
 <script src="js/app-timeline-tooltip.js"></script>
 <script src="js/app-axis-editor.js"></script>
+<script src="js/app-record-recovery.js"></script>
 <script src="js/app-recorder.js"></script>
 <script src="js/app-team-manager.js"></script>
 <script src="js/app-team-list.js"></script>

@@ -25,6 +25,7 @@ const App = (function () {
   let backendOnline = false;
 
   let saveTimer = null;
+  let saveGeneration = 0;
   let restoring = true;
 
   // 轴级播放覆盖（null = 跟随设置里的全局值）
@@ -76,6 +77,8 @@ const App = (function () {
     // 自动从 URL 导入（旧分享链接 → 补默认键位并迁入循环轴）
     const importData = Share.tryImportFromUrl();
     if (importData) await AppAxisIO.applyImportedData(importData);
+
+    AppRecorder.recoverPending();
 
     // 探测后端
     Api.check().then(updateBackendStatus);
@@ -198,7 +201,8 @@ const App = (function () {
       getAxisSnapshot,
       applyAxis,
       updateBackendStatus,
-      markSaved: AppShell.markSaved,
+      getSaveGeneration: () => saveGeneration,
+      getSaveTeamId: () => AppTeams.getActiveTeamId(),
       toast: AppShell.toast,
       openModal: AppShell.openModal,
       closeModal: AppShell.closeModal,
@@ -237,7 +241,12 @@ const App = (function () {
       openModal: AppShell.openModal,
       closeModal: AppShell.closeModal,
       closeEditor: () => AppAxisEditor.close(),
-      applyRecordedSteps
+      applyRecordedSteps,
+      getSaveTeamId: () => AppTeams.getActiveTeamId(),
+      saveDraftNow,
+      getSaveGeneration: () => saveGeneration,
+      getSaveIdentity: () => JSON.stringify([Timeline.getDocumentId(), Timeline.getRevision(),
+        AppTeams.getActiveTeamId(), team, getAxisName(), getAxisSnapshot()])
     });
 
     // 队伍编成 / 切换（每队一份轴：切换时保存当前轴并载入目标轴）
@@ -461,6 +470,7 @@ const App = (function () {
 
   function scheduleSave() {
     if (restoring) return;
+    saveGeneration++;
     clearTimeout(saveTimer);
     if (typeof AppShell !== 'undefined' && AppShell.markSaving) AppShell.markSaving();
     saveTimer = setTimeout(saveDraftNow, 300);
@@ -468,6 +478,7 @@ const App = (function () {
 
   // 单一保存出口：草稿与当前队伍轴都写入成功后，状态栏才显示已保存
   function saveDraftNow() {
+    // 保存现有快照不产生新编辑版本，不能使同版手动轴库请求失效。
     clearTimeout(saveTimer);
     saveTimer = null;
     const snapshot = getAxisSnapshot();

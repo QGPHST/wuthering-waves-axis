@@ -23,10 +23,12 @@ const Hotkey = require('./hotkey');
 const { createRuntimeController } = require('./runtime-controller');
 const { createDataGuard } = require('./update-data');
 const registerAllIpc = require('./ipc/register-all');
+const { createCaptureBroker } = require('./game-input-broker');
 
 let backend = null;
 let controller = null;
 let tray = null;
+let captureBroker = null;
 
 function createMainWindow() {
   const win = Windows.createMainWindow();
@@ -57,7 +59,8 @@ function initApp() {
   const service = createGamepadService(app.isPackaged ? {} : {
     native: { resourcesPath: require('node:path').resolve(__dirname, '../build') }
   });
-  controller = createRuntimeController({ Settings, Windows, sendToOverlay, service });
+  captureBroker = createCaptureBroker();
+  controller = createRuntimeController({ Settings, Windows, sendToOverlay, service, inputBroker: captureBroker });
   controller.initRuntime();
 
   startBackend()
@@ -73,7 +76,7 @@ function initApp() {
         userDataDir: app.getPath('userData'), installDir: path.dirname(app.getPath('exe')),
         storeDir: backend.storeDir, appVersion: app.getVersion(), port, originalPort: 3789
       });
-      const services = registerAllIpc({ app, backend, controller, sendToOverlay, dataGuard });
+      const services = registerAllIpc({ app, backend, controller, sendToOverlay, dataGuard, captureBroker });
       tray = services.tray;
       Windows.setVisibilityHook(visible => {
         Hotkey.setVisible(visible);
@@ -141,6 +144,7 @@ app.on('activate', () => {
 app.on('will-quit', () => {
   app.releaseSingleInstanceLock();
   InputMonitor.stop();
+  if (captureBroker) captureBroker.dispose();
   Hotkey.dispose();
   if (controller) controller.dispose();
   if (backend) {

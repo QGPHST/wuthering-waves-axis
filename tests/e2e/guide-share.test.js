@@ -10,6 +10,17 @@ app.setPath('userData', tmp);
 process.env.WW_AXIS_DATA_DIR = path.join(tmp, 'data');
 const guide = require('../../desktop/guide-window');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+// 条件等待：只等待真实布局完成，超时仍失败，不用固定延时掩盖时序问题。
+async function waitForLayout(label, probe, timeout = 5000) {
+  const started = Date.now();
+  let last = null;
+  while (Date.now() - started < timeout) {
+    last = await probe();
+    if (last) return last;
+    await wait(50);
+  }
+  throw new Error('等待布局更新超时（' + timeout + 'ms）: ' + label + ' · 最后状态: ' + JSON.stringify(last));
+}
 let count = 0;
 function check(value, label) {
   assert.ok(value, label);
@@ -213,7 +224,18 @@ async function run() {
   await ready(win, '#toc-overlay:not([hidden])');
   await doc("document.querySelectorAll('#toc-overlay a')[1].click()");
   await ready(win, '#toc-overlay a[aria-current]');
-  check(await doc("document.querySelector('#toc-overlay a[aria-current]').textContent==='三种布局' && Math.abs(document.querySelector('#overlay h3:nth-of-type(2)').getBoundingClientRect().top-20)<2"), '跳转并突出悬浮窗的三种布局');
+  const overlayJump = await doc(`(() => {
+    const head = document.querySelector('.doc-head').getBoundingClientRect();
+    const heading = document.querySelector('#overlay h3:nth-of-type(2)').getBoundingClientRect();
+    return {
+      active: document.querySelector('#toc-overlay a[aria-current]')?.textContent,
+      highlighted: document.querySelectorAll('#toc a[aria-current]').length === 1,
+      gap: heading.top - head.bottom,
+      visible: heading.top >= head.bottom && heading.bottom <= window.innerHeight
+    };
+  })()`);
+  check(overlayJump.active === '三种布局' && overlayJump.highlighted &&
+    Math.abs(overlayJump.gap - 20) < 2 && overlayJump.visible, '跳转并突出悬浮窗的三种布局');
   await doc("document.querySelector('[aria-controls=toc-overlay]').click();window.scrollBy(0,10)");
   await wait(80);
   check(await doc("document.querySelector('#toc-overlay').hidden && document.querySelector('[aria-controls=toc-overlay]').getAttribute('aria-expanded')==='false'"), '手动折叠后同章滚动保持收起');
@@ -234,6 +256,176 @@ async function run() {
   await doc("document.querySelector('a[target=_blank]').click()");
   await wait(250);
   check(opened.length===1 && opened[0]===guide.STAR_URL, '仅允许项目仓库链接');
+  /* ---------- 边界回归：吸顶标题栏与滚动定位 ---------- */
+  const viewState = () => doc(`(() => {
+    const head = document.querySelector('.doc-head').getBoundingClientRect();
+    return {
+      innerWidth: window.innerWidth,
+      headTop: head.top,
+      headHeight: head.height,
+      scrollY: window.scrollY,
+      scrollPaddingTop: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+      headOffsetHeight: head.height ? document.querySelector('.doc-head').offsetHeight : 0,
+      inlineScrollPadding: document.documentElement.style.scrollPaddingTop,
+      observerCount: window.__guideHeadResize ? window.__guideHeadResize.count : 0,
+      observerHeight: window.__guideHeadResize ? window.__guideHeadResize.height : 0
+    };
+  })()`);
+  const targetState = selector => doc(`(() => {
+    const head = document.querySelector('.doc-head').getBoundingClientRect();
+    const target = document.querySelector(${JSON.stringify(selector)});
+    const box = target.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + Math.min(120, box.width / 2), box.top + Math.min(box.height / 2, 10));
+    const current = document.querySelectorAll('#toc a[aria-current]');
+    return {
+      scrollY: window.scrollY,
+      maxScroll: document.documentElement.scrollHeight - window.innerHeight,
+      innerHeight: window.innerHeight,
+      headTop: head.top,
+      headBottom: head.bottom,
+      top: box.top,
+      bottom: box.bottom,
+      gap: box.top - head.bottom,
+      active: current[0]?.textContent?.trim() || '',
+      activeCount: current.length,
+      uncovered: !!hit && (hit === target || target.contains(hit) || hit.contains(target))
+    };
+  })()`);
+  const settleScroll = async () => {
+    let last = await doc('window.scrollY');
+    for (let i = 0; i < 60; i++) {
+      await wait(60);
+      const now = await doc('window.scrollY');
+      if (Math.abs(now - last) < 0.5) return now;
+      last = now;
+    }
+    return last;
+  };
+  const wide = await viewState();
+  // 测试侧 ResizeObserver 仅用于确认窄窗布局变化真的触发了观察回调；不参与产品布局。
+  await doc(`(() => {
+    window.__guideHeadResize = { count: 0, height: 0, width: 0 };
+    if (typeof ResizeObserver !== 'function') return false;
+    const observer = new ResizeObserver(entries => {
+      const rect = entries[0].contentRect;
+      window.__guideHeadResize = { count: window.__guideHeadResize.count + 1, height: rect.height, width: rect.width };
+    });
+    observer.observe(document.querySelector('.doc-head'));
+    window.__guideHeadResizeObserver = observer;
+    return true;
+  })()`);
+  const observerBase = await waitForLayout('测试用 ResizeObserver 初始化', async () => {
+    const value = await doc('window.__guideHeadResize ? window.__guideHeadResize.count : 0');
+    return value > 0 ? value : null;
+  }, 2000);
+  win.show();
+  win.focus();
+  if (typeof win.webContents.setBackgroundThrottling === 'function') {
+    win.webContents.setBackgroundThrottling(false);
+  }
+  const [minWidth, minHeight] = win.getMinimumSize();
+  win.setMinimumSize(400, 400);
+  const [restoreWidth, restoreHeight] = win.getContentSize();
+  win.setContentSize(520, restoreHeight);
+  const narrow = await waitForLayout('窄窗标题换行与滚动内边距同步', async () => {
+    const state = await viewState();
+    return state.innerWidth === 520 &&
+      state.headHeight > wide.headHeight + 1 &&
+      Math.abs(state.scrollPaddingTop - state.headHeight) < 1 &&
+      state.observerCount > observerBase ? state : null;
+  });
+  console.log('  窗口几何: ' + JSON.stringify({
+    wide: { width: wide.innerWidth, headHeight: wide.headHeight, scrollPaddingTop: wide.scrollPaddingTop },
+    narrow: {
+      width: narrow.innerWidth, headHeight: narrow.headHeight, scrollPaddingTop: narrow.scrollPaddingTop,
+      headOffsetHeight: narrow.headOffsetHeight, inlineScrollPadding: narrow.inlineScrollPadding,
+      observerCount: narrow.observerCount, observerHeight: narrow.observerHeight
+    }
+  }));
+  check(Math.abs(wide.headTop) < 0.5 && Math.abs(wide.scrollPaddingTop - wide.headHeight) < 1 &&
+    narrow.innerWidth === 520 && narrow.headHeight > wide.headHeight + 1 &&
+    Math.abs(narrow.scrollPaddingTop - narrow.headHeight) < 1 &&
+    narrow.observerCount > observerBase,
+    '窗口缩窄标题换行后按实际标题栏高度重算滚动内边距');
+  await doc("document.querySelector('#menu-btn').click()");
+  await wait(220);
+  const menuOpen = await doc("document.body.classList.contains('nav-open')");
+  await doc("document.querySelectorAll('#toc-overlay a')[1].click()");
+  await wait(250);
+  const narrowJump = await targetState('#overlay h3:nth-of-type(2)');
+  const navClosed = await doc("!document.body.classList.contains('nav-open')");
+  console.log('  窄窗跳转: ' + JSON.stringify({ gap: narrowJump.gap, top: narrowJump.top, headBottom: narrowJump.headBottom, active: narrowJump.active }));
+  check(menuOpen && navClosed && narrowJump.active === '三种布局' && narrowJump.activeCount === 1 &&
+    Math.abs(narrowJump.gap - 20) < 2, '窄窗标题换行后目录跳转仍定位在标题栏下方 20px 且高亮正确');
+  check(narrowJump.uncovered && narrowJump.top >= narrowJump.headBottom && narrowJump.bottom <= narrowJump.innerHeight,
+    '跳转后章节标题未被常驻标题栏遮挡');
+  win.setContentSize(restoreWidth, restoreHeight);
+  win.setMinimumSize(minWidth, minHeight);
+  const restored = await waitForLayout('窗口恢复后吸顶栏与滚动内边距重新对齐', async () => {
+    const state = await viewState();
+    return Math.abs(state.headHeight - wide.headHeight) < 0.5 && Math.abs(state.headTop) < 0.5 &&
+      Math.abs(state.scrollPaddingTop - state.headHeight) < 1 ? state : null;
+  });
+  check(Math.abs(restored.headHeight - wide.headHeight) < 0.5 && Math.abs(restored.headTop) < 0.5 &&
+    Math.abs(restored.scrollPaddingTop - restored.headHeight) < 1,
+    '窗口尺寸恢复后吸顶栏高度与滚动内边距重新对齐');
+  await doc("document.querySelector('#toc a[href=\"#settings\"]').click()");
+  await wait(250);
+  const topAccess = await doc(`(() => {
+    const btn = document.querySelector('#top-btn');
+    const box = btn.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return {
+      scrollY: window.scrollY,
+      headTop: document.querySelector('.doc-head').getBoundingClientRect().top,
+      inside: box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth,
+      hitSelf: !!hit && (hit === btn || btn.contains(hit))
+    };
+  })()`);
+  check(topAccess.scrollY > 1000 && Math.abs(topAccess.headTop) < 0.5 && topAccess.inside && topAccess.hitSelf,
+    '滚动到正文深处后顶部按钮仍可访问');
+  await doc("document.querySelector('#top-btn').click()");
+  await settleScroll();
+  const afterTop = await doc("({ scrollY: window.scrollY, active: document.querySelector('#toc a[aria-current]')?.textContent || '' })");
+  check(afterTop.scrollY === 0 && afterTop.active === '快速开始', '回到顶部按钮能正常工作');
+  await doc(`(() => {
+    const input = document.querySelector('#search');
+    input.value = 'Skydive';
+    input.dispatchEvent(new Event('input'));
+  })()`);
+  await settleScroll();
+  const searchGeo = await doc(`(() => {
+    const first = document.querySelector('.doc-section.match');
+    const head = document.querySelector('.doc-head').getBoundingClientRect();
+    const h2 = first.querySelector('h2').getBoundingClientRect();
+    return {
+      id: first.id,
+      scrollY: window.scrollY,
+      gap: h2.top - head.bottom,
+      visible: h2.top >= head.bottom && h2.top < window.innerHeight
+    };
+  })()`);
+  console.log('  搜索定位: ' + JSON.stringify(searchGeo));
+  check(searchGeo.id === 'files-share' && searchGeo.scrollY > 0 && Math.abs(searchGeo.gap - 20) < 2 && searchGeo.visible,
+    '搜索结果定位不会被标题栏遮挡');
+  await doc(`(() => {
+    const input = document.querySelector('#search');
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    input.blur();
+  })()`);
+  await wait(150);
+  await doc("document.querySelector('#toc a[href=\"#faq\"]').click()");
+  await wait(220);
+  await doc("Array.from(document.querySelectorAll('#toc-faq a')).at(-1).click()");
+  await wait(250);
+  const bottomJump = await targetState('#faq-sub-8');
+  const bottomReached = bottomJump.scrollY >= bottomJump.maxScroll - 1;
+  const bottomAligned = Math.abs(bottomJump.gap - 20) < 2;
+  const bottomVisible = bottomJump.uncovered && bottomJump.top >= bottomJump.headBottom && bottomJump.bottom <= bottomJump.innerHeight;
+  console.log('  底部章节: ' + JSON.stringify({ scrollY: bottomJump.scrollY, maxScroll: bottomJump.maxScroll, gap: bottomJump.gap, top: bottomJump.top, headBottom: bottomJump.headBottom, bottomReached, bottomAligned, bottomVisible, active: bottomJump.active }));
+  check(bottomJump.active === '数据在哪里？' && bottomJump.activeCount === 1 &&
+    (bottomReached ? bottomVisible : bottomAligned), '页面底部章节按实际可滚动范围保持可见且高亮正确');
   console.log('使用文档与分享显示: ' + count + ' 项 · 通过 ' + count + ' · 失败 0');
 }
 setTimeout(() => app.exit(1), 30000).unref();

@@ -23,6 +23,8 @@ let port = 0;
 let moveTimer = null;
 // 悬浮窗显示 / 隐藏回调: 主进程据此只在可见时注册播放快捷键
 let visibilityHook = null;
+// 悬浮窗被销毁（含关闭 / 回收）时通知录制等依赖窗口生命周期的模块
+let overlayClosedHook = null;
 
 // 悬浮窗基准尺寸与等比缩放: 拉动边缘时保持宽高比, 避免内容被压扁
 const OVERLAY_BASE_WIDTH = 980;
@@ -141,6 +143,10 @@ function init(appPort) {
 // 注册悬浮窗可见性回调（主进程用于动态启停播放快捷键）
 function setVisibilityHook(fn) {
   visibilityHook = typeof fn === 'function' ? fn : null;
+}
+
+function setOverlayClosedHook(fn) {
+  overlayClosedHook = typeof fn === 'function' ? fn : null;
 }
 
 // 渲染层不应跳转到外部页面 / 被 window.open 打开新窗口
@@ -330,6 +336,9 @@ function ensureOverlay() {
     compact = false;
     compactRestore = null;
     if (visibilityHook) visibilityHook(false);
+    if (overlayClosedHook) {
+      try { overlayClosedHook(); } catch (err) { /* 生命周期回调异常不影响窗口清理 */ }
+    }
     notifyMain();
   });
 
@@ -373,6 +382,17 @@ function updateAxis(axis) {
     overlayWin.webContents.send('overlay:axis', currentAxis);
   }
   return true;
+}
+
+// 立即落盘当前悬浮窗位置 / 尺寸（拖动 / 缩放防抖未触发时，状态切换前调用）
+function flushOverlayBounds() {
+  if (moveTimer) {
+    clearTimeout(moveTimer);
+    moveTimer = null;
+  }
+  if (!overlayWin || overlayWin.isDestroyed() || compact) return;
+  const b = overlayWin.getBounds();
+  savePosition(b.x, b.y, b.width, b.height);
 }
 
 // 清空保存的 x/y，并把已打开的悬浮窗移回主屏中央
@@ -559,12 +579,14 @@ function getMainWindow() {
 module.exports = {
   init,
   setVisibilityHook,
+  setOverlayClosedHook,
   createMainWindow,
   showOverlay,
   hideOverlay,
   updateAxis,
   setPadHint,
   refreshAxis,
+  flushOverlayBounds,
   resetOverlayPosition,
   editOverlay,
   setEditing,

@@ -190,3 +190,5 @@ const CharacterModes = (function () {
   }
   return { list, normalize, current, effective };
 })();
+
+if (typeof module !== 'undefined' && module.exports) module.exports = CharacterModes;

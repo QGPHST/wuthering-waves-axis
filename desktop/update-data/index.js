@@ -56,6 +56,32 @@ function createDataGuard(options) {
     return chain.then(() => ({ ok: true, idle: true }));
   }
 
+  // Synchronous readback and removal share one main-process turn. Never
+  // release a recording on a renderer acknowledgement alone.
+  function verifyRecording(item, proof) {
+    try {
+      const loaded = archive.load();
+      if (loaded.status !== 'ok' || !proof || !item?.steps?.length) return false;
+      const doc = loaded.archive;
+      if (doc.pendingHydrate || doc.migration.status === 'pending' ||
+          doc.archiveId !== proof.archiveId || doc.revision !== proof.revision) return false;
+      const keys = doc.data.keys;
+      const draft = JSON.parse(keys.wuthering_axis_draft_v1);
+      const sameSteps = axis => Array.isArray(axis?.loopSteps) && !axis.loopSteps.length &&
+        JSON.stringify(axis.startupSteps) === JSON.stringify(item.steps);
+      const sameMembers = members => Array.isArray(members) && members.length <= 3 &&
+        [0, 1, 2].every(i => (members[i] ?? null) === (item.team[i] ?? null));
+      if (!sameSteps(draft) || !sameMembers(draft.team) || draft.teamId !== proof.teamId) return false;
+      if (proof.teamId === null) return true;
+      if (typeof proof.teamId !== 'string' || !proof.teamId) return false;
+      const teams = JSON.parse(keys.wuthering_axis_teams_v1);
+      const member = teams.teams.find(t => t.id === proof.teamId);
+      const axes = JSON.parse(keys.wuthering_axis_team_axes_v1);
+      return teams.activeId === proof.teamId && sameMembers(member?.members) &&
+        Object.hasOwn(axes, proof.teamId) && sameSteps(axes[proof.teamId]);
+    } catch { return false; }
+  }
+
   function originFor(portNumber) {
     return 'http://127.0.0.1:' + portNumber;
   }
@@ -287,7 +313,7 @@ function createDataGuard(options) {
   }
 
   return {
-    bootstrap, sync, ackHydrate, resolveConflict, flush,
+    bootstrap, sync, ackHydrate, resolveConflict, flush, verifyRecording,
     createBackup, listBackups, verifyBackup, pruneBackups, restoreBackup,
     markUpgradePending, getPendingUpgrade, clearUpgradePending,
     checkUpgradeSafety, prepareUpgrade, inventory, status,

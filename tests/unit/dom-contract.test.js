@@ -337,7 +337,7 @@ const listenedEvents = new Set([
 ]);
 const processSources = mainProcessSrc;
 const sentEvents = new Set(
-  [...processSources.matchAll(/(?:\.send|sendToOverlay)\(\s*'([^']+)'/g)].map(m => m[1])
+  [...processSources.matchAll(/(?:\.send|sendToOverlay|sendToMain)\(\s*'([^']+)'/g)].map(m => m[1])
 );
 
 check('preload 监听的推送事件都有主进程发送方', () => {

@@ -12,6 +12,12 @@ const AppAxisIO = (function () {
 
   let ctx = null;
   let sharePayload = null;
+  let libraryRequest = 0;
+
+  function saveIdentity() {
+    return JSON.stringify([Timeline.getDocumentId(), Timeline.getRevision(),
+      ctx.getSaveTeamId?.(), ctx.getAxisName(), ctx.getTeam(), ctx.getAxisSnapshot()]);
+  }
 
   function init(bridge) {
     ctx = bridge;
@@ -93,7 +99,13 @@ const AppAxisIO = (function () {
     const payload = currentAxisData();
     if (!payload) return;
 
+    const request = ++libraryRequest;
+    const identity = saveIdentity();
+    const generation = ctx.getSaveGeneration?.();
+    const sameTarget = () => request === libraryRequest && saveIdentity() === identity;
+    const current = () => sameTarget() && generation === ctx.getSaveGeneration?.();
     const online = await Api.check();
+    if (!sameTarget()) return;
     ctx.updateBackendStatus(online);
 
     let saved = null;
@@ -107,6 +119,7 @@ const AppAxisIO = (function () {
         console.warn('[Api] 保存失败,回退本地:', e);
       }
     }
+    if (!current()) return;
     if (!saved) {
       saved = Storage.saveAxis(payload);
       where = '本地';
@@ -118,8 +131,15 @@ const AppAxisIO = (function () {
       return;
     }
 
-    ctx.markSaved();
-    ctx.toast(`已保存「${saved.name}」到${where}`);
+    // 轴库回执只反馈本次另存，不能清除草稿或队伍存档的失败状态。
+    const fields = ['name', 'team', 'startupSteps', 'loopSteps', 'loop', 'variables', 'conditions', 'loopCount'];
+    const settings = axis => Object.entries(axis.settings || {}).filter(([,v]) => v != null).sort();
+    if (fields.some(key => JSON.stringify(saved[key]) !== JSON.stringify(payload[key])) ||
+        JSON.stringify(settings(saved)) !== JSON.stringify(settings(payload))) {
+      ctx.toast('轴库回执与保存目标不符，未确认保存成功');
+      return;
+    }
+    if (current()) ctx.toast(`已保存「${saved.name}」到${where}轴库`);
   }
 
   /* ---------- 分享 ---------- */

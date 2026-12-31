@@ -76,12 +76,16 @@ contextBridge.exposeInMainWorld('overlayAPI', {
     ipcRenderer.on('axis:monitor', (_e, payload) => cb(payload));
   },
 
-  // 操作录制：状态推送 + 停止 / 取消
+  // 操作录制：准备 / 倒计时 / 录制状态推送 + 开始 / 停止 / 取消 / 选起始号位
   onRecordState: (cb) => {
     ipcRenderer.on('record:state', (_e, payload) => cb(payload));
   },
-  recordStop: () => ipcRenderer.invoke('record:stop'),
-  recordCancel: () => ipcRenderer.invoke('record:cancel'),
+  recordStart: sessionId => ipcRenderer.invoke('record:start', sessionId),
+  recordProbe: sessionId => ipcRenderer.invoke('record:probe', sessionId),
+  recordAuthorize: sessionId => ipcRenderer.invoke('record:authorize', sessionId),
+  recordStop: sessionId => ipcRenderer.invoke('record:stop', sessionId),
+  recordCancel: sessionId => ipcRenderer.invoke('record:cancel', sessionId),
+  recordSelectSlot: (slot, sessionId) => ipcRenderer.invoke('record:select-slot', sessionId, slot),
   getRecordStatus: () => ipcRenderer.invoke('record:status'),
 
   // 1.1.1: 中英切换（主窗口改语言后即时同步）

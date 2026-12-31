@@ -19,6 +19,7 @@ const { normalizeKeymap } = require('../axis-runtime');
 const { createUpdateLifecycle } = require('../update/lifecycle');
 const registerUpdateDataIpc = require('../update-data/ipc');
 const Recorder = require('../recorder');
+const { createRecordRecovery } = require('../record-recovery');
 const registerWindowIpc = require('./window-ipc');
 const registerAppLinksIpc = require('./app-links-ipc');
 const registerCloudShareIpc = require('./cloud-share-ipc');
@@ -30,16 +31,21 @@ const registerHotkeyIpc = require('./hotkey-ipc');
 const registerUpdateIpc = require('./update-ipc');
 const registerPacksIpc = require('./packs-ipc');
 
-module.exports = function registerAllIpc({ app, backend, controller, sendToOverlay, dataGuard, cloudShareOptions }) {
+module.exports = function registerAllIpc({
+  app, backend, controller, sendToOverlay, dataGuard, cloudShareOptions, recordOptions, captureBroker
+}) {
   const trustedPrefix = `http://127.0.0.1:${backend.port}/`;
   const trustedSender = event => {
     const frame = event && event.senderFrame;
     const url = frame && frame.url;
     return typeof url === 'string' && url.startsWith(trustedPrefix);
   };
+  const recordRecovery = createRecordRecovery(app.getPath('userData'));
   const lifecycle = dataGuard && createUpdateLifecycle({
     app, Windows, Settings, backend, guard: dataGuard,
-    isBusy: () => Recorder.status().recording || ['running', 'armed', 'paused'].includes(controller.getRuntime()?.state)
+    isBusy: () => recordRecovery.busy() || Recorder.status().recording ||
+      (typeof registerRecordIpc.isActive === 'function' && registerRecordIpc.isActive()) ||
+      ['running', 'armed', 'paused'].includes(controller.getRuntime()?.state)
   });
   const ipcMain = {
     handle(channel, listener) {
@@ -74,11 +80,24 @@ module.exports = function registerAllIpc({ app, backend, controller, sendToOverl
     handleRuntimeControl: controller.handleRuntimeControl,
     applyInputFollow: controller.applyInputFollow,
     saveMouseSwitch: controller.saveMouseSwitch,
-    currentMouseSwitch: controller.currentMouseSwitch
+    currentMouseSwitch: controller.currentMouseSwitch,
+    getCursorPoint: () => (recordOptions && typeof recordOptions.getCursorPoint === 'function'
+      ? recordOptions.getCursorPoint()
+      : screen.getCursorScreenPoint()),
+    recordRecovery,
+    dataGuard,
+    captureBroker,
+    recordOptions
   };
 
   const closeOverlay = registerOverlayIpc(ctx);
-  ctx.tray = createTrayController({ app, Settings, Windows, closeOverlay });
+  ctx.tray = createTrayController({ app, Settings, Windows, closeOverlay,
+    quitWarning() {
+      if (registerRecordIpc.isActive() || Recorder.status().recording) return '请先完成或取消录制，再退出。';
+      if (!recordRecovery.persist()) return '录制恢复副本写入失败或文件已变动。请先另存录制结果，检查磁盘和资料目录后重试。';
+      return '';
+    }
+  });
   registerWindowIpc(ctx);
   registerAppLinksIpc(ctx);
   // 只有独立源码验收入口传入测试配置，发行版始终读取内置配置。

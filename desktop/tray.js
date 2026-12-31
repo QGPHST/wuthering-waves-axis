@@ -2,7 +2,7 @@
 const path = require('path');
 const { Tray, Menu, nativeImage } = require('electron');
 
-function createTrayController({ app, Windows, Settings, closeOverlay }) {
+function createTrayController({ app, Windows, Settings, closeOverlay, quitWarning }) {
   let tray = null;
   let quitting = false;
   let requesting = false;
@@ -74,7 +74,14 @@ function createTrayController({ app, Windows, Settings, closeOverlay }) {
 
   function attach(win) {
     win.on('close', event => {
-      if (quitting || win.webContents.isCrashed() || win.webContents.isLoadingMainFrame()) return;
+      if (quitting) return;
+      if (win.webContents.isCrashed() || win.webContents.isLoadingMainFrame()) {
+        if (quitWarning?.()) {
+          event.preventDefault();
+          setImmediate(quit);
+        }
+        return;
+      }
       event.preventDefault();
       const action = Settings.get().app.closeAction;
       if (action === 'quit') {
@@ -103,7 +110,17 @@ function createTrayController({ app, Windows, Settings, closeOverlay }) {
     return true;
   }
 
-  app.on('before-quit', () => { quitting = true; });
+  app.on('before-quit', event => {
+    const warning = quitWarning?.();
+    if (warning) {
+      event.preventDefault();
+      quitting = false;
+      showMain();
+      require('electron').dialog.showErrorBox('暂时无法退出', warning);
+      return;
+    }
+    quitting = true;
+  });
   app.once('will-quit', dispose);
   return { attach, choose, showMain, refreshMenu };
 }

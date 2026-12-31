@@ -85,6 +85,7 @@ contextBridge.exposeInMainWorld('wwDesktop', {
     }
   },
   getInputFollow: () => ipcRenderer.invoke('input-follow:get'),
+  setGameCompatibility: enabled => ipcRenderer.invoke('input-follow:set-game-compatibility', !!enabled),
   setInputFollow: (enabled) => ipcRenderer.invoke('input-follow:set', !!enabled),
   setMouseSwitch: (patch) => ipcRenderer.invoke('input-follow:set-mouse-switch', patch),
   testMouseSwitch: () => ipcRenderer.invoke('input-follow:test-mouse-switch'),
@@ -93,11 +94,18 @@ contextBridge.exposeInMainWorld('wwDesktop', {
   setKeymap: (patch) => ipcRenderer.invoke('keymap:set', patch),
   getPlayOptions: () => ipcRenderer.invoke('play:get'),
   setPlayOptions: (patch) => ipcRenderer.invoke('play:set', patch),
-  // 操作录制：悬浮窗记录玩家按键并生成轴
-  recordStart: (payload) => ipcRenderer.invoke('record:start', payload),
-  recordStop: () => ipcRenderer.invoke('record:stop'),
-  recordCancel: () => ipcRenderer.invoke('record:cancel'),
+  // 操作录制：主窗口打开准备悬浮窗；正式录制由悬浮窗开始 / 停止
+  supportsGameInput: process.platform === 'win32' && process.arch === 'x64',
+  recordPrepare: (payload) => ipcRenderer.invoke('record:prepare', payload),
+  recordStart: sessionId => ipcRenderer.invoke('record:start', sessionId),
+  recordStop: sessionId => ipcRenderer.invoke('record:stop', sessionId),
+  recordCancel: sessionId => ipcRenderer.invoke('record:cancel', sessionId),
   getRecordStatus: () => ipcRenderer.invoke('record:status'),
+  getRecordRecovery: () => ipcRenderer.invoke('record:recovery'),
+  resolveRecordRecovery: (id, action, proof) => ipcRenderer.invoke('record:resolve-recovery', id, action, proof),
+  onRecordState: (cb) => {
+    ipcRenderer.on('record:state', (_e, payload) => cb(payload));
+  },
   onRecordDone: (cb) => {
     ipcRenderer.on('record:done', (_e, result) => cb(result));
   },

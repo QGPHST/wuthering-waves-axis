@@ -19,7 +19,8 @@ const { pathToFileURL } = require('node:url');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const TOOL = path.join(ROOT, 'tools', 'verify-update-artifacts.mjs');
-const CANDIDATE = path.join(ROOT, 'docs', '1.1.0', 'updates', 'release.candidate.yml');
+// 审核稿基线随源码包发行，避免测试依赖内部 docs 目录。
+const CANDIDATE = path.join(ROOT, 'tests', 'fixtures', 'release', 'release.candidate.yml');
 
 const Asar = require('@electron/asar');
 const yaml = require('js-yaml');
@@ -108,6 +109,11 @@ async function buildSharedAsar() {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: mod, version: '0.0.0' }), 'utf8');
     });
+    for (const file of ['desktop/update/signature.js', 'desktop/auto-update.js',
+      'desktop/update/engine.js', 'desktop/recording-helper-transport.js']) {
+      fs.mkdirSync(path.dirname(path.join(src, file)), { recursive: true });
+      fs.copyFileSync(path.join(ROOT, file), path.join(src, file));
+    }
     const dest = path.join(tmpRoot, `${name}.asar`);
     await Asar.createPackage(src, dest);
     return dest;
@@ -659,6 +665,9 @@ async function main() {
   await artifactCase('app.asar 缺 builder-util-runtime → runtime_updater_missing',
     fx => fx.setAppAsar(asarNoRuntime), 'runtime_updater_missing',
     { verify: fx => ({ unpackedDir: fx.unpackedDir }) });
+  await artifactCase('拒绝本机高权限测试目录',
+    fx => fs.mkdirSync(path.join(fx.unpackedDir, 'recording-helper')), 'unbound_helper',
+    { verify: fx => ({ unpackedDir: fx.unpackedDir }) });
   await artifactCase('app.asar 损坏 → asar_invalid',
     fx => fs.writeFileSync(path.join(fx.unpackedDir, 'resources', 'app.asar'), 'corrupted asar bytes'),
     'asar_invalid', { verify: fx => ({ unpackedDir: fx.unpackedDir }) });
@@ -1064,9 +1073,9 @@ async function main() {
       createRun.includes('-F draft=true') && createRun.includes('target_commitish="$SHA"'));
     check('草稿创建阶段不写 make_latest / --latest',
       !createRun.includes('make_latest') && !createRun.includes('--latest'));
-    check('publish 逐个上传 5 个资产（setup/blockmap/portable/source/latest.yml）',
+    check('publish 逐个上传 6 个资产（setup/sha256/blockmap/portable/source/latest.yml）',
       createRun.includes('https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$name') &&
-      ['WWAxis-$VERSION-setup.exe', 'WWAxis-$VERSION-setup.exe.blockmap',
+      ['WWAxis-$VERSION-setup.exe.sha256', 'WWAxis-$VERSION-setup.exe', 'WWAxis-$VERSION-setup.exe.blockmap',
         'WWAxis-$VERSION-portable.exe', 'WWAxis-$VERSION-source.zip', 'latest.yml']
         .every(name => createRun.includes(name)));
     check('草稿核对校验资产集合、state、大小与 digest',
@@ -1080,15 +1089,17 @@ async function main() {
     check('公开响应校验 draft/prerelease/tag/html_url/资产数',
       publishRun.includes('release.draft !== false') && publishRun.includes('release.prerelease !== false') &&
       publishRun.includes('release.tag_name !== tag') && publishRun.includes('release.html_url !== expectedUrl') &&
-      publishRun.includes('release.assets.length !== 5'));
+      publishRun.includes('release.assets.length !== 6'));
     check('公开后确认 releases/latest 指向当前标签',
       publishRun.includes('repos/$REPO/releases/latest') && publishRun.includes('latest_tag" != "$TAG"'));
     check('publish 的 GH_TOKEN 仅来自 github.token 环境变量',
       publishSteps.filter(step => step.env && step.env.GH_TOKEN)
         .every(step => step.env.GH_TOKEN === '${{ github.token }}') &&
       publishSteps.some(step => step.env && step.env.GH_TOKEN === '${{ github.token }}'));
-    check('全文不引用 secrets 或不安全的 gh release create',
-      !workflowText.includes('secrets.') && !publishRuns.includes('gh release create') &&
+    check('仅签名步骤可引用更新私钥且不使用 gh release create',
+      (workflowText.match(/secrets\./g) || []).length === 1 &&
+      publishSteps.some(step => step.env?.WWAXIS_UPDATE_PRIVATE_KEY === '${{ secrets.WWAXIS_UPDATE_PRIVATE_KEY }}' &&
+        step.run.includes('node tools/sign-update.cjs')) && !publishRuns.includes('gh release create') &&
       !/ghp_[A-Za-z0-9]/.test(workflowText));
     check('publish job 的权限声明块内出现 contents: write', /permissions:[\s\S]{0,80}contents: write/.test(workflowText));
   }

@@ -21,6 +21,7 @@ const OverlayPlay = (function () {
   let statusTimer = null;
   let audioCtx = null;
   let gamepadNotice = '';
+  let pendingStart = false;
 
   /* ---------- 步骤提示音（本地合成, 不联网） ---------- */
 
@@ -80,6 +81,7 @@ const OverlayPlay = (function () {
   }
 
   function updateChrome() {
+    if (typeof OverlayRecord !== 'undefined' && OverlayRecord.isActive()) return;
     if (!els.phaseChip || !els.phaseProgress) return;
 
     const st = state.runtimeState || (hasAPI ? 'idle' : (state.playing ? 'running' : 'idle'));
@@ -283,7 +285,10 @@ const OverlayPlay = (function () {
       const st = state.runtimeState || 'idle';
       if (st === 'armed' || st === 'running') control('pause');
       else if (st === 'paused') control('resume');
-      else control('start');
+      else if (!pendingStart) {
+        pendingStart = true;
+        control('start').finally(() => { pendingStart = false; });
+      }
       return;
     }
 
@@ -303,9 +308,7 @@ const OverlayPlay = (function () {
     });
   }
 
-  function isInputMode() {
-    return !!(state.monitor && state.monitor.active && state.monitor.mode === 'input');
-  }
+  const isInputMode = () => AppPracticePermission.isInputMode(state.monitor);
 
   // 步骤提示: 优先用状态机快照（与当前步严格对应）, 浏览器预览时回退轴数据
   function currentStepHint() {
@@ -315,9 +318,11 @@ const OverlayPlay = (function () {
     return [note, hint !== note && hint].filter(Boolean).join(' · ');
   }
 
-  function setStatus(text, tone) {
+  function setStatus(text, tone, compatibility = false) {
     if (!els.playStatus) return;
-    els.playStatus.textContent = I18n.t(text || '');
+    const display = I18n.t(text || '');
+    if (els.playStatus.textContent !== display) els.playStatus.textContent = display;
+    els.playStatus.classList.toggle('compatibility-status', compatibility);
     els.playStatus.classList.toggle('has-hint', !!currentStepHint());
     els.playStatus.dataset.tone = tone || 'info';
     els.playStatus.classList.add('show');
@@ -351,6 +356,11 @@ const OverlayPlay = (function () {
     }
 
     const st = state.runtimeState || 'idle';
+    const view = AppPracticePermission.describe(state.monitor);
+    if (AppPracticePermission.shouldShowNotice(view, st)) {
+      setStatus(AppPracticePermission.text(view, I18n.t), view.warning ? 'warn' : 'info', true);
+      return;
+    }
 
     if (st === 'armed') {
       setStatus(I18n.t('⏱ {n} 秒后开始 · {phase}', { n: state.countdown || 3, phase: label }), 'armed');
@@ -379,7 +389,8 @@ const OverlayPlay = (function () {
         }
         const key = OverlayPointer.expectedStepLabel();
         const hint = currentStepHint();
-        const tail = hint || I18n.t('只读监听');
+        const ready = view?.status === 'ready' ? I18n.t('兼容键鼠已就绪') : '';
+        const tail = [ready, hint].filter(Boolean).join(' · ') || I18n.t('只读监听');
         const waiting = key ? I18n.t('等待 {key}', { key }) : I18n.t('等待输入');
         setStatus(`${label} · ${waiting} · ${tail} · ${length.text}`, tone);
       } else {
@@ -417,6 +428,7 @@ const OverlayPlay = (function () {
       snapshot.monitor?.gamepad?.active !== false;
     if (gamepadNotice && (next === 'running' || next === 'idle' || next === 'finished' || next === 'armed')) gamepadNotice = '';
     state.runtimeState = next;
+    if (snapshot.monitor && typeof snapshot.monitor === 'object') state.monitor = snapshot.monitor;
     state.runtimeMode = snapshot.mode === 'input' ? 'input' : 'timed';
     state.runtimePhase = runtimePhaseOf(snapshot);
     if (typeof snapshot.loop === 'boolean') state.loop = snapshot.loop;
@@ -523,6 +535,8 @@ const OverlayPlay = (function () {
   }
 
   function applyWarning(payload) {
+    // Compatibility is a durable monitor snapshot, not an incorrect key press.
+    if (payload?.kind === 'keyboard-compatibility') return;
     if (payload && payload.kind === 'ignored') {
       flashStatus('↷ 已忽略按错 · 继续下一步', 'info', 900);
       return;

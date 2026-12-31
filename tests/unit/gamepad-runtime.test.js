@@ -64,20 +64,34 @@ async function recordingIpc() {
   };
   const saved = { inputFollow: { gamepad: { source: 'gamepad' } } };
   const Settings = { get: () => saved, patchChecked(patch) { Object.assign(saved, patch); } };
-  const Windows = { getStatus: () => ({}), getCurrentAxis() {}, showOverlay() {}, hideOverlay() {}, setEditing() {},
+  const Windows = {
+    getStatus: () => ({ visible: false, editing: false, compact: false, interactive: false }),
+    getCurrentAxis() {}, showOverlay() {}, hideOverlay() {}, setEditing() {},
+    setInteractive() {}, flushOverlayBounds() {}, setCompact() {}, setOverlayClosedHook() {},
     getMainWindow: () => ({ isMinimized: () => false, isDestroyed: () => false, show() {}, focus() {},
-      webContents: { isLoading: () => false, send(channel, value) { if (channel === 'record:done') result = value; } } }) };
+      webContents: { isLoading: () => false, send(channel, value) { if (channel === 'record:done') result = value; } } })
+  };
   const runtime = { state: 'idle', resetInputs() {} };
   const pad = createPadController({ service, runtime, Windows, Settings, changed() {}, sendToOverlay() {},
     recording: () => Recorder.status().recording });
+  const sender = Windows.getMainWindow().webContents;
+  sender.mainFrame = {};
+  Windows.getMainWindow = () => ({ webContents: sender, isDestroyed: () => false, isMinimized: () => false, show() {}, focus() {} });
+  const event = { sender, senderFrame: sender.mainFrame };
   register({ ipcMain: { handle(id, fn) { handlers[id] = fn; } }, Windows, Settings, runtime, pad,
-    sendToOverlay() {}, InputMonitor: { available: () => hook, start(cb) { key = cb; return true; },
+    recordOptions: { countdownMs: 0 }, sendToOverlay() {},
+    InputMonitor: { available: () => hook, start(cb) { key = cb; return true; },
       status: () => ({ running: !!key }), stop() { key = null; } } });
-  const start = () => handlers['record:start']({}, { team: ['a','b'], startSlot: 1 });
+  const start = () => {
+    const prep = handlers['record:prepare'](event, { team: ['a','b'], startSlot: 1 });
+    if (!prep.ok) return prep;
+    return handlers['record:start'](event, handlers['record:status']().sessionId);
+  };
   const fire = async (code, type = 'down', at = performance.now()) => { emit({ type, code, at }); await Promise.resolve(); };
   const tap = async code => { await fire(code); await fire(code, 'up'); };
   const initial = start();
   equal(initial.ok, true);
+  equal(initial.status.phase, 'recording');
   equal(Math.abs(initial.status.startedAt - Date.now()) < 5000, true);
   equal(bridge.isArmed(), true);
   key({ code: 'KeyE', type: 'keydown' });
@@ -105,7 +119,7 @@ async function recordingIpc() {
   hook = false;
   equal(start().ok, true);
   await tap('north');
-  equal(handlers['record:stop']().count, 1);
+  equal(handlers['record:stop'](event, handlers['record:status']().sessionId).count, 1);
   hook = true;
   pad.save({ source: 'mixed', bindings: { heavy: 'east' } });
   equal(start().ok, true);
@@ -118,10 +132,10 @@ async function recordingIpc() {
   equal(Recorder.status().count, 2);
   await fire('west', 'down', performance.now() - 900);
   await fire('west', 'up');
-  equal(handlers['record:stop']().steps[2].action, 'normal');
+  equal(handlers['record:stop'](event, handlers['record:status']().sessionId).steps[2].action, 'normal');
   equal(start().ok, true);
   const stale = emit;
-  handlers['record:cancel']();
+  handlers['record:cancel'](event, handlers['record:status']().sessionId);
   equal(bridge.isArmed(), false);
   equal(start().ok, true);
   stale({ code: 'north', type: 'down', at: performance.now() });

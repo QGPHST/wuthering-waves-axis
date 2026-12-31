@@ -9,27 +9,97 @@ const InputMonitor = require('./input-monitor');
 const Recorder = require('./recorder');
 const TeamSlot = require('./team-slot');
 const { AxisRuntime } = require('./axis-runtime');
+const RecordIpc = require('./ipc/record-ipc');
+const { expectedInputs, isInput } = require('./runtime/keymap');
 
 const { createPadController } = require('./gamepad/controller');
 
-function createRuntimeController({ Settings, Windows, sendToOverlay, service }) {
+function createRuntimeController({ Settings, Windows, sendToOverlay, service, inputBroker,
+  platform = process.platform, arch = process.arch }) {
   let pad;
   let runtime = null;
   let mouseSwitchCache = null;
+  let lease = null;
+  let practiceConsumer = null;
+
+  let serial = 0;
+  let localPending = 0, localUnknown = false, observation = 0, previousEvidence = '', brokerGeneration = 0;
+  const issued = new WeakMap();
+  let retired = false;
+  function observeRelease({ purpose } = {}) {
+    if (purpose !== 'practice') return null;
+    let remote = null;
+    try { remote = inputBroker?.observeRelease?.({ purpose }); } catch { /* Unknown backend. */ }
+    const valid = remote?.purpose === purpose && remote?.scope === 'broker-js' &&
+      Number.isSafeInteger(remote.generation) && remote.generation >= 0 &&
+      Number.isSafeInteger(remote.observation) && remote.observation >= 0 &&
+      remote.sessionId === (serial || null) && remote.generation === brokerGeneration &&
+      ['idle','active','draining','released','unknown'].includes(remote.state);
+    const uncertain = !valid || localUnknown || remote.state === 'unknown';
+    const busy = !!lease && !lease.terminal;
+    const state = localPending ? 'draining' : uncertain ? 'unknown' : busy ? 'active' : remote.state;
+    const count = key => valid && Number.isSafeInteger(remote[key]) && remote[key] >= 0 ? remote[key] : null;
+    const counts = { owners: busy ? 1 : count('owners'), pending: localPending || count('pending'),
+      connections:count('connections'), subscriptions:count('subscriptions'), timers:count('timers') };
+    let currentRelease = false;
+    try { currentRelease = valid && inputBroker.isCurrentRelease?.(remote, { purpose }) === true; } catch { /* Unknown. */ }
+    const released = !uncertain && !busy && !localPending && currentRelease && remote.released === true &&
+      Object.values(counts).every(n => n === 0);
+    const signature = JSON.stringify([serial,state,counts,remote?.generation,remote?.observation,remote?.backend,remote?.reason,released,localUnknown]);
+    if (signature !== previousEvidence) { observation++; previousEvidence = signature; }
+    const snapshot = Object.freeze({ purpose, sessionId:serial || null,generation:serial,observation,state,
+      scope:'runtime-practice-js',backend:valid ? remote.backend : 'unknown',released,globalReleased:false,
+      ...counts,reason:uncertain ? 'uncertain-broker-release' : localPending ? 'runtime-close-pending' : remote.reason });
+    issued.set(snapshot, { observation, serial });
+    return snapshot;
+  }
+  function isCurrentRelease(snapshot, { purpose } = {}) {
+    if (purpose !== 'practice') return false;
+    const entry = snapshot && issued.get(snapshot), now = observeRelease({ purpose });
+    return !retired && !!entry && entry.serial === serial && entry.observation === now.observation &&
+      snapshot.released === true && now.released === true;
+  }
+  function stopLease(current) {
+    const stop = current?.stop;
+    if (!stop) return;
+    current.stop = null;
+    localPending++;
+    try {
+      const result = stop();
+      if (result && typeof result.then === 'function') {
+        localUnknown = true;
+        Promise.resolve(result).catch(() => {});
+      }
+    } catch { localUnknown = true; }
+    finally { localPending--; }
+  }
+  let compatibility = { state: 'idle', reason: '' };
+  const supportsGameInput = platform === 'win32' && arch === 'x64' && !!inputBroker;
+  const useGameInput = () => supportsGameInput && Settings.get().inputFollow?.gameCompatibility === true;
+  const recordActive = () => Recorder.status().recording ||
+    (typeof RecordIpc.isActive === 'function' && RecordIpc.isActive());
 
   function inputFollowStatus() {
     const saved = Settings.get().inputFollow || {};
     const monitor = InputMonitor.status();
     const requested = !!saved.enabled;
     const gamepad = pad.status();
-    const available = monitor.available || gamepad.source !== 'keyboard';
+    const gameCompatibility = useGameInput();
+    const gameMode = gameCompatibility && gamepad.source !== 'gamepad';
+    const keyboardAvailable = monitor.canStart ?? monitor.available;
+    const available = (gameMode ? !!inputBroker : keyboardAvailable) ||
+      (gamepad.source !== 'keyboard' && (gamepad.source === 'gamepad' || gamepad.active));
+    const ready = compatibility.state === 'ready' || compatibility.state === 'noEvents';
     return {
-      requested,
-      active: requested && available,
-      available, gamepad,
-      running: monitor.running || gamepad.active,
-      backend: gamepad.active ? 'SDL3' : monitor.backend,
-      error: monitor.error,
+      requested, gameCompatibility,
+      active: requested && available && (!runtime || runtime.mode === 'input'),
+      available, gamepad, keyboardAvailable, keyboardReady: !gameMode && monitor.running,
+      keyboardReason: gameMode ? '' : monitor.reason || '',
+      running: (gameMode ? ready : monitor.running) || gamepad.active,
+      backend: gameMode ? (gamepad.active ? 'Raw Input + SDL3' : 'Raw Input') :
+        (gamepad.active ? 'SDL3' : monitor.backend),
+      error: gameMode ? compatibility.reason : monitor.error,
+      compatibility: gameMode ? compatibility.state : 'off',
       mouseSwitch: currentMouseSwitch(),
       mode: runtime ? runtime.mode : 'timed'
     };
@@ -48,6 +118,7 @@ function createRuntimeController({ Settings, Windows, sendToOverlay, service }) 
     const next = TeamSlot.normalizeMouseSwitch(Object.assign({}, currentMouseSwitch(), patch || {}));
     Settings.patch({ inputFollow: { mouseSwitch: next } });
     mouseSwitchCache = next;
+    if (lease && useGameInput()) syncMonitor();
     return next;
   }
 
@@ -79,25 +150,129 @@ function createRuntimeController({ Settings, Windows, sendToOverlay, service }) 
     return TeamSlot.detectTeamSlot(point, display.bounds, config);
   }
 
+  function releaseGameInput() {
+    const current = lease;
+    lease = null;
+    compatibility = { state: 'idle', reason: '' };
+    if (current) {
+      runtime.resetKeyboardInputs();
+      stopLease(current);
+    }
+  }
+
+  function syncGameInput() {
+    const includeMousePosition = currentMouseSwitch().enabled;
+    const codes = [...new Set([
+      ...runtime.startupSteps.flatMap(expectedInputs), ...runtime.loopSteps.flatMap(expectedInputs),
+      runtime.keymap.note, ...(includeMousePosition ? ['Mouse0'] : [])
+    ].filter(isInput))].sort();
+    const key = JSON.stringify([includeMousePosition, codes]);
+    if (lease?.key === key || localPending) return;
+    releaseGameInput();
+    if (localPending) return;
+    try { if (inputBroker?.observeRelease?.({ purpose: 'practice' })?.state === 'draining') return; }
+    catch { localUnknown = true; return; }
+    InputMonitor.stop();
+    const current = { key, stop: null, id: ++serial, ready: false, terminal: false };
+    lease = current;
+
+    function state(next, reason = '', terminal = false) {
+      if (lease !== current || current.terminal) return;
+      const ready = next === 'ready' || next === 'noEvents';
+      if (current.ready && !ready) runtime.resetKeyboardInputs();
+      current.ready = ready;
+      current.terminal = terminal;
+      if (terminal) {
+        runtime.resetKeyboardInputs();
+        stopLease(current);
+      }
+      if (compatibility.state === next && compatibility.reason === reason) return;
+      compatibility = { state: next, reason };
+      sendToOverlay('axis:monitor', inputFollowStatus());
+      const message = ({
+        needsElevation: '游戏权限高于当前应用。键鼠跟练未开始；可返回设置使用普通跟练，或让游戏以普通权限启动。',
+        unknown: '无法确认鸣潮的权限。键鼠跟练未开始，请确认游戏已启动后重试。',
+        unsupported: '当前环境无法使用鸣潮兼容跟练。可返回设置使用普通跟练。',
+        backendError: '鸣潮兼容跟练未能读取键鼠输入。请停止后重试，或切回普通跟练。',
+        disconnected: '鸣潮兼容跟练的键鼠连接已中断。请停止后重试。',
+        waitingFocus: '请切回鸣潮窗口以继续键鼠跟练。'
+      })[next];
+      if (message) sendToOverlay('axis:warning', { kind: 'keyboard-compatibility', message });
+    }
+
+    try {
+      const permission = inputBroker?.preflight({ purpose: 'practice' }) || { status: 'unsupported' };
+      if (permission.status !== 'compatible') {
+        state(permission.status || 'unknown', permission.reason, true);
+        return;
+      }
+      state('starting');
+      localPending++;
+      let stop;
+      try { stop = inputBroker.start({
+        purpose: 'practice', sessionId: current.id, codes, targetId: permission.targetId,
+        win: Windows.getOverlayWindow?.(), includeMousePosition,
+        onEvent(event) {
+          if (lease !== current || !current.ready || recordActive()) return;
+          if (runtime.state !== 'running') return;
+          pad.keyboard(event, detectTeamClick(event));
+        },
+        onFocus(focused) {
+          if (!focused) state('waitingFocus');
+        },
+        onError() { state('backendError', '', true); },
+        onState(status) {
+          state(status.state, status.reason, status.state === 'backendError' || status.state === 'disconnected');
+        }
+      }); } finally { localPending--; }
+      if (typeof stop !== 'function') throw new Error('Invalid input subscription');
+      try {
+        const proof = inputBroker?.observeRelease?.({ purpose: 'practice' });
+        if (proof?.sessionId === current.id && Number.isSafeInteger(proof.generation)) brokerGeneration = proof.generation;
+      } catch { localUnknown = true; }
+      current.stop = stop;
+      if (lease !== current || current.terminal) stopLease(current);
+    } catch {
+      state('backendError', '', true);
+    }
+  }
+
   function syncMonitor() {
-    if (!runtime) return;
-    // 录制期间由 record-ipc 独占只读监听，播放状态切换不得停止它
-    if (Recorder.status().recording) return;
+    practiceConsumer = null;
+    if (!runtime || retired) return;
+    // 录制生命周期（准备 / 倒计时 / 录制）由 record-ipc 独占输入监听
+    if (recordActive()) {
+      releaseGameInput();
+      return;
+    }
     const active = runtime.mode === 'input' &&
       (runtime.state === 'running' || runtime.state === 'armed');
 
     const source = pad.sync(active);
     if (!active) {
+      releaseGameInput();
       InputMonitor.stop();
       return;
     }
+    if (useGameInput() && source !== 'gamepad') {
+      syncGameInput();
+      return;
+    }
+    releaseGameInput();
     // Gamepad-only uses the existing hook only for an explicit manual confirmation.
     if (source === 'gamepad' && runtime.steps[runtime.index]?.type !== 'note') {
       InputMonitor.stop();
       return;
     }
-    if (!InputMonitor.start(event => pad.keyboard(event, detectTeamClick(event))) &&
-        source !== 'gamepad' && !pad.status().active) {
+    const consume = event => {
+      if (practiceConsumer !== consume || recordActive()) return;
+      const slot = detectTeamClick(event);
+      if (practiceConsumer === consume) pad.keyboard(event, slot);
+    };
+    practiceConsumer = consume;
+    if (InputMonitor.start(consume) || practiceConsumer !== consume) return;
+    practiceConsumer = null;
+    if (source !== 'gamepad' && !pad.status().active) {
       runtime.setMode('timed');
       sendToOverlay('axis:monitor', inputFollowStatus());
     }
@@ -105,11 +280,15 @@ function createRuntimeController({ Settings, Windows, sendToOverlay, service }) 
 
   function applyInputFollow(requested) {
     const want = !!requested;
-    const available = pad.status().source !== 'keyboard' || InputMonitor.available();
+    const available = useGameInput() || pad.status().source !== 'keyboard' || InputMonitor.available();
 
     runtime.setMode(want && available ? 'input' : 'timed');
-    if (!Recorder.status().recording) {
-      if (!want || !available) InputMonitor.stop();
+    if (!recordActive()) {
+      if (!want || !available) {
+        practiceConsumer = null;
+        releaseGameInput();
+        InputMonitor.stop();
+      }
       else syncMonitor();
     }
 
@@ -127,7 +306,7 @@ function createRuntimeController({ Settings, Windows, sendToOverlay, service }) 
 
     pad = createPadController({ service: service || require('./gamepad/service').createGamepadService(),
       Settings, Windows, runtime, sendToOverlay,
-      recording: () => Recorder.status().recording });
+      recording: recordActive });
     runtime.on('state', snapshot => {
       syncMonitor();
       sendToOverlay('axis:state', Object.assign({}, snapshot, {
@@ -144,6 +323,9 @@ function createRuntimeController({ Settings, Windows, sendToOverlay, service }) 
 
   function handleRuntimeControl(action, value) {
     if (!runtime) return null;
+
+    // 录制持有输入监听时，播放命令不能把状态机推进到 armed / running。
+    if (recordActive()) return Object.assign({}, runtime.snapshot(), { monitor: inputFollowStatus() });
 
     switch (action) {
       case 'start':
@@ -195,7 +377,14 @@ function createRuntimeController({ Settings, Windows, sendToOverlay, service }) 
     currentMouseSwitch,
     getRuntime: () => runtime,
     getPad: () => pad,
+    observeRelease,
+    isCurrentRelease,
     dispose: () => {
+      retired = true;
+      const owned = practiceConsumer !== null;
+      practiceConsumer = null;
+      if (owned && !recordActive()) InputMonitor.stop();
+      releaseGameInput();
       pad?.dispose();
       if (runtime) runtime.dispose();
     }

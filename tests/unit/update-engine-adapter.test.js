@@ -126,12 +126,20 @@ const fakeUpdater = {
   }
 };
 
+const Signature = require('../../desktop/update/signature');
+const { signRelease } = require('../../tools/sign-update.cjs');
+const yaml = require('js-yaml');
+const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+const pin = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
 const originalLoad = Module._load;
 Module._load = function (request, parent) {
   if (request === 'electron') return fakeElectron;
   if (request === 'electron-updater') return { autoUpdater: fakeUpdater };
   const fromAutoUpdate = parent && typeof parent.filename === 'string' &&
     parent.filename.replace(/\\/g, '/').endsWith('desktop/auto-update.js');
+  if (fromAutoUpdate && request === './update/signature') {
+    return { verify: (candidate, signature) => Signature.verify(candidate, signature, pin) };
+  }
   if (fromAutoUpdate && request === './settings') return fakeSettings;
   if (fromAutoUpdate && request === './update/identity') return fakeIdentity;
   return originalLoad.apply(this, arguments);
@@ -166,6 +174,26 @@ async function main() {
 
   section('2. 检查 → 下载 → 准备 → 安装');
 
+  const rejected = await AutoUpdate.check();
+  eq('未签名更新被阻止', [rejected.errorCode, fakeUpdater.downloadCalls], ['manifest', 0]);
+  const { updateInfo } = await fakeUpdater.checkForUpdates();
+  const setup = path.join(tmpDir, updateInfo.path);
+  fs.writeFileSync(setup, fixtureContent);
+  const manifest = path.join(tmpDir, 'latest.yml');
+  fs.writeFileSync(manifest, yaml.dump(updateInfo));
+  signRelease(tmpDir, updateInfo.version, privateKey.export({ format: 'pem', type: 'pkcs8' }), pin);
+  eq('安装包 SHA-256 文件', fs.readFileSync(setup + '.sha256', 'utf8'),
+    crypto.createHash('sha256').update(fixtureContent).digest('hex') + '  ' + updateInfo.path + '\n');
+  const signed = yaml.load(fs.readFileSync(manifest, 'utf8'));
+  const unrelatedKey = crypto.generateKeyPairSync('ed25519').publicKey
+    .export({ format: 'der', type: 'spki' }).toString('base64');
+  const candidate = { version: signed.version, filename: signed.path, size: fixtureContent.length, sha512: fixtureSha };
+  check('拒绝其他发布密钥', !Signature.verify(candidate, signed.wwaxisSignature, unrelatedKey));
+  check('拒绝空公钥', !Signature.verify(candidate, signed.wwaxisSignature, ''));
+  for (const field of Object.keys(candidate)) {
+    check('拒绝签名字段篡改 ' + field, !Signature.verify({ ...candidate, [field]: 'changed' }, signed.wwaxisSignature, pin));
+  }
+  fakeUpdater.checkForUpdates = async () => ({ isUpdateAvailable: true, updateInfo: signed });
   const checked = await AutoUpdate.check();
   eq('检查成功', checked, { ok: true });
   const available = AutoUpdate.getSnapshot();

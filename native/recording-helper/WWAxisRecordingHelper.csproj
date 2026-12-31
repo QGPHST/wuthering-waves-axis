@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Development/compile-only target. Production requires independently approved
+       trust pins, protected installation and a trustworthy self-contained runtime. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework Condition="'$(NativeAotRelease)' != 'true'">net8.0</TargetFramework>
+    <TargetFramework Condition="'$(NativeAotRelease)' == 'true'">net10.0</TargetFramework>
+    <AssemblyName>WWAxisRecordingHelper</AssemblyName>
+    <StartupObject>WWAxis.RecordingHelper.Program</StartupObject>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseAppHost Condition="'$(NativeAotRelease)' != 'true'">false</UseAppHost>
+  </PropertyGroup>
+  <!-- Opt-in compiler qualification only; never installs or enables elevation. -->
+  <PropertyGroup Condition="'$(NativeAotRelease)' == 'true'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishAot>true</PublishAot>
+    <UseAppHost>true</UseAppHost>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <StartupHookSupport>false</StartupHookSupport>
+    <EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="MockProtocolTest.cs"/>
+  </ItemGroup>
+</Project>

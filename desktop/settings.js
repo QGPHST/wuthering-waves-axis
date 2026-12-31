@@ -59,9 +59,12 @@ const DEFAULTS = {
   inputFollow: {
     gamepad: PadSettings.defaultSettings(),
     enabled: true,
+    gameCompatibility: false,
     // 鼠标点队伍栏切人: 只读坐标, 不注入游戏
     mouseSwitch: Object.assign({}, DEFAULT_MOUSE_SWITCH)
   },
+  // null 表示尚未设偏好，桌面入口按平台和设备选择默认值。
+  record: { gameInput: null },
   // P3 自定义键位: 与出厂默认不同的键位会被步骤沿用
   keymap: {
     normal: 'Mouse0',
@@ -140,12 +143,14 @@ function read() {
           DEFAULTS.overlay.appearance
         );
         loaded.inputFollow = Object.assign({}, DEFAULTS.inputFollow, raw.inputFollow || {});
+        loaded.inputFollow.gameCompatibility = loaded.inputFollow.gameCompatibility === true;
         loaded.inputFollow.gamepad = PadSettings.normalize(loaded.inputFollow.gamepad);
         loaded.inputFollow.mouseSwitch = normalizeMouseSwitch(Object.assign(
           {},
           DEFAULT_MOUSE_SWITCH,
           (raw.inputFollow && raw.inputFollow.mouseSwitch) || {}
         ));
+        loaded.record.gameInput = typeof raw.record?.gameInput === 'boolean' ? raw.record.gameInput : null;
         loaded.keymap = Object.assign({}, DEFAULTS.keymap, raw.keymap || {});
         if (!Array.isArray(loaded.keymap.switch)) loaded.keymap.switch = DEFAULTS.keymap.switch.slice();
 
@@ -239,8 +244,10 @@ function patch(partial) {
   }
   if (partial && partial.inputFollow && typeof partial.inputFollow === 'object') {
     const follow = partial.inputFollow;
+    const gameCompatibility = typeof follow.gameCompatibility === 'boolean'
+      ? follow.gameCompatibility : current.inputFollow.gameCompatibility;
     const gamepad = PadSettings.normalize({ ...current.inputFollow.gamepad, ...follow.gamepad });
-    current.inputFollow = Object.assign({}, current.inputFollow, follow, { gamepad });
+    current.inputFollow = Object.assign({}, current.inputFollow, follow, { gamepad, gameCompatibility });
     if (follow.mouseSwitch && typeof follow.mouseSwitch === 'object') {
       current.inputFollow.mouseSwitch = normalizeMouseSwitch(Object.assign(
         {},
@@ -248,6 +255,9 @@ function patch(partial) {
         follow.mouseSwitch
       ));
     }
+  }
+  if (typeof partial?.record?.gameInput === 'boolean') {
+    current.record.gameInput = partial.record.gameInput;
   }
   if (partial && partial.keymap && typeof partial.keymap === 'object') {
     current.keymap = Object.assign({}, current.keymap, partial.keymap);

@@ -46,7 +46,8 @@ async function run() {
     userDataDir: app.getPath('userData'), storeDir: backend.storeDir, appVersion: app.getVersion(),
     port: backend.port, originalPort: backend.port
   });
-  const { tray } = register({ app, backend, controller, sendToOverlay, dataGuard });
+  const { tray } = register({ app, backend, controller, sendToOverlay, dataGuard,
+    recordOptions: { countdownMs: 0 } });
   const win = Windows.createMainWindow();
   const js = code => win.webContents.executeJavaScript(code);
   const click = selector => js('document.querySelector(' + JSON.stringify(selector) + ').click()');
@@ -140,13 +141,16 @@ async function run() {
     const available = monitor.available;
     monitor.available = () => false;
     try {
-      const start = await js('wwDesktop.recordStart({team:["xin"],startSlot:1})');
+      const prep = await js('wwDesktop.recordPrepare({team:["xin"],startSlot:1})');
+      check(prep.ok && prep.status.phase === 'preparing' && !prep.status.recording,
+        '主窗口先打开准备悬浮窗且不启动录制');
+      const start = await js('wwDesktop.getRecordStatus().then(s => wwDesktop.recordStart(s.sessionId))');
       check(start.ok && start.status.recording, '无键鼠钩子可经正式 IPC 启动手柄录制');
       await wait(150);
       buttons.add(3);
       await until(() => js('wwDesktop.getRecordStatus().then(s=>s.count===1)'), '模拟手柄按键经设备服务进入录制器');
       buttons.clear();
-      const result = await js('wwDesktop.recordStop()');
+      const result = await js('wwDesktop.getRecordStatus().then(s => wwDesktop.recordStop(s.sessionId))');
       check(result.steps.length === 1 && result.steps[0].action === 'resonance' &&
         result.steps[0].charId === 'xin' && !('pad' in result.steps[0]), '停止后只返回逻辑动作');
       check(service.status().pollMode === 'stopped', '正式录制停止后释放手柄轮询');

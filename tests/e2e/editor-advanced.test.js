@@ -58,38 +58,54 @@ const PRELOAD_SOURCE = `
 const state = {
   calls: [],
   done: [],
+  phase: 'idle',
   recording: false,
   startResult: { ok: true },
-  stopResult: { ok: true }
+  stopResult: { ok: true },
+  recordListeners: []
 };
 window.__d2Desktop = {
   calls: state.calls,
   axisCalls: () => state.calls.filter(c => c[0] === 'updateAxis').map(c => c[1]),
   setStartResult: r => { state.startResult = r; },
   setStopResult: r => { state.stopResult = r; },
-  setRecording: v => { state.recording = !!v; },
+  setRecording: v => {
+    state.recording = !!v;
+    state.phase = v ? 'recording' : 'idle';
+  },
+  pushRecordState: payload => {
+    state.phase = payload.phase || (payload.recording ? 'recording' : 'idle');
+    state.recording = !!payload.recording;
+    state.recordListeners.slice().forEach(fn => fn(payload));
+  },
   isRecording: () => state.recording,
   triggerDone: result => { state.done.slice().forEach(fn => fn(result)); },
   triggerFocus: () => window.dispatchEvent(new Event('focus'))
 };
 window.wwDesktop = {
-  recordStart(payload) {
-    state.calls.push(['recordStart', JSON.parse(JSON.stringify(payload || null))]);
+  recordPrepare(payload) {
+    state.calls.push(['recordPrepare', JSON.parse(JSON.stringify(payload || null))]);
     if (state.startResult && state.startResult.ok === false) return Promise.resolve(state.startResult);
-    state.recording = true;
-    return Promise.resolve(state.startResult || { ok: true });
+    state.phase = 'preparing';
+    state.recording = false;
+    return Promise.resolve({
+      ok: true,
+      status: { sessionId: 1, phase: 'preparing', recording: false, team: payload && payload.team, startSlot: payload && payload.startSlot }
+    });
   },
   recordStop() {
     state.calls.push(['recordStop']);
     const r = state.stopResult || { ok: true };
-    if (r.ok === false) state.recording = false;
+    state.phase = r.ok === false ? 'idle' : 'stopping';
+    state.recording = false;
     return Promise.resolve(r);
   },
   getRecordStatus() {
     state.calls.push(['getRecordStatus']);
-    return Promise.resolve({ recording: state.recording });
+    return Promise.resolve({ phase: state.phase, recording: state.recording });
   },
   onRecordDone(fn) { state.done.push(fn); },
+  onRecordState(fn) { state.recordListeners.push(fn); },
   updateAxis(axis) {
     state.calls.push(['updateAxis', JSON.parse(JSON.stringify(axis))]);
     return true;
@@ -3967,7 +3983,7 @@ async function main() {
     await wait(100);
     const cancelled = {
       confirmOpen,
-      startCalls: countCalls('recordStart'),
+      startCalls: countCalls('recordPrepare'),
       modalStillOpen: modal.classList.contains('on'),
       running: AppRecorder.isRunning(),
       label: buttonText(),
@@ -3991,12 +4007,12 @@ async function main() {
       modalClosed: !modal.classList.contains('on'),
       running: AppRecorder.isRunning(),
       label: buttonText(),
-      lastStart: calls().filter(c => c[0] === 'recordStart').at(-1)
+      lastStart: calls().filter(c => c[0] === 'recordPrepare').at(-1)
     };
     document.getElementById('ui-dialog-ok').click();
     await wait(80);
     window.__d2Desktop.setStartResult({ ok: true });
-    // 开始记录（选择 3 号位起始）
+    // 打开录制准备悬浮窗（选择 3 号位起始）
     document.getElementById('ae-record').click();
     await wait(80);
     document.querySelector('#record-start-mode [data-slot="2"]').click();
@@ -4005,11 +4021,19 @@ async function main() {
     document.getElementById('ui-dialog-ok').click();
     await wait(260);
     const started = {
+      phase: AppRecorder.getPhase(),
       running: AppRecorder.isRunning(),
       label: buttonText(),
       modalClosed: !modal.classList.contains('on'),
-      lastStart: calls().filter(c => c[0] === 'recordStart').at(-1)
+      lastStart: calls().filter(c => c[0] === 'recordPrepare').at(-1)
     };
+    // 悬浮窗点击开始录制后主进程推送 countdown → recording
+    window.__d2Desktop.pushRecordState({ phase: 'countdown', recording: false, countdown: 3 });
+    await wait(80);
+    const counting = { phase: AppRecorder.getPhase(), label: buttonText() };
+    window.__d2Desktop.pushRecordState({ phase: 'recording', recording: true, count: 0, team: ['camellya', 'sanhua', 'shorekeeper'] });
+    await wait(80);
+    const recording = { phase: AppRecorder.getPhase(), label: buttonText() };
     // 停止 + 录制结果载入（不发送真实输入）
     document.getElementById('ae-record').click();
     await wait(120);
@@ -4018,7 +4042,7 @@ async function main() {
       running: AppRecorder.isRunning()
     };
     window.__d2Desktop.triggerDone({
-      ok: true, reason: 'manual', count: 4,
+      sessionId: 1, ok: true, reason: 'manual', count: 4,
       steps: [
         { type: 'skill', charId: 'camellya', action: 'resonance', duration: 1.2, hint: '录制提示', input: 'KeyT' },
         { type: 'switch', to: 'sanhua', duration: 0.5 },
@@ -4047,7 +4071,14 @@ async function main() {
     };
     // 空结果不覆盖当前轴
     const beforeEmpty = window.__d2Snap();
-    window.__d2Desktop.triggerDone({ ok: true, steps: [] });
+    window.__d2Desktop.setRecording(false);
+    document.getElementById('ae-record').click();
+    await wait(80);
+    document.getElementById('record-start').click();
+    await wait(90);
+    document.getElementById('ui-dialog-ok').click();
+    await wait(260);
+    window.__d2Desktop.triggerDone({ sessionId: 1, ok: true, steps: [] });
     await wait(120);
     const emptyDone = {
       same: window.__d2Snap() === beforeEmpty,
@@ -4076,7 +4107,7 @@ async function main() {
     await wait(60);
     window.wwDesktop = saved;
     return {
-      opened, cancelled, failed, started, stopped, done, emptyDone, focusOn, focusOff, nonDesktop
+      opened, cancelled, failed, started, counting, recording, stopped, done, emptyDone, focusOn, focusOff, nonDesktop
     };
   })()`);
   check('录制弹窗展示 3 槽与 4 种起始方式，取消弹窗 / 取消替换均不发请求且不改轴',
@@ -4088,16 +4119,21 @@ async function main() {
       opened: recorder.opened, cancelled: recorder.cancelled
     }));
   check('录制启动失败提示错误并恢复按钮，不进入录制态',
-    recorder.failed.alertOpen && recorder.failed.alertText.includes('开始记录失败：监听不可用') &&
+    recorder.failed.alertOpen && recorder.failed.alertText.includes('打开录制悬浮窗失败：监听不可用') &&
     recorder.failed.modalClosed && !recorder.failed.running &&
     recorder.failed.label === '记录操作' &&
-    recorder.failed.lastStart[1].startSlot === 0, JSON.stringify(recorder.failed));
-  check('桌面替身收到开始记录请求（队伍 + 起始号位），录制中按钮变为停止记录',
-    recorder.started.running && recorder.started.label.includes('停止记录') &&
+    recorder.failed.lastStart[1].startSlot === 1, JSON.stringify(recorder.failed));
+  check('桌面替身收到准备请求（队伍 + 起始号位），准备阶段按钮显示录制准备中',
+    recorder.started.running && recorder.started.phase === 'preparing' &&
+    recorder.started.label === '录制准备中' &&
     recorder.started.modalClosed &&
     recorder.started.lastStart[1].startSlot === 2 &&
     recorder.started.lastStart[1].team.join() === 'camellya,sanhua,shorekeeper',
     JSON.stringify(recorder.started));
+  check('主进程推送 countdown / recording 时按钮同步为即将开始 / 停止记录',
+    recorder.counting.phase === 'countdown' && recorder.counting.label === '即将开始' &&
+    recorder.recording.phase === 'recording' && recorder.recording.label.includes('停止记录'),
+    JSON.stringify({ counting: recorder.counting, recording: recorder.recording }));
   check('点击停止发出 recordStop，录制结果载入启动轴并清空循环轴与旧 v4 覆盖',
     recorder.stopped.stopCalls === 1 && recorder.done.startupLen === 4 &&
     recorder.done.loopLen === 0 && recorder.done.active === 'startup' &&

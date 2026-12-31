@@ -965,6 +965,12 @@ html[lang="en"] .head-next {
   pointer-events: none;
   transition: color 0.15s ease, background 0.15s ease;
 }
+.play-status.compatibility-status {
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
 .play-status:empty { display: none; background: none; }
 .play-status[data-tone="armed"],
 .play-status[data-tone="running"] { color: #e6edf8; }
@@ -1435,7 +1441,7 @@ html[lang="en"] .head-next {
 /* 锁定态隐藏全部控制按钮, 只保留技能轨道; 编辑态才显示常驻控制 */
 .overlay-root:not(.editing) .overlay-controls { display: none; }
 .overlay-root.bg-clear:not(.editing):not(.recording):not(.compact) .panel-top { display: none; }
-.overlay-root.bg-clear:not(.editing) .play-status:not(.has-hint,[data-tone="warn"],[data-tone="armed"]) { display: none; }
+.overlay-root.bg-clear:not(.editing) .play-status:not(.has-hint,[data-tone="warn"],[data-tone="armed"],.compatibility-status) { display: none; }
 .overlay-root.bg-clear:not(.editing) .play-status:not(:empty) {
   width: max-content;
   max-width: 92%;
@@ -1652,7 +1658,52 @@ input[type="range"]:focus-visible {
 .overlay-root.recording .adjust-panel,
 .overlay-root.recording .track-viewport,
 .overlay-root.recording .play-status,
-.overlay-root.recording .panel-progress { display: none; }
+.overlay-root.recording .panel-progress,
+.overlay-root.counting .edit-bar,
+.overlay-root.counting .adjust-panel,
+.overlay-root.counting .track-viewport,
+.overlay-root.counting .play-status,
+.overlay-root.counting .panel-progress,
+.overlay-root.stopping .edit-bar,
+.overlay-root.stopping .adjust-panel,
+.overlay-root.stopping .track-viewport,
+.overlay-root.stopping .play-status,
+.overlay-root.stopping .panel-progress,
+.overlay-root.preparing .edit-bar,
+.overlay-root.preparing .adjust-panel,
+.overlay-root.preparing .track-viewport,
+.overlay-root.preparing .play-status,
+.overlay-root.preparing .panel-progress,
+.overlay-root.preparing .lock-reveal,
+.overlay-root.preparing .empty-hint { display: none; }
+/* 准备阶段处于 editing（可拖动）态，但不需要普通编辑栏 / 调整面板 */
+#overlay-root.editing.preparing .edit-bar,
+#overlay-root.editing.preparing .adjust-panel { display: none; }
+#overlay-root:is(.preparing,.recording,.counting,.stopping) .panel-ident :is(.head-avatar,.head-char,.head-action,.axis-name),
+#overlay-root:is(.preparing,.recording,.counting,.stopping) .head-next,
+#overlay-root:is(.preparing,.recording,.counting,.stopping) .phase-progress { display: none; }
+
+.overlay-root.preparing .overlay-panel {
+  background-color: rgba(var(--ov-panel-tint, 13, 15, 26), max(var(--overlay-bg-alpha), 0.72));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.record-scale-ctl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+}
+.record-scale-ctl[hidden] { display: none !important; }
+.record-scale-val {
+  min-width: 42px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  color: var(--accent-hi, #f4e3bf);
+}
 
 .record-panel {
   flex: 1;
@@ -1668,8 +1719,207 @@ input[type="range"]:focus-visible {
   box-shadow: var(--ov-record-shadow, 0 8px 22px rgba(0, 0, 0, 0.32));
   color: var(--ov-text-strong, #eef1f6);
   overflow: hidden;
+  -webkit-app-region: no-drag;
 }
-.overlay-root.recording .record-panel { display: flex; }
+.overlay-root.recording .record-panel,
+.overlay-root.counting .record-panel,
+.overlay-root.stopping .record-panel { display: flex; }
+.overlay-root.preparing .record-prepare { display: flex; }
+.overlay-root.preparing .record-panel:not(.record-prepare),
+.overlay-root.recording .record-prepare,
+.overlay-root.counting .record-prepare,
+.overlay-root.stopping .record-prepare { display: none; }
+
+/* 录制准备界面: 在 980×200 设计尺寸内紧凑排布，窄窗口随整面板等比缩放 */
+.record-prepare { gap: 5px; }
+.record-dot.prep {
+  background: var(--accent, #e6c98f);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent, #e6c98f) 60%, transparent);
+  animation: recordPrepPulse 2.2s ease-in-out infinite;
+}
+@keyframes recordPrepPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+.record-hint.warn { color: var(--danger, #ff647c); }
+.record-prep-team {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.record-team-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 54px;
+  min-width: 128px;
+  max-width: 170px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.045);
+  color: var(--ov-text-strong, #eef1f6);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.record-team-card:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); }
+.record-team-card.active {
+  border-color: var(--slot-color, var(--accent, #e6c98f));
+  background: color-mix(in srgb, var(--slot-color, var(--accent, #e6c98f)) 18%, rgba(15, 20, 34, 0.9));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--slot-color, var(--accent, #e6c98f)) 45%, transparent);
+}
+.record-team-card.empty,
+.record-team-card:disabled { opacity: 0.48; cursor: default; }
+.record-team-slotnum {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+  font-family: var(--font-num);
+  color: #fff;
+  background: rgba(232, 207, 155, 0.18);
+  border: 1px solid rgba(232, 207, 155, 0.45);
+}
+.record-team-avatar {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid color-mix(in srgb, var(--slot-color, #8b7cf6) 65%, transparent);
+}
+.record-team-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.record-prep-rolebox {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+}
+.record-prep-role-line {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+.record-prep-label {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--ov-text-dim, rgba(214, 223, 238, 0.68));
+}
+.record-prep-role {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 207, 155, 0.45);
+  background: rgba(232, 207, 155, 0.12);
+  color: var(--accent-hi, #f4e3bf);
+  font-size: 12px;
+  font-weight: 700;
+}
+.record-wait-btn {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ov-btn-color, #dfe6f2);
+  font-size: 11px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.record-wait-btn:hover:not(:disabled) { border-color: rgba(232, 207, 155, 0.55); }
+.record-wait-btn.active {
+  border-color: var(--accent, #e6c98f);
+  background: rgba(232, 207, 155, 0.16);
+  color: var(--accent-hi, #f4e3bf);
+  font-weight: 700;
+}
+.record-prep-warn {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--warn, #ffcf7a);
+}
+.record-prep-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.record-prep-tip {
+  margin-right: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: var(--ov-text-soft, rgba(214, 223, 238, 0.55));
+}
+.record-prepare .record-btn { padding: 6px 16px; font-size: 12.5px; }
+.record-prepare .record-btn.primary {
+  min-width: 104px;
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent, #e6c98f) 80%, transparent);
+}
+
+.record-countdown {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.record-countdown[hidden] { display: none !important; }
+.record-countdown-num {
+  font-family: var(--font-num);
+  font-size: 46px;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-hi, #f4e3bf);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--accent, #e6c98f) 55%, transparent);
+}
+.record-countdown-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ov-text-dim, rgba(214, 223, 238, 0.78));
+}
+#overlay-root.counting .record-head .record-stat,
+#overlay-root.counting .record-dot { display: none; }
+
+#overlay-root.preparing #btn-lock-toggle,
+#overlay-root.preparing #btn-peek { display: none; }
+.overlay-root.counting .overlay-controls,
+.overlay-root.stopping .overlay-controls { display: none; }
+.overlay-root.compact .record-panel { display: none !important; }
 
 .record-head {
   display: flex;

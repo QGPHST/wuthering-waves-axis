@@ -294,6 +294,60 @@ const AppSettingsInput = (function () {
     }
   }
 
+  function renderCompatibilityCheckbox(status, desktop) {
+    const compatibility = document.getElementById('set-input-game-compatibility');
+    const row = document.getElementById('set-input-game-compatibility-row');
+    if (row) row.hidden = !desktop || !window.wwDesktop?.supportsGameInput;
+    if (compatibility) {
+      compatibility.checked = status?.gameCompatibility === true;
+      compatibility.disabled = !desktop || !window.wwDesktop?.supportsGameInput ||
+        typeof window.wwDesktop?.setGameCompatibility !== 'function';
+    }
+
+  }
+
+  function renderCompatibilityStatus(status, els) {
+    const view = AppPracticePermission.describe(status);
+    if (!view) return false;
+    els.setInputFollow.closest('.settings-toggle').classList.remove('disabled');
+    const hint = els.setInputFollowStatus;
+    if (hint.closest('.page-settings')?.classList.contains('active') === false) return true;
+    hint.replaceChildren(document.createTextNode(view.message));
+    if (view.gamepad) {
+      const note = document.createElement('span');
+      note.textContent = ' 手柄仍可用。';
+      hint.append(note);
+    }
+    if (typeof I18n !== 'undefined') I18n.apply(hint);
+    return true;
+  }
+
+  function bindGameCompatibility(renderInputFollowStatus, toast) {
+    const compatibility = document.getElementById('set-input-game-compatibility');
+    const page = compatibility?.closest('.page-settings');
+    if (page) new MutationObserver(() => {
+      if (!page.classList.contains('active')) {
+        document.getElementById('set-input-follow-status')?.replaceChildren();
+      }
+    }).observe(page, { attributes: true, attributeFilter: ['class'] });
+    if (compatibility) compatibility.addEventListener('change', async () => {
+      if (compatibility.disabled) return;
+      const want = compatibility.checked;
+      compatibility.disabled = true;
+      try {
+        if (!window.wwDesktop?.setGameCompatibility) throw new Error('仅支持桌面程序');
+        renderInputFollowStatus(await window.wwDesktop.setGameCompatibility(want));
+      } catch (err) {
+        compatibility.checked = !want;
+        toast('设置失败: ' + err.message);
+      } finally {
+        compatibility.disabled = !window.wwDesktop?.supportsGameInput ||
+          typeof window.wwDesktop?.setGameCompatibility !== 'function';
+      }
+    });
+
+  }
+
   function bindEvents() {
     bindKeymapEvents();
     bindPlayOptionEvents();
@@ -302,6 +356,9 @@ const AppSettingsInput = (function () {
   return {
     init,
     bindEvents,
+    renderCompatibilityCheckbox,
+    renderCompatibilityStatus,
+    bindGameCompatibility,
     isCapturing,
     endKeyCapture,
     renderKeymapInputs,

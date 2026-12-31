@@ -251,6 +251,10 @@ jobs:
           path: release
       - name: Re-verify downloaded artifacts before upload
         run: node tools/verify-update-artifacts.mjs artifacts --dist release --version "$VERSION" --tag "$TAG" --commit "$SHA" --notes-source ".github/release-notes/$VERSION.md" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Sign update metadata and write setup checksum
+        env:
+          WWAXIS_UPDATE_PRIVATE_KEY: ${{ secrets.WWAXIS_UPDATE_PRIVATE_KEY }}
+        run: node tools/sign-update.cjs release "$VERSION"
       - name: Create draft release and upload all assets
         env:
           GH_TOKEN: ${{ github.token }}
@@ -282,6 +286,7 @@ jobs:
           echo "RELEASE_ID=$release_id" >> "$GITHUB_ENV"
           assets=(
             "WWAxis-$VERSION-setup.exe"
+            "WWAxis-$VERSION-setup.exe.sha256"
             "WWAxis-$VERSION-setup.exe.blockmap"
             "WWAxis-$VERSION-portable.exe"
             "WWAxis-$VERSION-source.zip"
@@ -310,6 +315,7 @@ jobs:
           const release = JSON.parse(fs.readFileSync('draft-release.json', 'utf8'));
           const expected = [
             `WWAxis-${version}-setup.exe`,
+            `WWAxis-${version}-setup.exe.sha256`,
             `WWAxis-${version}-setup.exe.blockmap`,
             `WWAxis-${version}-portable.exe`,
             `WWAxis-${version}-source.zip`,
@@ -365,7 +371,7 @@ jobs:
           if (release.tag_name !== tag) errors.push(`tag_name ${release.tag_name} != ${tag}`);
           const expectedUrl = `https://github.com/${repo}/releases/tag/${tag}`;
           if (release.html_url !== expectedUrl) errors.push(`html_url ${release.html_url} != ${expectedUrl}`);
-          if (release.assets && release.assets.length !== 5) errors.push(`asset count ${release.assets.length} != 5`);
+          if (release.assets && release.assets.length !== 6) errors.push(`asset count ${release.assets.length} != 6`);
           if (errors.length) {
             for (const message of errors) console.error(`::error::${message}`);
             process.exit(1);

@@ -81,6 +81,7 @@ function list() {
           startup,
           loop,
           version: Number(data.version) || 3,
+          size: stat.size,
           mtime: stat.mtimeMs
         };
       } catch (err) {

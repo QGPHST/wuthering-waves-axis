@@ -286,6 +286,8 @@ const AppShell = (function () {
       recordStart:    document.getElementById('record-start'),
       recordTeam:     document.getElementById('record-team'),
       recordStartMode: document.getElementById('record-start-mode'),
+      recordGameInput: document.getElementById('record-game-input'),
+      recordStatus:   document.getElementById('record-status'),
       // 快捷键速查
       modalShortcuts: document.getElementById('modal-shortcuts'),
       modalShortcutsClose: document.getElementById('modal-shortcuts-close'),

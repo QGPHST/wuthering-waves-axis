@@ -116,4 +116,36 @@ module.exports = async function testPracticeOverlay({
   check('禁用循环时执行一次即停，导入的轮数不覆盖开关', rt.state === 'finished' &&
     progress.length === 1 && !progress[0].loopRestart &&
     await read('document.getElementById("phase-chip").dataset.phase === "finished"'));
+
+  // Simulate only published renderer events. No input hook or elevation.
+  const compat = (status, gamepad = { source: 'keyboard', active: false }) => ({
+    requested: true, gameCompatibility: true, compatibility: status, available: true,
+    active: true, mode: 'input', gamepad
+  });
+  const state = (value, monitor) => send('axis:state', { ...rt.snapshot(), state: value, monitor });
+  const pill = () => read("(() => { const el = document.getElementById('play-status'); return { text: el.textContent, tone: el.dataset.tone, passthrough: getComputedStyle(el).pointerEvents === 'none', mode: document.getElementById('overlay-root').dataset.mode }; })()");
+  state('running', compat('starting'));
+  await until(async () => (await pill()).text.includes('正在检查'), '兼容检查状态未显示');
+  check('检查阶段不宣称正在识别输入', (await pill()).mode !== 'input');
+  for (const [tag, label] of [['waitingFocus','切回鸣潮'], ['noEvents','尚未收到'], ['needsElevation','未启动'],
+    ['unknown','无法确认'], ['unsupported','不支持'], ['backendError','读取失败'], ['disconnected','已断开']]) {
+    send('axis:monitor', compat(tag));
+    await until(async () => (await pill()).text.includes(label), '兼容界面未显示 ' + tag);
+    const actual = await pill();
+    check('兼容界面状态 ' + tag + ' 不抢占鼠标', actual.passthrough && actual.tone === (tag === 'noEvents' ? 'info' : 'warn'));
+  }
+  const mixed = compat('needsElevation', { source: 'mixed', active: true });
+  send('axis:monitor', mixed);
+  send('axis:warning', { kind: 'keyboard-compatibility', message: '不应被误呈现成按错' });
+  await until(async () => (await pill()).text.includes('手柄仍可用'), '混合输入错误盖过了手柄');
+  check('兼容键鼠未启动不影响手柄且不闪报按错', (await pill()).mode === 'input' && !(await pill()).text.includes('✕'));
+  send('axis:monitor', compat('ready'));
+  await until(async () => (await pill()).text.includes('兼容键鼠已就绪'), '就绪状态未显示');
+  check('主进程确认就绪后才显示键鼠已就绪', (await pill()).mode === 'input');
+  state('idle', compat('idle'));
+  await until(async () => !(await pill()).text, '停止后的状态快照未清理提示');
+  state('running', compat('off', { source: 'gamepad', active: true }));
+  await until(async () => (await pill()).mode === 'input', '切换手柄未生效');
+  check('切换手柄后不保留兼容键鼠提示', !(await pill()).text.includes('兼容键鼠'));
+  state('idle', compat('off'));
 };

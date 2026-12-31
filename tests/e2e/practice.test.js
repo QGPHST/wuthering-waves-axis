@@ -263,6 +263,49 @@ async function main() {
     check(name + '后无残留预览', lifecycle[i]));
   await require('./practice-overlay.js')({ run, check, rt, Windows, progress, until, delay, send, team,
     mapping, hotkeys, updates: () => updates });
+
+  // Exercise the real settings renderer against a monitor snapshot, not a permission probe.
+  const permissionShots = process.env.B1_PERMISSION_EVIDENCE === '1'
+    ? path.join(root, 'docs', '1.1.0', 'permissions-batch1', 'B1-evidence') : '';
+  await run("AppShell.showPage('settings')");
+  for (const [name, width, height, background, language] of [
+    ['light', 1180, 760, '#f2f5fb', 'zh'],
+    ['dark', 820, 560, '#141923', 'en'],
+    ['custom', 820, 560, '#392538', 'en']
+  ]) {
+    win.setContentSize(width, height);
+    await delay(260);
+    const result = await run(`
+      (() => {
+        Theme.save({ preset: 'custom', bg: ${JSON.stringify(background)}, accent: '#7657d6' });
+        I18n.setLang(${JSON.stringify(language)});
+        const snap = { requested: true, gameCompatibility: true, compatibility: 'needsElevation',
+          available: true, gamepad: { source: 'mixed', active: true } };
+        AppSettings.renderInputFollowStatus(snap);
+        const hint = document.getElementById('set-input-follow-status');
+        const input = document.getElementById('set-input-follow');
+        hint.scrollIntoView({ block: 'center', behavior: 'instant' });
+        input.focus({ preventScroll: true });
+        const h = hint.getBoundingClientRect(), i = input.getBoundingClientRect();
+        return { text: hint.textContent, focus: document.activeElement === input, visible: h.width > 0 &&
+          h.left >= 0 && h.right <= innerWidth && h.top >= i.bottom && h.bottom <= innerHeight &&
+          hint.scrollWidth <= hint.clientWidth && hint.scrollHeight <= hint.clientHeight };
+      })()
+    `);
+    check('兼容提示设置界面 ' + name + ' ' + width + '×' + height + ' 完整可读，开关保留键盘焦点',
+      result.visible && result.focus && (language === 'en' ? /did not start.*still available/.test(result.text) :
+        /未启动.*手柄仍可用/.test(result.text)), result);
+    if (permissionShots) {
+      // The compositor may still hold the previous theme's frame after DOM measurement.
+      await delay(200);
+      fs.mkdirSync(permissionShots, { recursive: true });
+      fs.writeFileSync(path.join(permissionShots, 'settings-' + name + '-' + width + '.png'),
+        (await win.webContents.capturePage()).toPNG());
+    }
+  }
+  await run("AppShell.showPage('editor')");
+  await until(() => run("!document.getElementById('set-input-follow-status').textContent"), '离开设置未清除提示');
+  check('离开设置清除上次兼容提示', true);
   check('编辑器无脚本异常', !errors.length, errors);
   rt.dispose();
   Windows.closeOverlay();

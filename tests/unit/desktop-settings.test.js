@@ -94,6 +94,8 @@ eq('默认语言中文', defaults.app.language, 'zh');
 eq('未选择过关闭行为时每次询问', defaults.app.closeAction, 'ask');
 eq('默认图标风格 game', defaults.app.iconStyle, 'game');
 eq('默认识别键鼠', defaults.inputFollow.enabled, true);
+eq('兼容录制未设置偏好', defaults.record.gameInput, null);
+eq('兼容跟练默认保留旧普通模式', defaults.inputFollow.gameCompatibility, false);
 eq('默认悬浮窗宽度', defaults.overlay.width, 980);
 eq('默认内容透明度', defaults.overlay.contentAlpha, 0.9);
 eq('默认外观', defaults.overlay.appearance, OverlayAppearance.DEFAULTS);
@@ -141,6 +143,12 @@ eq('IPC 变更落盘', JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).play.
 Settings.init();
 const reloaded = Settings.get();
 eq('重新 init 读回补丁', [reloaded.keymap.normal, reloaded.overlay.bgAlpha], ['KeyJ', 0.5]);
+Settings.patch({record:{gameInput:false},inputFollow:{gameCompatibility:true}});
+Settings.init();
+eq('明确普通录制偏好保存并保留', Settings.get().record.gameInput, false);
+eq('兼容跟练偏好保存并保留', Settings.get().inputFollow.gameCompatibility, true);
+Settings.patch({record:{gameInput:'invalid'},inputFollow:{gameCompatibility:'invalid'}});
+eq('非法录制和跟练偏好不覆盖', [Settings.get().record.gameInput,Settings.get().inputFollow.gameCompatibility], [false,true]);
 
 for (const closeAction of ['tray', 'quit', 'ask']) {
   Settings.patch({ app: { closeAction } });
@@ -177,6 +185,7 @@ eq('v1 强制识别人键鼠', v1.inputFollow.enabled, true);
 eq('v1 循环轴立即继续', v1.play.loopCountdown, false);
 eq('v1 升级到 schema 4', v1.schema, 4);
 eq('旧设置自动使用 150ms', v1.play.normalRepeatMs, 150);
+eq('旧设置无明确录制偏好，按平台和设备决定', v1.record.gameInput, null);
 eq('迁移后立即写盘', JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).schema, 4);
 
 writeRaw({ schema: 2, inputFollow: { enabled: false }, play: { loopCountdown: true } });

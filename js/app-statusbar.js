@@ -169,18 +169,18 @@ const AppStatusBar = (function () {
     els.statusSave.classList.remove('is-error');
     els.statusSave.classList.add('is-saving');
     els.statusSave.title = '';
-    els.statusSave.innerHTML = '<span class="ui-ico" data-ui="save"></span>保存中…';
+    els.statusSave.innerHTML = '<span class="ui-ico" data-ui="save"></span>草稿保存中…';
   }
 
   function markSaved() {
     const els = ctx.els;
     if (!els.statusSave) return;
     els.statusSave.classList.remove('is-error', 'is-saving');
-    els.statusSave.title = '';
+    els.statusSave.title = '工作区草稿及当前队伍存档（如适用），不代表已导出轴文件';
     const now = new Date();
     const hh = String(now.getHours()).padStart(2, '0');
     const mm = String(now.getMinutes()).padStart(2, '0');
-    els.statusSave.innerHTML = `<span class="ui-ico" data-ui="save"></span>已保存 ${hh}:${mm}`;
+    els.statusSave.innerHTML = `<span class="ui-ico" data-ui="save"></span>草稿已保存 ${hh}:${mm}`;
   }
 
   function markSaveFailed(detail) {
@@ -191,7 +191,7 @@ const AppStatusBar = (function () {
     els.statusSave.title = detail
       ? String(detail)
       : '保存失败：本地存储空间可能不足，请清理浏览器数据后重试';
-    els.statusSave.innerHTML = '<span class="ui-ico" data-ui="save"></span>保存失败';
+    els.statusSave.innerHTML = '<span class="ui-ico" data-ui="save"></span>草稿保存失败';
   }
 
   // 后端连接状态（主窗口顶栏 + 状态栏）

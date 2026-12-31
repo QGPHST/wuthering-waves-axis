@@ -45,7 +45,9 @@ WWAxis helps you plan a Wuthering Waves team rotation. Each plan is split into a
 - **Search and warnings**　Search across both segments by character, action, key, hint or note. Warnings jump to the matching segment and original step index.
 - **Practice preview**　**Practice preview** in the top bar plays the current segment using step durations. Space pauses or resumes; Esc ends and restores the previous edit position. Preview does not modify the draft and does not capture player input.
 - **Recording**　Select an input source in the desktop toolbar and choose **Record actions**. Use the configured gamepad buttons or keyboard and mouse. Click **Stop and generate axis** to finish, or press F9 when keyboard monitoring is available. You can split the result into startup and loop segments at any step.
-- **User guide**　Open the book icon in the editor toolbar to search the guide and expand or collapse subsections. The About page also links to the [creator’s Bilibili profile](https://space.bilibili.com/442026030) for optional follows and tips.
+  - **Still at 0 steps in the game?** On Windows, enable **Game compatibility mode** in **Record actions**, adjust the overlay and click **Start recording**. Switch back to Wuthering Waves and wait for **Game focused**. This mode checks bound keys, mouse buttons and F9 only while the game has focus. When outside the game, use the overlay to stop.
+  - **Permission limits** Both public 1.1.0 builds disable elevated recording and practice. Game compatibility mode cannot start keyboard or mouse capture when the game has higher privileges. Use normal game privileges where supported or try practice preview. Avoid running the editor as administrator.
+- **User guide**　Open the book icon in the editor toolbar to search the guide and expand or collapse subsections. The built-in user guide is currently available in Simplified Chinese. The About page also links to the [creator’s Bilibili profile](https://space.bilibili.com/442026030) for optional follows and tips.
 
 Expand **Rotation report** above the lanes to see the character order and score breakdown. Here Zhezhi opens and switches to Carlotta. The startup and loop each take an estimated 29.9 seconds.
 
@@ -294,7 +296,7 @@ npm run dist:source  # source archive → dist/WWAxis-1.1.0-source.zip
 
 **Upgrading from 1.0.3**　Export important `.wwaxis` files and back up app data, close the old version and run the 1.1.0 installer over it. Portable users close the old build and replace the EXE manually. Axis file v4, share link v3 and settings schema 4 are unchanged.
 
-**Verification progress**　A Windows 11 isolated VM running the earlier candidate completed the 1.0.3 → 1.1.0 in-place install, data / character-pack / external-file retention, uninstall and reinstall rollback, and a 1.1.0 → test 1.1.1 update from an isolated loopback source (download, backup, NSIS install and rollback). **The real GitHub update source, interactive installation, all-user UAC and the fault-injection matrix are still unverified**.
+**Verification progress**　A Windows 11 isolated VM running the earlier candidate completed the 1.0.3 → 1.1.0 in-place install, data / character-pack / external-file retention, uninstall and reinstall rollback, and a 1.1.0 → isolated update test build update from an isolated loopback source (download, backup, NSIS install and rollback). **The real GitHub update source, interactive installation, all-user UAC and the fault-injection matrix are still unverified**.
 
 > The repository does not include `node_modules` or `dist`; build the installers locally. If Electron downloads fail behind a slow network, set `ELECTRON_MIRROR` and `ELECTRON_BUILDER_BINARIES_MIRROR` to a mirror and retry.
 
@@ -321,7 +323,9 @@ Basic input worked on an Xbox Bluetooth controller. Physical PlayStation devices
 Download and install are offered only on an installed build with a confirmed install identity and a newer stable version. Portable builds get a manual download entry, and development or unidentifiable builds never self-install.
 
 **Why does Windows warn about an unknown publisher?**
-The installer is not code-signed. Check the SHA-256 value published with the release; the SHA-512 update check only verifies file integrity, not publisher identity.
+The Windows installer is unsigned. Download it and its matching `.sha256` file from this repository’s Releases page. Run `Get-FileHash .\WWAxis-1.1.0-setup.exe -Algorithm SHA256` in PowerShell and compare the hash with the first column, ignoring case. Stop if they differ. A checksum from the same page cannot independently identify the publisher.
+
+Starting with 1.1.0, the in-app updater verifies an Ed25519 signature over the setup version, filename, size and SHA-512 digest. It checks the downloaded file again before installation. Missing or invalid signatures block updates. This protection excludes the initial manual download and portable executable.
 
 **A skill or echo icon is missing.**
 Lucielle is not released yet, so one echo icon is on hold; missing icons fall back to an action abbreviation or the character's first character. The other base icons (normal / resonance / ultimate / assist / outro) are complete at 63/63.
@@ -371,29 +375,39 @@ node tools/release-stats.mjs --log=dist/verify.log      # read-only: recompute s
 
 Suites run under `%TEMP%\wwaxis-tests-v1\` and clean up on exit; failure evidence is archived to `dist/test-failures/`.
 
-### Current source validation
+### Final 1.1.0 candidate validation (2026-12-29)
 
-Local `npm.cmd run verify` runs require the combined Browser and Tab working set to stay below 270 MB at the end of repeated view switching. CI uses 280 MB. The separate `npm.cmd run test:perf:memory` check applies the 270 MB limit to the median after warm startup. GPU and other processes are reported separately.
+Baseline commit `973e81a`. The full local `npm.cmd run verify` exited 0 (711 s). The test environment was Windows x64 with Node v22.23.2 and Electron 45.7.0. Performance figures are local samples; they do not represent every device or the live game.
 
-The full local `npm.cmd run verify` passed with 3,520 unit checks and 1,530 Electron integration checks. The working set after switching was 242.9 MB, with 431.2 MB across all processes.
+| Scope | Result |
+| --- | --- |
+| Unit tests | 65 suites / **5,311 checks** (release-stats script count, 0 failures) |
+| Electron integration | 24 suites / **1,594 checks** (0 failures; the user guide accounts for 45, independently rerun 3 times at 45/45) |
+| Coverage | statements / lines 87.04%, functions 80.58%, branches 77.15% |
+| Performance | first paint 224 ms; 200-step lanes 240.1 fps; 200-step key sequence 234.1 fps |
+| Budget memory | Browser + Tab after switching 261.4 MB (limit 270 MB); all processes 466.5 MB (reference only, not part of the budget) |
 
-### Earlier release candidate test results
+> Only the final complete `npm test` section is counted. The `browser file read/write` suite reports 5 TAP passes that the stats script does not add to its assertion total. CI keeps the 280 MB performance limit; working sets fluctuate with OS trimming. This is source-level validation; the final installers, portable build and the real GitHub update chain still need re-verification after the final commit is rebuilt.
+
+### Historical release candidate results (not the current commit)
+
+> The figures below come from 1.1.0 candidates dated 2026-12-28 or earlier and from earlier development stages. They are kept only to show the test scale and performance changes and do not describe the final candidate.
 
 | Scope | Suites | Assertions / checks | Source |
 | --- | --- | --- | --- |
-| Unit tests | 59 | **3,519** | Final `npm test` section of the validation log |
+| Unit tests | 59 | **3,519** | Final `npm test` section of a historical candidate log |
 | Electron integration | 23 | **1,504** | Same log |
 | Cloud function core (independent) | — | **2,108 / 2,108** | `node cloud/unicloud-alipay/tests/core.test.cjs` |
 | Installer checks (independent) | — | **81 / 81** | `npm.cmd run test:installer` (14 BMPs, 5.41 MB) |
 | Gamepad virtual device (independent) | — | **63 / 63** | SDL3 3.4.22 / Koffi 3.5.1, no physical device |
-| Coverage | — | statements / lines 87.07%, branches 76.97%, functions 80.32% | c8 unit coverage |
+| Coverage | — | statements / lines 87.07%, branches 76.97%, functions 80.32% | Historical c8 unit coverage |
 | Performance sample | 5 checks | first paint 192 ms; lanes 240.1 fps; key sequence 236.1 fps; Browser + Tab after switching 246 MB | Limits at the time were <700 ms / ≥55 fps / <250 MB |
 
-> Counting rules: only the final complete run is used, and unit tests executed again during the coverage phase are not double-counted. Suites without a standard summary line (`updater`, gamepad `service`, cloud configuration isolation, test scratch tooling) are counted from their assertion lines. Earlier figures that counted only suites with summary lines (55 suites / 3,248) missed 271 assertions and are not used.
+> Counting rules: only the final complete run of that candidate is used; unit tests executed again during the coverage phase are not double-counted; suites without a standard summary line are counted from their assertion lines.
 
-**Standalone performance and memory**　Median of three 240 Hz runs: 250.5 MB after key-sequence scrolling, 241.8 MB after repeated view switching and 430.7 MB for all processes at the end. Private memory growth for a 200-step timeline edit fell 53.2% and lanes fell 39.2%. Only the final Browser + Tab working set counted toward the memory check. Some targets (≤245 / ≤230 / ≤410 MB) were missed.
+**Historical standalone performance and memory (early candidate)**　Median of three 240 Hz runs: 250.5 MB after key-sequence scrolling, 241.8 MB after repeated view switching and 430.7 MB for all processes at the end. Private memory growth for a 200-step timeline edit fell 53.2% and lanes fell 39.2%. Only the final Browser + Tab working set counted toward the memory check. Some targets (≤245 / ≤230 / ≤410 MB) were missed.
 
-**Real VM and manual acceptance**　A Windows 11 x64 VM (4 vCPU / 4 GB) completed in-place install, data retention, uninstall / reinstall rollback and an isolated-source update. Still pending: real GitHub update source, interactive installation, all-user UAC, fault injection, remaining gamepad checks, in-game practice, physical mouse feel and mixed-DPI multi-monitor checks.
+**Historical VM and manual acceptance**　A Windows 11 x64 VM (4 vCPU / 4 GB) completed in-place install, data retention, uninstall / reinstall rollback and an isolated-source update. Still pending: real GitHub update source, interactive installation, all-user UAC, fault injection, remaining gamepad checks, in-game practice, physical mouse feel and mixed-DPI multi-monitor checks.
 
 ### Layout and documents
 

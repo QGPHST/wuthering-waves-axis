@@ -21,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const AxisV4 = require('../js/axis-v4');
+const CharacterModes = require('../data/mechanics');
 const PKG_VERSION = require('../package.json').version;
 
 const ROOT = path.join(__dirname, '..');            // 项目根 (静态资源)
@@ -82,13 +83,13 @@ function persistStore() {
   }, 150);
 }
 
-function writeStoreNow() {
+function writeStoreNow(next = store) {
   try {
     const dir = dataDir();
     const file = storeFile();
     fs.mkdirSync(dir, { recursive: true });
     const tmp = file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2), { encoding: 'utf8', flush: true });
     fs.renameSync(tmp, file);   // 原子替换
     dirty = false;
     return true;
@@ -252,6 +253,10 @@ function normalizeAxisPayload(body) {
     ? body.settings
     : {};
   const settings = {};
+  if (rawSettings.characterModes) {
+    const modes = CharacterModes.normalize(rawSettings.characterModes);
+    if (Object.keys(modes).length) settings.characterModes = modes;
+  }
   if (Number.isFinite(rawSettings.timeoutSec)) {
     settings.timeoutSec = Math.min(Math.max(rawSettings.timeoutSec, 0), 60);
   }
@@ -375,9 +380,12 @@ async function handleApi(req, res, pathname) {
     const axis = normalizeAxisPayload(body);
     axis.id = uid('axis_');
     axis.created = Date.now();
-    store.axes.unshift(axis);
-    if (store.axes.length > 500) store.axes.length = 500;  // 上限防膨胀
-    persistStore();
+    // 新轴与已有待写修改一次提交。失败保留旧库、待写标记和原计时器。
+    const next = { ...store, axes: [axis, ...store.axes.slice(0, 499)] };
+    if (!writeStoreNow(next)) return sendJson(res, 507, { error: '轴库写入失败' });
+    clearTimeout(persistTimer);
+    persistTimer = null;
+    store = next;
     return sendJson(res, 200, { ok: true, axis });
   }
 

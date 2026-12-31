@@ -20,7 +20,7 @@ if (typeof electronModule === 'string' || !electronModule.app) {
   process.exit(1);
 }
 
-const { app, ipcMain } = electronModule;
+const { app, ipcMain, dialog } = electronModule;
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -28,7 +28,7 @@ const os = require('os');
 const ROOT = path.resolve(__dirname, '..', '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'wwaxis-main-e2e-'));
 const USER_DATA = path.join(TMP, 'userData');
-const AXIS_DIR = path.join(TMP, 'axis-files');
+const AXIS_DIR = path.join(USER_DATA, 'axis-files');
 const CUSTOM_AXIS_DIR = path.join(TMP, 'custom-axis-files');
 
 fs.mkdirSync(USER_DATA, { recursive: true });
@@ -66,6 +66,29 @@ async function waitFor(win, script, timeout = 15000) {
   return last;
 }
 
+const AXIS_SIZE_SHOT_DIR = process.env.AXIS_SIZE_SCREENSHOT_DIR
+  ? path.resolve(process.env.AXIS_SIZE_SCREENSHOT_DIR) : '';
+
+async function captureAxisShot(win, fileName) {
+  if (!AXIS_SIZE_SHOT_DIR) return;
+  const dbg = win.webContents.debugger;
+  let attached = false;
+  if (!dbg.isAttached()) { dbg.attach('1.3'); attached = true; }
+  try {
+    const result = await dbg.sendCommand('Page.captureScreenshot', { format: 'png' });
+    fs.mkdirSync(AXIS_SIZE_SHOT_DIR, { recursive: true });
+    fs.writeFileSync(path.join(AXIS_SIZE_SHOT_DIR, fileName), Buffer.from(result.data, 'base64'));
+  } finally {
+    if (attached && dbg.isAttached()) dbg.detach();
+  }
+}
+
+function expectedFileSizeText(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
 /* ---------- 最小 IPC 桥接（只覆盖主窗口会用到的接口） ---------- */
 
 const recordCalls = [];
@@ -77,7 +100,7 @@ const iconStyleCalls = [];
 let iconStyleState = 'game';
 const gpuModeCalls = [];
 let gpuModeState = 'auto';
-let axisDir = AXIS_DIR;
+const axisDir = AXIS_DIR;
 const HOTKEY_DEFAULTS = { play: 'F7', lock: 'F6', peek: 'F5' };
 const hotkeyState = { play: 'F7', lock: 'F6', peek: 'F5' };
 
@@ -146,14 +169,27 @@ function registerIpc(Settings) {
       defaultHotkey: HOTKEY_DEFAULTS[action]
     };
   });
-  // 操作录制（主窗口只负责触发与接收结果，实际录制在主进程）
-  ipcMain.handle('record:start', (_e, payload) => {
+  // 操作录制（主窗口只负责打开准备悬浮窗与接收结果，正式录制由悬浮窗开始）
+  let recordPhase = 'idle';
+  ipcMain.handle('record:prepare', (_e, payload) => {
     recordCalls.push(payload && typeof payload === 'object' ? payload : {});
-    return { ok: true, status: { recording: true, slot: payload && payload.startSlot } };
+    recordPhase = 'preparing';
+    const data = payload && typeof payload === 'object' ? payload : {};
+    return {
+      ok: true,
+      sessionId: 1,
+      status: {
+        phase: 'preparing', recording: false, team: data.team || [],
+        startSlot: data.startSlot, count: 0, recent: [], elapsedMs: 0
+      }
+    };
   });
+  ipcMain.handle('record:start', () => ({
+    ok: true, status: { phase: 'countdown', recording: false, countdown: 3 }
+  }));
   ipcMain.handle('record:stop', () => ({ ok: true, steps: [] }));
-  ipcMain.handle('record:cancel', () => ({ ok: true }));
-  ipcMain.handle('record:status', () => ({ recording: false }));
+  ipcMain.handle('record:cancel', () => { recordPhase = 'idle'; return { ok: true }; });
+  ipcMain.handle('record:status', () => ({ phase: recordPhase, recording: false }));
   ipcMain.handle('input-follow:get', () => ({
     requested: false, active: false, available: false, mode: 'timed',
     mouseSwitch: { enabled: false }
@@ -184,67 +220,6 @@ function registerIpc(Settings) {
     return { ok: true, packs: packList, dir: '' };
   });
   ipcMain.handle('packs:get-all', () => ({ ok: true, packs: [] }));
-
-  ipcMain.handle('axis-files:list', () => {
-    try {
-      const files = fs.readdirSync(axisDir)
-        .filter(f => f.toLowerCase().endsWith('.wwaxis'))
-        .map(f => {
-          const stat = fs.statSync(path.join(axisDir, f));
-          return { fileName: f, size: stat.size, mtime: stat.mtimeMs };
-        });
-      return {
-        ok: true,
-        files,
-        dir: axisDir,
-        defaultDir: AXIS_DIR,
-        custom: path.resolve(axisDir) !== path.resolve(AXIS_DIR)
-      };
-    } catch (err) {
-      return { ok: false, error: err.message, files: [], dir: axisDir, defaultDir: AXIS_DIR, custom: false };
-    }
-  });
-
-  ipcMain.handle('axis-files:choose-dir', () => ({ ok: false, canceled: true }));
-
-  ipcMain.handle('axis-files:set-dir', (_e, target) => {
-    const value = String(target || '').trim();
-    if (!value || !path.isAbsolute(value)) return { ok: false, error: '请选择绝对路径的文件夹' };
-    fs.mkdirSync(value, { recursive: true });
-    axisDir = path.normalize(value);
-    return { ok: true, dir: axisDir, defaultDir: AXIS_DIR, custom: true, files: [] };
-  });
-
-  ipcMain.handle('axis-files:reset-dir', () => {
-    axisDir = AXIS_DIR;
-    return { ok: true, dir: axisDir, defaultDir: AXIS_DIR, custom: false, files: [] };
-  });
-
-  ipcMain.handle('axis-files:add', (_e, payload) => {
-    const data = payload && typeof payload === 'object' ? payload : {};
-    if (!data.text) return { ok: false, error: '内容为空' };
-    let base = String(data.name || '未命名轴').replace(/[\\/:*?"<>|]/g, '_');
-    let fileName = base.toLowerCase().endsWith('.wwaxis') ? base : base + '.wwaxis';
-    // 与生产一致: 默认自动去重, overwrite 才替换同名文件
-    if (!data.overwrite) {
-      const stem = fileName.replace(/\.wwaxis$/i, '');
-      let n = 1;
-      while (fs.existsSync(path.join(axisDir, fileName))) {
-        fileName = `${stem} (${n}).wwaxis`;
-        n += 1;
-      }
-    }
-    fs.writeFileSync(path.join(axisDir, fileName), data.text, 'utf8');
-    return { ok: true, fileName };
-  });
-
-  ipcMain.handle('axis-files:delete', (_e, fileName) => {
-    const name = path.basename(String(fileName || ''));
-    const p = path.join(axisDir, name);
-    if (!fs.existsSync(p)) return { ok: false, error: '文件不存在' };
-    fs.unlinkSync(p);
-    return { ok: true };
-  });
 }
 
 /* ---------- 主流程 ---------- */
@@ -253,11 +228,16 @@ async function main() {
   const { createAppServer } = require(path.join(ROOT, 'server', 'server.js'));
   const Settings = require(path.join(ROOT, 'desktop', 'settings.js'));
   const Windows = require(path.join(ROOT, 'desktop', 'window-manager.js'));
+  const AxisFiles = require('../../desktop/axis-files.js');
 
   const backend = await createAppServer({ port: 0 });
   Settings.init();
   Windows.init(backend.port);
   registerIpc(Settings);
+  // 轴文件管理走真实桌面模块（temp userData），避免 mock 掩盖字段缺失
+  require('../../desktop/ipc/axis-files/library')({
+    ipcMain, Settings, axisFiles: AxisFiles
+  }, event => electronModule.BrowserWindow.fromWebContents(event.sender));
   require('../../desktop/ipc/cloud-share-ipc')({ ipcMain, Windows }, { baseUrl: '' });
   require('../../desktop/ipc/app-links-ipc')({ app, ipcMain, Settings, Windows });
   ipcMain.handle('gamepad:request', () => ({
@@ -894,6 +874,162 @@ async function main() {
     fs.readdirSync(CUSTOM_AXIS_DIR).filter(f => f.endsWith('.wwaxis')).length === 1,
     CUSTOM_AXIS_DIR);
 
+  /* 4.55 轴文件大小（真实 desktop/axis-files.js + 前端格式化 + 中英文页面） */
+  console.log('\n轴文件大小显示');
+  const syntheticFiles = [
+    {
+      fileName: '中文角色轴.wwaxis',
+      data: {
+        format: 'wwaxis', version: 4, name: '中文角色轴',
+        team: ['yinlin', 'changli', 'jiyan'],
+        note: '中文批注：共鸣解放起手，循环轴衔接共鸣技能',
+        startupSteps: [
+          { type: 'skill', charId: 'yinlin', action: 'resonance', note: '起手' },
+          { type: 'switch', to: 'changli' }
+        ],
+        loopSteps: [
+          { type: 'skill', charId: 'changli', action: 'normal' },
+          { type: 'skill', charId: 'changli', action: 'ultimate' }
+        ]
+      }
+    },
+    {
+      fileName: '中等轴-1.5KB.wwaxis',
+      data: {
+        format: 'wwaxis', version: 4, name: '中等轴',
+        team: ['yinlin', 'changli', 'jiyan'],
+        note: '批注'.repeat(20) + 'x'.repeat(1200),
+        startupSteps: Array.from({ length: 8 }, (_, i) => ({
+          type: 'skill', charId: 'yinlin', action: 'normal', note: '步骤 ' + (i + 1)
+        })),
+        loopSteps: Array.from({ length: 6 }, (_, i) => ({
+          type: 'skill', charId: 'changli', action: 'echo', note: '循环 ' + (i + 1)
+        }))
+      }
+    }
+  ];
+  for (const file of syntheticFiles) {
+    fs.writeFileSync(path.join(AXIS_DIR, file.fileName), JSON.stringify(file.data), 'utf8');
+  }
+  const sizeDiskFiles = fs.readdirSync(AXIS_DIR).filter(f => f.endsWith('.wwaxis'));
+  const diskSizes = {};
+  for (const name of sizeDiskFiles) diskSizes[name] = fs.statSync(path.join(AXIS_DIR, name)).size;
+  await win.webContents.executeJavaScript("document.getElementById('files-refresh').click(); true");
+  const renderedCount = await waitFor(win, `(() => {
+    const n = document.querySelectorAll('#axis-files-list .axis-item').length;
+    return n === ${sizeDiskFiles.length} ? n : 0;
+  })()`, 4000);
+  check('刷新后列出全部真实轴文件（含中文名与多步骤）',
+    renderedCount === sizeDiskFiles.length, JSON.stringify({ renderedCount, sizeDiskFiles }));
+
+  const ipcFiles = await win.webContents.executeJavaScript('window.wwDesktop.axisFiles.list()');
+  const ipcSizesOk = ipcFiles && ipcFiles.ok && ipcFiles.files.length === sizeDiskFiles.length &&
+    ipcFiles.files.every(f => typeof f.size === 'number' && f.size === diskSizes[f.fileName]);
+  check('桌面 IPC 列表返回 number 且等于磁盘字节数', ipcSizesOk,
+    JSON.stringify({ expected: diskSizes, actual: ipcFiles && ipcFiles.files }));
+
+  const readItems = `[...document.querySelectorAll('#axis-files-list .axis-item')].map(item => ({
+    name: (item.querySelector('.axis-name') || {}).textContent || '',
+    meta: (item.querySelector('.axis-meta') || {}).textContent || '',
+    deleteButton: !!item.querySelector('button')
+  }))`;
+  const zhItems = await win.webContents.executeJavaScript(readItems);
+  const sizeTextOk = items => items.length === sizeDiskFiles.length && items.every(item => {
+    const expected = expectedFileSizeText(diskSizes[item.name]);
+    return item.deleteButton && item.meta.startsWith(expected + ' · ') &&
+      !/undefined B|undefined|NaN KB|NaN|null B/.test(item.meta);
+  });
+  check('中文页面每个文件大小与磁盘字节数一致且无 undefined/NaN',
+    sizeTextOk(zhItems), JSON.stringify(zhItems));
+  check('测试文件覆盖 B 与 KB 两种显示',
+    Object.values(diskSizes).some(n => n < 1024) &&
+    Object.values(diskSizes).some(n => n >= 1024 && n < 1024 * 1024),
+    JSON.stringify(diskSizes));
+  await captureAxisShot(win, 'files-size-zh.png');
+
+  await win.webContents.executeJavaScript(`(async () => {
+    I18n.setLang('en');
+    document.getElementById('files-refresh').click();
+    await new Promise(r => setTimeout(r, 450));
+    return true;
+  })()`);
+  const enItems = await win.webContents.executeJavaScript(readItems);
+  const enState = await win.webContents.executeJavaScript(`({ lang: I18n.getLang(), htmlLang: document.documentElement.lang })`);
+  check('英文页面文件大小与中文一致且无异常文案',
+    enState.lang === 'en' && enState.htmlLang === 'en' && sizeTextOk(enItems),
+    JSON.stringify({ enState, enItems }));
+  await captureAxisShot(win, 'files-size-en.png');
+  await win.webContents.executeJavaScript(`(async () => {
+    I18n.setLang('zh');
+    document.getElementById('files-refresh').click();
+    await new Promise(r => setTimeout(r, 300));
+    return true;
+  })()`);
+
+  const deleteTarget = '中文角色轴.wwaxis';
+  const deleted = await win.webContents.executeJavaScript(`(async () => {
+    const item = [...document.querySelectorAll('#axis-files-list .axis-item')]
+      .find(el => el.querySelector('.axis-name')?.textContent === ${JSON.stringify(deleteTarget)});
+    if (!item) return { found: false };
+    item.querySelector('button').click();
+    await new Promise(r => setTimeout(r, 150));
+    const ok = document.getElementById('ui-dialog-ok');
+    if (ok) ok.click();
+    await new Promise(r => setTimeout(r, 400));
+    return {
+      found: true,
+      dialogConfirmed: !!ok,
+      names: [...document.querySelectorAll('#axis-files-list .axis-name')].map(el => el.textContent),
+      hint: document.getElementById('files-hint').textContent
+    };
+  })()`);
+  const remainingDisk = fs.readdirSync(AXIS_DIR).filter(f => f.endsWith('.wwaxis'));
+  const afterDeleteItems = await win.webContents.executeJavaScript(readItems);
+  check('页面删除后磁盘与列表一致且剩余文件大小仍正确',
+    deleted.found && deleted.dialogConfirmed &&
+    !fs.existsSync(path.join(AXIS_DIR, deleteTarget)) &&
+    remainingDisk.length === sizeDiskFiles.length - 1 &&
+    afterDeleteItems.every(item => item.meta.startsWith(expectedFileSizeText(diskSizes[item.name]) + ' · ')),
+    JSON.stringify({ deleted, remainingDisk, afterDeleteItems }));
+
+  const importSource = path.join(TMP, '待导入外部轴.wwaxis');
+  fs.writeFileSync(importSource, JSON.stringify({
+    format: 'wwaxis', version: 4, name: '待导入外部轴',
+    note: '导入测试 ' + 'y'.repeat(1100),
+    startupSteps: [{ type: 'skill', charId: 'yinlin', action: 'normal' }],
+    loopSteps: [{ type: 'skill', charId: 'changli', action: 'echo' }]
+  }), 'utf8');
+  const originalOpenDialog = dialog.showOpenDialog;
+  dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [importSource] });
+  let importedName = '';
+  try {
+    await win.webContents.executeJavaScript("document.getElementById('files-import').click(); true");
+    const importedCount = await waitFor(win, `(() => {
+      const names = [...document.querySelectorAll('#axis-files-list .axis-name')].map(el => el.textContent);
+      return names.length === ${sizeDiskFiles.length} ? names : null;
+    })()`, 5000);
+    importedName = (importedCount || []).find(name => !remainingDisk.includes(name)) || '';
+  } finally {
+    dialog.showOpenDialog = originalOpenDialog;
+  }
+  const importedPath = path.join(AXIS_DIR, importedName);
+  const importedSize = importedName && fs.existsSync(importedPath) ? fs.statSync(importedPath).size : -1;
+  const afterImportItems = await win.webContents.executeJavaScript(readItems);
+  const importedItem = afterImportItems.find(item => item.name === importedName);
+  check('页面导入外部轴后大小与磁盘一致',
+    !!importedName && importedSize === fs.statSync(importSource).size &&
+    !!importedItem && importedItem.meta.startsWith(expectedFileSizeText(importedSize) + ' · '),
+    JSON.stringify({ importedName, importedSize, importedItem }));
+
+  for (const name of fs.readdirSync(AXIS_DIR)) {
+    if (name !== '甲轴.wwaxis' && syntheticFiles.some(f => f.fileName === name) ||
+        name === importedName) {
+      fs.rmSync(path.join(AXIS_DIR, name), { force: true });
+    }
+  }
+  fs.rmSync(importSource, { force: true });
+  await win.webContents.executeJavaScript("document.getElementById('files-refresh').click(); true");
+
   /* 4.6 每队一份轴 + 左上角只读队伍名 */
   console.log('\n队伍轴联动');
   const teamAxis = await win.webContents.executeJavaScript(`(async () => {
@@ -990,21 +1126,24 @@ async function main() {
   const recordStarted = await waitFor(win, `(() => {
     const closed = !document.getElementById('modal-record').classList.contains('on');
     const label = document.getElementById('ae-record').textContent.trim();
-    if (!closed || !label.includes('停止')) return null;
+    if (!closed || !label.includes('准备')) return null;
     return {
       closed,
       workspace: document.querySelector('.page-editor').dataset.layout === 'studio' &&
         !!document.querySelector('#ae-record') && !document.getElementById('axis-editor-overlay'),
-      label
+      label,
+      toast: document.getElementById('status-toast').textContent
     };
   })()`, 5000);
-  check('开始记录后关闭弹窗并保留当前工作区',
+  check('打开录制准备悬浮窗后关闭弹窗并保留当前工作区',
     !!recordStarted && recordStarted.closed && recordStarted.workspace, JSON.stringify(recordStarted));
-  check('记录中按钮变为「停止记录」', recordStarted.label.includes('停止'), recordStarted.label);
-  check('record:start 带上当前队伍与起始方式',
+  check('准备阶段主按钮显示「录制准备中」并给出调整提示',
+    !!recordStarted && recordStarted.label === '录制准备中' &&
+    recordStarted.toast.includes('调整好位置和大小'), JSON.stringify(recordStarted));
+  check('record:prepare 带上当前队伍与默认首个有效起始号位',
     recordCalls.length === 1 &&
     recordCalls[0].team.join(',') === 'yinlin,changli,jiyan' &&
-    recordCalls[0].startSlot === 0,
+    recordCalls[0].startSlot === 1,
     JSON.stringify(recordCalls));
 
   // 模拟主进程录制完成推送

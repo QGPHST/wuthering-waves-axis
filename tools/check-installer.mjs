@@ -6,7 +6,8 @@
  *
  * 覆盖: package.json 入口、NSIS 素材可达性与尺寸、页面顺序与钩子、
  *       快捷方式开关、真实进度（无写死进度）、定时回调安全约束、
- *       预览脚本无安装副作用、交接文档存在。
+ *       预览脚本无安装副作用、公开发行安装资源完整性。
+ *       内部交接文档不属于安装器功能依赖，不在本检查范围。
  * 说明: 通用 lint / 单测无法证明 NSIS 实际运行；真实安装验证见交接文档 H2。
  * ============================================================ */
 
@@ -51,6 +52,13 @@ const nsis = pkg.build?.nsis ?? {};
 const filesGlob = pkg.build?.files ?? [];
 
 // ---------- 1. package.json 入口 ----------
+check('普通便携版/安装版不携带编译检查 helper', !filesGlob.some(g => /native|recording-helper/i.test(g)) &&
+  !(pkg.build?.extraResources ?? []).some(g => /native\/recording-helper|recording-helper/i.test(JSON.stringify(g))));
+check('普通发行不会启用录制提权', /enabled:\s*false/.test(read('desktop/recording-helper-transport.js')));
+check('普通原生构建不含发行身份 pin', ['ParentExeSha256','ParentAsarSha256','GameExeSha256'].every(name =>
+  read('native/recording-helper/Program.cs').includes(name + ' = "";')));
+check('普通 Electron 不要求管理员权限', !['requireAdministrator','highestAvailable'].includes(pkg.build?.win?.requestedExecutionLevel));
+
 const lock = JSON.parse(read('package-lock.json'));
 check('稳定版号与锁文件一致', /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pkg.version) &&
   pkg.version === lock.version && lock.packages?.['']?.version === pkg.version, `实际 ${pkg.version}`);
@@ -159,8 +167,30 @@ for (const asset of ['federation-skyrail-v2.png', 'new-federation-emblem.png', '
 check('build-installer-art.cjs 使用品牌 logo', art.includes('logo-transparent.svg'));
 check('build-installer-art.cjs 输出到 build/installer/assets', art.includes('installer') && art.includes('assets'));
 
-// ---------- 6. 交接文档 ----------
-check('交接文档存在', exists('docs/1.1.0/Installer-federation-handoff.md'));
+// ---------- 6. 公开发行安装资源 ----------
+// 安装器功能与公开发行资源不应依赖 docs/ 下的内部交接资料。
+const extraResources = Array.isArray(pkg.build?.extraResources) ? pkg.build.extraResources : [];
+const extraStrings = extraResources.filter(item => typeof item === 'string');
+const includeTarget = typeof nsis.include === 'string' ? path.join('build', nsis.include) : '';
+check('NSIS include 目标按构建资源目录解析后存在', !!includeTarget && exists(includeTarget), includeTarget);
+check('安装器携带公开许可证文件',
+  ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md'].every(file => extraStrings.includes(file) && exists(file)),
+  extraStrings.join(', '));
+const gamepadResources = extraResources.find(item => item && typeof item === 'object' && item.from === 'build/gamepad');
+check('安装器携带手柄运行库、许可与过滤清单',
+  !!gamepadResources &&
+  Array.isArray(gamepadResources.filter) &&
+  gamepadResources.filter.includes('SDL3.dll') &&
+  gamepadResources.filter.some(item => /LICENSE/i.test(item)) &&
+  exists('build/gamepad/SDL3.dll') &&
+  fs.readdirSync(path.join(ROOT, 'build', 'gamepad')).some(name => /-LICENSE\.txt$/i.test(name)));
+const exampleResources = extraResources.find(item => item && typeof item === 'object' && item.from === 'examples/release/1.1.0');
+check('安装器携带发行教学轴与清单',
+  !!exampleResources &&
+  Array.isArray(exampleResources.filter) &&
+  exampleResources.filter.includes('manifest.json') &&
+  exists('examples/release/1.1.0/manifest.json'));
+check('安装器构建配置不依赖 docs 内部资料', !JSON.stringify(pkg.build ?? {}).includes('docs/'));
 
 // ---------- 输出 ----------
 const totalAssets = bgNames.length + btnScales.length;

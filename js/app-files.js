@@ -25,6 +25,16 @@ const AppFiles = (function () {
     ctx.els.filesList.innerHTML = `<div class="empty">${esc(message)}</div>`;
   }
 
+  function formatFileSize(value) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return '—';
+    if (value < 1024) return Math.round(value) + ' B';
+    const units = ['KB', 'MB', 'GB', 'TB'];
+    let num = value / 1024;
+    let idx = 0;
+    while (num >= 1024 && idx < units.length - 1) { num /= 1024; idx += 1; }
+    return num.toFixed(1) + ' ' + units[idx];
+  }
+
   /* ---------- 列表 ---------- */
 
   async function refresh() {
@@ -58,7 +68,7 @@ const AppFiles = (function () {
         const item = document.createElement('div');
         item.className = 'axis-item';
 
-        const size = f.size > 1024 ? (f.size / 1024).toFixed(1) + ' KB' : f.size + ' B';
+        const size = formatFileSize(f.size);
         const mtime = new Date(f.mtime).toLocaleString('zh-CN', { hour12: false });
         item.innerHTML = `
           <div class="axis-name">${esc(f.fileName)}</div>
@@ -306,6 +316,7 @@ const AppFiles = (function () {
     init,
     bindEvents,
     refresh,
+    formatFileSize,
     addCurrent,
     saveTeamAxis,
     importFile,

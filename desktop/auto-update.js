@@ -45,6 +45,7 @@ function getEngine() {
   if (engine) return engine;
   engine = Engine.createUpdateEngine({
     updater: loadUpdater(),
+    verifyManifest: require('./update/signature').verify,
     appInfo: {
       version: app.getVersion(),
       isPackaged: app.isPackaged,

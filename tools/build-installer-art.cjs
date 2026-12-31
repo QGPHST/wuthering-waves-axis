@@ -3,7 +3,7 @@
  * WWAxis 安装器美术资源生成（可复现）
  *
  * 用法:  electron tools/build-installer-art.cjs
- * 输入:  docs/1.1.0/installer-federation/ 下的定稿素材
+ * 输入:  build/installer/source/ 下的定稿素材（随源码包发行）
  *        assets/brand/logo-transparent.svg
  * 输出:  build/installer/assets/
  *        bg-setup.bmp / bg-progress.bmp / bg-finish.bmp  1024x576 背景
@@ -22,7 +22,7 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const SRC = path.join(ROOT, 'docs', '1.1.0', 'installer-federation');
+const SRC = path.join(ROOT, 'build', 'installer', 'source');
 const BRAND = path.join(ROOT, 'assets', 'brand', 'logo-transparent.svg');
 const OUT = path.join(ROOT, 'build', 'installer', 'assets');
 const SCALES = [50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100];

@@ -119,9 +119,10 @@
       if (typeof window.overlayAPI.onLanguage === 'function') {
         window.overlayAPI.onLanguage(lang => {
           I18n.setLang(lang);
+          const recordActive = OverlayRecord.isActive();
           if (typeof OverlayRender !== 'undefined' && OverlayRender.updateHead) OverlayRender.updateHead();
-          if (typeof OverlayPlay !== 'undefined' && OverlayPlay.updateChrome) OverlayPlay.updateChrome();
-          if (typeof OverlayPlay !== 'undefined' && OverlayPlay.updateStatusPill) OverlayPlay.updateStatusPill();
+          if (!recordActive && typeof OverlayPlay !== 'undefined' && OverlayPlay.updateChrome) OverlayPlay.updateChrome();
+          if (!recordActive && typeof OverlayPlay !== 'undefined' && OverlayPlay.updateStatusPill) OverlayPlay.updateStatusPill();
         });
       }
       if (typeof window.overlayAPI.onIconStyle === 'function') {
@@ -134,7 +135,7 @@
       // 播放 / 锁定 / 临时隐藏快捷键: 锁定与缩小态没有可点按钮, 由主进程转发
       if (typeof window.overlayAPI.onHotkey === 'function') {
         window.overlayAPI.onHotkey(payload => {
-          if (!payload || els.root.classList.contains('recording')) return;
+          if (!payload || OverlayRecord.isActive()) return;
           if (payload.action === 'toggle-lock') {
             OverlayEditBar.toggleEditing();
             return;

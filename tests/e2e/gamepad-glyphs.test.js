@@ -1,7 +1,7 @@
 /* ============================================================
  * Electron 集成测试 · CSP-2 Xbox / PlayStation 公共键帽
  *
- * 独立测试页 docs/1.1.0/gamepad/CSP-2/glyph-test-page.html 加载真实
+ * 独立测试页 tests/fixtures/gamepad/glyph-test-page.html 加载真实
  * js/gamepad-glyphs.js 与 css/gamepad-glyphs.css，不接入正式入口。
  *
  * 覆盖: 16 位置码 × 两套图例渲染与几何不裁切、图例互换、X 与 × 区别、
@@ -10,7 +10,7 @@
  *       截图输出与无页面错误。
  *
  * 运行: electron tests/e2e/gamepad-glyphs.test.js
- * 可选 CSP2_SCREENSHOT_DIR=docs/1.1.0/gamepad/CSP-2 输出截图。
+ * 可选 CSP2_SCREENSHOT_DIR=<目录> 输出截图（不设置则不写文件）。
  * ============================================================ */
 
 'use strict';
@@ -27,7 +27,7 @@ const fs = require('fs');
 const os = require('os');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const PAGE = path.join(ROOT, 'docs', '1.1.0', 'gamepad', 'CSP-2', 'glyph-test-page.html');
+const PAGE = path.join(ROOT, 'tests', 'fixtures', 'gamepad', 'glyph-test-page.html');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'wwaxis-csp2-e2e-'));
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');

@@ -37,6 +37,7 @@ const DEFAULT_HEAVY_HOLD = 300;
 const RECENT_LIMIT = 8;
 // 游戏里不方便点悬浮窗时, 用 F9 直接停止并生成轴
 const STOP_KEY = 'F9';
+const HINT_WAIT_SWITCH = '请先按 1 / 2 / 3 选择起始角色，选择前的技能操作不会写入轴';
 const PAD_SKILL_ACTIONS = new Set([
   'normal', 'heavy', 'resonance', 'ultimate', 'echo', 'dodge', 'jump'
 ]);
@@ -90,6 +91,16 @@ function buildActionMap(keymap) {
   return map;
 }
 
+// 默认起始角色 = 当前队伍第一个有效号位；显式 0 表示等待首次切人
+function resolveStartSlot(team, requested) {
+  if (requested === 0) return 0;
+  if (Number.isInteger(requested) && requested >= 1 && requested <= 3) {
+    return team[requested - 1] ? requested : 0;
+  }
+  const index = team.findIndex(Boolean);
+  return index >= 0 ? index + 1 : 0;
+}
+
 function buildSlotMap(keymap) {
   const list = Array.isArray(keymap.switch) ? keymap.switch : DEFAULT_KEYMAP.switch;
   const map = new Map();
@@ -105,7 +116,11 @@ function status() {
   if (!session) {
     return {
       recording: false, slot: 0, charId: '', team: [],
-      count: 0, recent: [], elapsedMs: 0, hint: ''
+      count: 0, recent: [], elapsedMs: 0, hint: '',
+      diagnostics: {
+        down: 0, up: 0, skills: 0, switches: 0,
+        ignoredNoSlot: 0, ignoredEmptySlot: 0, ignoredDuplicate: 0
+      }
     };
   }
   const list = session.steps;
@@ -118,7 +133,8 @@ function status() {
     team: session.team.slice(),
     count: list.length,
     recent: list.slice(-RECENT_LIMIT).map(publicStep),
-    hint: session.hint || ''
+    hint: session.hint || '',
+    diagnostics: Object.assign({}, session.diagnostics)
   };
 }
 
@@ -142,18 +158,21 @@ function closeStep(now) {
 
 function pushSkill(action, now, source) {
   if (!session.slot) {
-    session.hint = '先按 1 / 2 / 3 选择起始角色';
+    session.hint = HINT_WAIT_SWITCH;
+    session.diagnostics.ignoredNoSlot += 1;
     return null;
   }
   const charId = session.team[session.slot - 1];
   if (!charId) {
     session.hint = `第 ${session.slot} 号位没有角色`;
+    session.diagnostics.ignoredEmptySlot += 1;
     return null;
   }
 
   closeStep(now);
   const step = { type: 'skill', charId, action, duration: null, _at: now };
   session.steps.push(step);
+  session.diagnostics.skills += 1;
   session.lastAt = now;
   session.hint = '';
 
@@ -172,6 +191,7 @@ function pushSwitch(slot, now) {
   const charId = session.team[slot - 1];
   if (!charId) {
     session.hint = `第 ${slot} 号位没有角色`;
+    session.diagnostics.ignoredEmptySlot += 1;
     return;
   }
 
@@ -180,11 +200,13 @@ function pushSwitch(slot, now) {
     session.slot = slot;
     session.lastAt = now;
     session.hint = '';
+    session.diagnostics.switches += 1;
     return;
   }
   if (session.slot === slot) return;
 
   closeStep(now);
+  session.diagnostics.switches += 1;
   // 切人步骤也按「到下一次输入」的间隔计时，保证总时长贴近真实操作
   session.steps.push({ type: 'switch', to: charId, duration: null, _at: now });
   session.slot = slot;
@@ -195,6 +217,13 @@ function pushSwitch(slot, now) {
 
 /* ---------- 键鼠输入 ---------- */
 
+// Only main-process captured timestamps are passed here. Clamp to the
+// recording clock and last step so cross-process pipe buffering cannot turn a
+// short press into a false long press or move steps backwards.
+function keyboardAt(event, floor = session.startedAt) {
+  const now = session.now();
+  return Number.isFinite(event.at) ? Math.max(floor, Math.min(now, event.at)) : now;
+}
 function onDown(event) {
   const code = event.code;
   if (code === STOP_KEY) {
@@ -203,27 +232,36 @@ function onDown(event) {
   }
   if (session.held.has(code)) return;   // 长按自动重复只算一次
   session.held.add(code);
-  const now = session.now();
+  session.diagnostics.down += 1;
+  const now = keyboardAt(event, session.lastAt);
 
   const slot = session.slotByCode.get(code);
   if (slot) {
-    if (session.duplicateKeyboard?.('switch' + slot)) return;
+    if (session.duplicateKeyboard?.('switch' + slot)) {
+      session.diagnostics.ignoredDuplicate += 1;
+      return;
+    }
     pushSwitch(slot, now);
     return;
   }
   if (code === session.keymap.note) return; // 记录期间不把 F10 当步骤
 
   const action = session.actionByCode.get(code);
-  if (!action || session.duplicateKeyboard?.(action)) return;
+  if (!action) return;
+  if (session.duplicateKeyboard?.(action)) {
+    session.diagnostics.ignoredDuplicate += 1;
+    return;
+  }
   pushSkill(action, now, 'keyboard');
 }
 
 function onUp(event) {
   const code = event.code;
+  session.diagnostics.up += 1;
   session.held.delete(code);
   const pending = session.pending;
   if (!pending || pending.code !== code) return;
-  const heldMs = session.now() - pending.downAt;
+  const heldMs = keyboardAt(event, pending.downAt) - pending.downAt;
   if (pending.step.action === 'normal' && heldMs >= session.heavyHoldMs) pending.step.action = 'heavy';
   session.pending = null;
 }
@@ -352,7 +390,15 @@ function start(options) {
     : [];
   if (!team.some(Boolean)) return { ok: false, error: '当前队伍是空的，请先选择角色' };
 
-  let startSlot = Number.isInteger(opt.startSlot) ? opt.startSlot : 0;
+  let startSlot;
+  if (opt.startSlot === undefined || opt.startSlot === null) {
+    const first = team.findIndex(Boolean);
+    startSlot = first >= 0 ? first + 1 : 0;
+  } else if (Number.isInteger(opt.startSlot)) {
+    startSlot = opt.startSlot;
+  } else {
+    startSlot = 0;
+  }
   if (startSlot < 0 || startSlot > 3) startSlot = 0;
   if (startSlot && !team[startSlot - 1]) {
     return { ok: false, error: `第 ${startSlot} 号位没有角色` };
@@ -375,7 +421,11 @@ function start(options) {
     lastAt: stamp,
     now,
     closed: false,
-    hint: startSlot ? '' : '在游戏里按 1 / 2 / 3 选择起始角色',
+    hint: startSlot ? '' : HINT_WAIT_SWITCH,
+    diagnostics: {
+      down: 0, up: 0, skills: 0, switches: 0,
+      ignoredNoSlot: 0, ignoredEmptySlot: 0, ignoredDuplicate: 0
+    },
     held: new Set(),
     pending: null,
     padPresses: new Map(),
@@ -392,6 +442,28 @@ function start(options) {
 
   emit();
   return { ok: true, status: status(), sessionId };
+}
+
+// 前台切换时丢弃未释放的键鼠状态，不把切出游戏的时间计为重击。
+function resetKeyboard() {
+  if (!session || session.closed) return;
+  session.held.clear();
+  session.pending = null;
+}
+
+function collectBindings(actionByCode, slotByCode) {
+  return [...new Set([STOP_KEY, ...slotByCode.keys(), ...actionByCode.keys()])];
+}
+
+// 预览与实际录制使用同一组映射；授权准备期间不触发任何录制状态。
+function previewRecordingBindings(input) {
+  const keymap = normalizeKeymap(input);
+  return collectBindings(buildActionMap(keymap), buildSlotMap(keymap));
+}
+
+function recordingBindings() {
+  if (!session || session.closed) return [];
+  return collectBindings(session.actionByCode, session.slotByCode);
 }
 
 function feed(event) {
@@ -478,8 +550,13 @@ module.exports = {
   MAX_STEPS,
   DEFAULT_HEAVY_HOLD,
   STOP_KEY,
+  HINT_WAIT_SWITCH,
+  resolveStartSlot,
   start,
   feed,
+  resetKeyboard,
+  recordingBindings,
+  previewRecordingBindings,
   feedAction,
   stop,
   cancel,

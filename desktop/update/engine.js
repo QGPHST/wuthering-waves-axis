@@ -248,6 +248,11 @@ function createUpdateEngine(options) {
       ctx.emit();
       return { ok: true };
     }
+    if (validation.status === 'available' && opts.verifyManifest &&
+        !opts.verifyManifest(validation.candidate, result.updateInfo.wwaxisSignature)) {
+      validation.status = 'invalid';
+      validation.error = '无法验证更新签名，已阻止自动更新。请核对官方发布页。';
+    }
     if (validation.status !== 'available') {
       ctx.state = 'error';
       ctx.candidate = null;

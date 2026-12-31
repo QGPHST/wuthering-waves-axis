@@ -64,6 +64,10 @@ const teamLibraryCode = await run(process.execPath, ['tests/unit/team-library.te
 const themeCode = await run(process.execPath, ['tests/unit/theme.test.js'], '纯逻辑单测 · theme（自定义配色对比度）');
 const teamAxisCode = await run(process.execPath, ['tests/unit/team-axis.test.js'], '纯逻辑单测 · team-axis（每队一份轴）');
 const recorderCode = await run(process.execPath, ['tests/unit/recorder.test.js'], '纯逻辑单测 · recorder（操作录制状态机）');
+const captureUnits = [];
+for (const suite of ['game-permission','game-input-broker','recording-helper-transport','record-permission','record-renderer-order','practice-compatibility']) {
+  captureUnits.push(await run(process.execPath, ['tests/unit/' + suite + '.test.js'], '录制/跟练权限 · ' + suite));
+}
 const axisFilesCode = await run(process.execPath, ['tests/unit/axis-files.test.js'], '纯逻辑单测 · axis-files（自定义轴文件目录）');
 const hotkeyCode = await run(process.execPath, ['tests/unit/hotkey-accel.test.js'], '纯逻辑单测 · hotkey-accel（悬浮窗快捷键）');
 const serverSecurityCode = await run(process.execPath, ['tests/unit/server-security.test.js'], '纯逻辑单测 · server-security（Host / Origin / CSP）');
@@ -85,7 +89,7 @@ const cloudUnits = [
 ];
 const roleMotion = await run(process.execPath, ['tests/unit/overlay-role-motion.test.js'], '悬浮窗角色分组与动效');
 const tempCode = await run(process.execPath, ['tests/unit/test-temp.test.js'], '测试临时目录与证据');
-const unitCode = tempCode === 0 && cloudUnits.every(code => code === 0) && roleMotion === 0 && gamepadUnits.every(code => code === 0) && axisFileCode === 0 && runtimeCode === 0 && shareCode === 0 &&
+const unitCode = captureUnits.every(code => code === 0) && tempCode === 0 && cloudUnits.every(code => code === 0) && roleMotion === 0 && gamepadUnits.every(code => code === 0) && axisFileCode === 0 && runtimeCode === 0 && shareCode === 0 &&
   updaterCode === 0 && updateUnits.every(code => code === 0) && teamCode === 0 && drawerCode === 0 && overlayPosCode === 0 && kitsCode === 0 &&
   mechanicsCode === 0 && skillsCode === 0 &&
   timelineCode === 0 && batchCode === 0 && lanesCode === 0 && marqueeCode === 0 && keysCode === 0 && timeCode === 0 && warningCode === 0 &&
@@ -114,6 +118,8 @@ try {
 
 if (electronPath && !unitOnly) {
   const overlayE2e = await run(electronPath, ['tests/e2e/overlay.test.js'], 'Electron 集成测试 · 透明悬浮窗');
+  const recordFlowE2e = await run(electronPath, ['tests/e2e/recording-flow.test.js'], 'Electron 集成测试 · 悬浮窗录制准备 / 倒计时 / 录制流程');
+  const recordReworkE2e = await run(electronPath, ['tests/e2e/recording-rework.test.js'], 'Electron 集成测试 · 录制返工回归（鼠标残留 / 目标文档保护）');
   const mainE2e = await run(electronPath, ['tests/e2e/main-window.test.js'], 'Electron 集成测试 · 主窗口（导航 / 队伍 / 轴编辑 / 轴文件）');
   const drawerE2e = await run(electronPath, ['tests/e2e/character-drawer.test.js'], 'Electron 集成测试 · 角色抽屉');
   const skillsE2e = await run(electronPath, ['tests/e2e/skills-bar.test.js'], 'Electron 集成测试 · 分轨、技能栏与单步编辑');
@@ -139,7 +145,7 @@ if (electronPath && !unitOnly) {
   const roleMotionE2e = await run(electronPath, ['tests/e2e/overlay-role-motion.test.js'], 'Electron · 悬浮窗角色分组与动效');
   const gamepadOverlay = await run(electronPath, ['tests/e2e/gamepad-overlay.test.js'], 'Electron · 手柄悬浮窗三布局');
   const rotationReportE2e = await run(electronPath, ['tests/e2e/rotation-report.test.js'], 'Electron · 推荐轴报告与轴文件往返');
-  e2eCode = [...cloudE2e, guideShare, roleMotionE2e, gamepadOverlay, rotationReportE2e, gamepadEditor, gamepadRun, glyphs, gamepadUi, updateUi, updateData, marqueeE2e, laneAvatarE2e, ctrlBatchE2e, overlayE2e, mainE2e, drawerE2e, skillsE2e, advancedE2e, keysWarningsE2e, practiceE2e, compatibilityE2e, trayE2e]
+  e2eCode = [...cloudE2e, guideShare, roleMotionE2e, gamepadOverlay, rotationReportE2e, gamepadEditor, gamepadRun, glyphs, gamepadUi, updateUi, updateData, marqueeE2e, laneAvatarE2e, ctrlBatchE2e, overlayE2e, recordFlowE2e, recordReworkE2e, mainE2e, drawerE2e, skillsE2e, advancedE2e, keysWarningsE2e, practiceE2e, compatibilityE2e, trayE2e]
     .every(code => code === 0) ? 0 : 1;
 }
 

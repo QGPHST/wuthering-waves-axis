@@ -68,7 +68,7 @@
     "test:unit:structure": "node tests/test-temp.cjs node tests/unit/structure-budget.test.js",
     "test:unit:deps": "node tests/test-temp.cjs node tests/unit/dependency-graph.test.js",
     "test:perf": "node tests/test-temp.cjs node tests/perf/budget.mjs",
-    "test:perf:memory": "node tests/test-temp.cjs node tests/perf/memory-budget.mjs --runs=3 --baseline=docs/1.1.0/P1-before.json",
+    "test:perf:memory": "node tests/test-temp.cjs node tests/perf/memory-budget.mjs --runs=3 --baseline=tests/fixtures/performance/P1-before.json",
     "test:perf:memory:stress": "node tests/test-temp.cjs electron tests/perf/memory-stress.js",
     "test:perf:memory:overlay": "node tests/test-temp.cjs electron tests/perf/memory-overlay.js",
     "test:perf:memory:overlay-default": "node tests/test-temp.cjs electron tests/perf/memory-overlay-default.js",
@@ -77,6 +77,8 @@
     "test:coverage": "c8 --check-coverage --lines 80 --functions 80 --branches 70 --statements 80 --reporter=text-summary --reporter=json-summary --reporter=html node tests/run-all.mjs --unit-only",
     "verify": "npm run lint && npm run test:coverage && npm test && npm run test:perf",
     "test:e2e": "node tests/test-temp.cjs electron tests/e2e/overlay.test.js",
+    "test:e2e:recording": "node tests/test-temp.cjs electron tests/e2e/recording-flow.test.js && node tests/test-temp.cjs electron tests/e2e/recording-rework.test.js",
+    "test:e2e:recording-rework": "node tests/test-temp.cjs electron tests/e2e/recording-rework.test.js",
     "test:e2e:main": "node tests/test-temp.cjs electron tests/e2e/main-window.test.js",
     "test:e2e:tray": "node tests/test-temp.cjs electron tests/e2e/tray.test.js",
     "test:e2e:character-drawer": "node tests/test-temp.cjs electron tests/e2e/character-drawer.test.js",
@@ -155,7 +157,9 @@
       "guide/**/*",
       "server/server.js",
       "desktop/**/*",
-      "overlay/**/*"
+      "overlay/**/*",
+      "!**/node_modules/uiohook-napi/build/**",
+      "!**/node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.lib"
     ],
     "extraResources": [
       "LICENSE",

@@ -14,10 +14,10 @@ module.exports = function registerOverlayIpc(ctx) {
     sendToOverlay, inputFollowStatus
   } = ctx;
 
-  // 录制期间关闭 / 隐藏 / 切轴 → 直接放弃本次录制，避免钩子空转
+  // 录制期间（准备 / 倒计时 / 正式录制）关闭、隐藏、切轴 → 安全放弃本次录制
   function abortRecording() {
-    if (!Recorder.status().recording) return;
     if (typeof RecordIpc.abortSession === 'function' && RecordIpc.abortSession()) return;
+    if (!Recorder.status().recording) return;
     Recorder.cancel();
     if (ctx.InputMonitor) ctx.InputMonitor.stop();
     sendToOverlay('record:state', Recorder.status());
@@ -81,7 +81,7 @@ module.exports = function registerOverlayIpc(ctx) {
       compact: Windows.getStatus().compact,
       runtime: runtime.snapshot(),
       follow: inputFollowStatus(),
-      record: Recorder.status()
+      record: (typeof RecordIpc.getSnapshot === 'function' && RecordIpc.getSnapshot()) || Recorder.status()
     };
   });
 

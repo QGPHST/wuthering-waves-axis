@@ -37,6 +37,14 @@ module.exports = function registerRuntimeIpc(ctx) {
     return applyInputFollow(!!enabled);
   });
 
+  ipcMain.handle('input-follow:set-game-compatibility', (event, enabled) => {
+    const main = Windows.getMainWindow()?.webContents;
+    if (!main || event.sender !== main || event.senderFrame !== main.mainFrame) throw new Error('仅允许主窗口设置兼容跟练');
+    if (typeof enabled !== 'boolean') throw new Error('无效的兼容跟练设置');
+    Settings.patch({ inputFollow: { gameCompatibility: enabled } });
+    return applyInputFollow(!!Settings.get().inputFollow.enabled);
+  });
+
   ipcMain.handle('input-follow:set-mouse-switch', (_event, patch) => {
     saveMouseSwitch(patch);
     const status = inputFollowStatus();

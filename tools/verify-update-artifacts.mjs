@@ -19,6 +19,7 @@
  *       @electron/asar（仅 --unpacked 运行时依赖检查需要）。
  * ============================================================ */
 
+import Signature from '../desktop/update/signature.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,7 +47,7 @@ const MAX_BLOCKMAP_JSON_BYTES = 64 * 1024 * 1024;
 const MAX_BLOCKMAP_CHUNK_BYTES = 32 * 1024 * 1024;
 const LATEST_ALLOWED_KEYS = new Set([
   'version', 'files', 'path', 'sha512', 'releaseDate',
-  'releaseName', 'releaseNotes', 'isAdminRightsRequired', 'stagingPercentage'
+  'wwaxisSignature', 'releaseName', 'releaseNotes', 'isAdminRightsRequired', 'stagingPercentage'
 ]);
 const LATEST_FILE_ALLOWED_KEYS = new Set(['url', 'sha512', 'size']);
 const APP_UPDATE_ALLOWED_KEYS = new Set(['owner', 'repo', 'provider', 'updaterCacheDirName']);
@@ -213,6 +214,9 @@ export async function validateLatestManifest(text, options = {}) {
     (!Number.isInteger(doc.stagingPercentage) || doc.stagingPercentage < 1 || doc.stagingPercentage > 100)) {
     report.fail('latest_unknown_field', 'latest.yml 的 stagingPercentage 必须是 1–100 的整数');
   }
+  if (report.ok && doc.wwaxisSignature !== undefined && !Signature.verify({
+    version: doc.version, filename: doc.path, size: entry.size, sha512: doc.sha512
+  }, doc.wwaxisSignature)) report.fail('signature_invalid', '更新签名验证失败');
   const info = report.ok
     ? { version: doc.version, path: doc.path, sha512: doc.sha512, size: entry.size, releaseDate: doc.releaseDate }
     : null;
@@ -605,6 +609,19 @@ export async function verifyArtifacts(options = {}) {
         const asarMod = await import('@electron/asar');
         const asar = asarMod.default || asarMod;
         if (!asar || typeof asar.listPackage !== 'function') throw new Error('@electron/asar 接口不可用');
+        // Public 1.1.0 builds must not ship the local privileged test bundle.
+        const transport = asar.extractFile(asarPath, path.join('desktop', 'recording-helper-transport.js'));
+        if (fs.existsSync(path.join(unpacked, 'recording-helper')) ||
+            !transport.toString().includes('const RELEASE = Object.freeze({ protocol: 1, enabled: false });')) {
+          report.fail('unbound_helper', '禁止在公开包中启用未绑定的录制辅助进程');
+        }
+        for (const file of ['desktop/update/signature.js', 'desktop/auto-update.js',
+          'desktop/update/engine.js', 'desktop/recording-helper-transport.js']) {
+          const source = fs.readFileSync(new URL('../' + file, import.meta.url));
+          if (!asar.extractFile(asarPath, path.normalize(file)).equals(source)) {
+            report.fail('runtime_mismatch', file + ' 与发布源码不一致');
+          }
+        }
         const list = asar.listPackage(asarPath);
         const entries = new Set(list.map(entry => {
           const normalized = String(entry).replace(/\\/g, '/');

@@ -151,6 +151,7 @@ const AppSettings = (function () {
     renderMouseSwitchForm(status);
     const desktop = !!window.wwDesktop;
     els.setInputFollow.checked = !!(status && status.requested);
+    AppSettingsInput.renderCompatibilityCheckbox(status, desktop);
 
     if (!desktop) {
       els.setInputFollow.checked = false;
@@ -158,6 +159,8 @@ const AppSettings = (function () {
       els.setInputFollowStatus.textContent = '当前是浏览器模式：输入跟随只在桌面程序中可用。';
       return;
     }
+
+    if (AppSettingsInput.renderCompatibilityStatus(status, els)) return;
 
     if (!status || !status.available) {
       els.setInputFollowStatus.textContent =
@@ -492,6 +495,8 @@ const AppSettings = (function () {
     });
 
     // 播放模式: 只读监听开关（默认开启）
+    AppSettingsInput.bindGameCompatibility(renderInputFollowStatus, ctx.toast);
+
     els.setInputFollow.addEventListener('change', async () => {      if (!window.wwDesktop || typeof window.wwDesktop.setInputFollow !== 'function') {
         els.setInputFollow.checked = false;
         ctx.toast('仅桌面程序可用');

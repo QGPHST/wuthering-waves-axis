@@ -32,6 +32,11 @@
           <span class="head-next" id="head-next"></span>
           <span class="compact-key" id="compact-key" aria-hidden="true"></span>
           <span class="phase-progress" id="phase-progress"></span>
+          <div class="record-scale-ctl" id="record-scale-ctl" hidden>
+            <button class="oc-btn" id="record-scale-out" type="button" title="缩小悬浮窗" aria-label="缩小悬浮窗">−</button>
+            <span class="record-scale-val" id="record-scale-value">100%</span>
+            <button class="oc-btn" id="record-scale-in" type="button" title="放大悬浮窗" aria-label="放大悬浮窗">+</button>
+          </div>
           <div class="overlay-controls" id="overlay-controls">
             <button class="oc-btn has-key" id="btn-peek" title="临时隐藏 / 恢复"><span class="oc-ico" data-oc="eye"></span><span class="oc-key" id="oc-key-peek"></span></button>
             <button class="oc-btn" id="btn-minimize" title="缩小悬浮窗"><span class="oc-ico" data-oc="minimize"></span></button>
@@ -70,7 +75,35 @@
         </button>
       </div>
 
-      <!-- 操作录制面板（录制时替代编辑栏 / 轨道） -->
+      <!-- 操作录制准备面板（准备阶段替代编辑栏 / 轨道，可拖动 / 调大小 / 选起始角色） -->
+      <div class="record-panel record-prepare" id="record-prepare" hidden>
+        <div class="record-head">
+          <span class="record-dot prep"></span>
+          <span class="record-title" id="record-prep-title">录制准备</span>
+          <span class="record-hint" id="record-prep-hint">调整好位置和大小后，点击开始录制</span>
+          <span class="record-stat" id="record-prep-device">输入设备：键鼠</span>
+        </div>
+        <div class="record-main">
+          <div class="record-prep-team" id="record-prep-team"></div>
+          <div class="record-prep-rolebox">
+            <div class="record-prep-role-line">
+              <span class="record-prep-label">起始角色</span>
+              <span class="record-prep-role" id="record-prep-role">1 号位</span>
+              <button class="record-wait-btn" id="record-prep-wait" type="button">等待首次切人</button>
+            </div>
+            <span class="record-prep-warn" id="record-prep-warn" hidden>请先按 1 / 2 / 3 选择起始角色，选择前的技能操作不会写入轴。</span>
+          </div>
+        </div>
+        <div class="record-prep-actions">
+          <span class="record-prep-tip">拖动顶栏移动 · 拉伸窗口边缘调整大小</span>
+          <button class="record-btn" id="record-prep-probe" type="button" hidden>复查权限</button>
+          <button class="record-btn" id="record-prep-authorize" type="button" hidden>授权本次录制</button>
+          <button class="record-btn primary" id="record-prep-start" type="button">开始录制</button>
+          <button class="record-btn" id="record-prep-cancel" type="button">取消</button>
+        </div>
+      </div>
+
+      <!-- 操作录制面板（倒计时 / 正式录制时替代编辑栏 / 轨道） -->
       <div class="record-panel" id="record-panel" hidden>
         <div class="record-head">
           <span class="record-dot"></span>
@@ -79,13 +112,17 @@
           <span class="record-stat" id="record-count">0 步</span>
           <span class="record-stat" id="record-elapsed">0.0s</span>
         </div>
-        <div class="record-main">
+        <div class="record-main" id="record-main">
           <div class="record-char" id="record-char">
             <span class="record-slot" id="record-slot">—</span>
             <img class="record-avatar" id="record-avatar" alt="" hidden>
             <span class="record-name" id="record-name">等待选择起始角色</span>
           </div>
           <div class="record-steps" id="record-steps"></div>
+        </div>
+        <div class="record-countdown" id="record-countdown" hidden>
+          <span class="record-countdown-num" id="record-countdown-num">3</span>
+          <span class="record-countdown-text" id="record-countdown-text">秒后开始录制</span>
         </div>
         <div class="record-actions">
           <button class="record-btn primary" id="record-stop" type="button">停止并生成轴</button>
@@ -118,7 +155,7 @@
       </div>
 
       <!-- 底部状态条: 倒计时 / 等待按键 / 按错 / 阶段切换 -->
-      <div class="play-status" id="play-status" data-tone="info"></div>
+      <div class="play-status" id="play-status" data-tone="info" role="status"></div>
 
       <!-- 锁定态: 鼠标停留 1 秒后出现的独立解锁锁头 -->
       <button class="lock-reveal" id="btn-lock-reveal" type="button"
@@ -168,8 +205,10 @@
   <script src="role-motion.js"></script>
   <script src="render.js"></script>
   <script src="pointer.js"></script>
+  <script src="../js/app-practice-permission.js"></script>
   <script src="play.js"></script>
   <script src="edit-bar.js"></script>
+  <script src="record-permission.js"></script>
   <script src="record.js"></script>
   <script src="overlay.js"></script>
 </body>
