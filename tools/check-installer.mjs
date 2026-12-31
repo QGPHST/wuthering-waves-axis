@@ -146,9 +146,12 @@ check('活动页标题明确非总进度，阶段文案中英文齐备',
   containsLine(phaseShow, '!insertmacro FED_TEXT $fedTextFinal "收尾" "Final"') &&
   containsLine(phaseShow, 'StrCpy $fedTmpText $fedTextActive') &&
   !/"[^"\r\n]*\d+%[^"\r\n]*"/.test(phaseShow + '\n' + phaseTick));
-check('原生活动只做样式与裁剪，状态保留模板的真实事件输出',
+check('原生1004隐藏移出及空区域隔绝，状态保留模板的真实事件输出',
   phaseShow.includes('GetDlgItem $fedInstProgress $fedInstDialog 1004') &&
-  phaseShow.includes('SetWindowRgn(p $fedInstProgress') &&
+  containsLine(phaseShow, 'ShowWindow $fedInstProgress ${SW_HIDE}') &&
+  phaseShow.includes('SetWindowPos(p $fedInstProgress, p 0, i -2, i -2, i 1, i 1, i 0x0094)') &&
+  /CreateRectRgn\(i 0, i 0, i 0, i 0\) p\.R4'[\r\n]+\s*\$\{If\} \$R4 != 0[\r\n]+\s*System::Call 'user32::SetWindowRgn\(p \$fedInstProgress, p \$R4, i 0\) i\.R9'/.test(phaseShow) &&
+  linesOf(nsh).filter(line => /\$fedInstProgress\b/.test(line)).length === 4 &&
   phaseShow.includes('GetDlgItem $fedInstStatus $fedInstDialog 1006') &&
   phaseShow.includes('GetDlgItem $fedInstLog $fedInstDialog 1016') &&
   !/\bSendMessage\s+\$fedInstStatus\b/.test(phaseTick));
@@ -177,6 +180,88 @@ check('入页重置活动状态，离页销毁定时器并清理，不留下回�
   containsLine(phaseShow, '${StdUtils.TimerCreate} $fedTimerId FedInstTick 100') &&
   /\${StdUtils\.TimerDestroy\} \$fedTmpText \$fedTimerId[\r\n]+\s*StrCpy \$fedTimerId ""/.test(phaseLeave) &&
   /!define MUI_PAGE_CUSTOMFUNCTION_LEAVE FedInstLeave/.test(nsh));
+
+
+// Native activity structure only; actual Win32 painting, cadence and wrap require installer/video evidence.
+const namedBody = name => nsh.match(new RegExp('Function ' + name.replace('.', '\\.') + '\\s([\\s\\S]*?)FunctionEnd'))?.[1] ?? '';
+const nativeFailure = namedBody('.onInstFailed');
+const nativeEnd = namedBody('.onGUIEnd');
+const directPhase = namedBody('FedDeliverFinalPhase');
+const directLabel = namedBody('FedTryFinalLabel');
+function ordered(body, expected) {
+  const steps = linesOf(body);
+  let at = -1;
+  for (const line of expected) {
+    at = steps.indexOf(line, at + 1);
+    if (at < 0) return false;
+  }
+  return true;
+}
+const startMarquee = 'SendMessage $fedActivityBar 0x040A 1 100 $fedActivityRunning';
+const stopMarquee = 'SendMessage $fedActivityBar 0x040A 0 0';
+check('独立活动控件4299采用PBS_MARQUEE|PBS_SMOOTH，非1004',
+  count(nsh, /CreateWindowExW\([^\r\n]*?w "msctls_progress32"/g) === 1 &&
+  /CreateWindowExW\(i 0, w "msctls_progress32", w "", i 0x44000009, i \$R0, i \$R1, i \$R2, i \$R3, p \$fedInstDialog, i 4299, p 0, p 0\) p\.R9'[\r\n]+\s*StrCpy \$fedActivityBar \$R9/.test(phaseShow) &&
+  phaseShow.includes('SetWindowTheme(p $fedActivityBar, w "", w "")'));
+check('独立活动只启动一次，阶段和详情不驱动活动位置',
+  ordered(phaseShow, ['IsWindow $fedActivityBar 0 fed_show_controls',
+    "System::Call 'user32::SetWindowPos(p $fedActivityBar, p 0, i 0, i 0, i 0, i 0, i 0x0053) i.R9'",
+    'StrCmp $R9 0 fed_show_start_failed', startMarquee,
+    'StrCmp $fedActivityRunning "1" fed_show_controls', 'fed_show_start_failed:',
+    "System::Call 'user32::DestroyWindow(p $fedActivityBar)'", 'StrCpy $fedActivityBar ""',
+    'StrCpy $fedActivityRunning ""']) &&
+  count(nsh, /^\s*SendMessage \$fedActivityBar 0x040A 1 100 \$fedActivityRunning\s*$/gm) === 1 &&
+  linesOf(nsh).filter(line => /\b(?:0x040A|PBM_SETMARQUEE)\b/i.test(line)).every(line => line === startMarquee || line === stopMarquee) &&
+  !fileHook.includes('$fedActivityBar') && !directPhase.includes('$fedActivityBar') && !directLabel.includes('$fedActivityBar') &&
+  linesOf(nsh).filter(line => /SendMessage\s+\$fedActivityBar\b/.test(line)).every(line =>
+    [startMarquee, stopMarquee, 'SendMessage $fedActivityBar 0x0409 0 0xEFE87C', 'SendMessage $fedActivityBar 0x2001 0 0x563425'].includes(line)));
+check('活动区设置失败释放未移交的GDI区域及控件',
+  ordered(phaseShow, ["System::Call 'gdi32::CreateRectRgn(i 0, i 0, i 0, i 0) p.R4'",
+    'StrCmp $R4 0 fed_track_discard',
+    "System::Call 'gdi32::CreateRectRgn(i $R6, i 2, i $R7, i $R3) p.R8'", 'StrCmp $R8 0 fed_track_bad_region',
+    "System::Call 'gdi32::CombineRgn(p $R4, p $R4, p $R8, i 2) i.R9'",
+    "System::Call 'gdi32::DeleteObject(p $R8)'", 'StrCmp $R9 0 fed_track_bad_region',
+    "System::Call 'user32::SetWindowRgn(p $fedActivityBar, p $R4, i 1) i.R9'",
+    'StrCmp $R9 0 fed_track_bad_region fed_show_status',
+    'fed_track_bad_region:', "System::Call 'gdi32::DeleteObject(p $R4)'",
+    'fed_track_discard:', "System::Call 'user32::DestroyWindow(p $fedActivityBar)'", 'StrCpy $fedActivityBar ""']));
+check('重复同父窗口不重建控件；计时器失败归空',
+  ordered(phaseShow, ['FindWindow $0 "#32770" "" $HWNDPARENT', 'StrCmp $fedActivityLive "1" 0 fed_show_new',
+    'StrCmp $0 $fedInstDialog fed_show_done','Call FedInstLeave', 'FindWindow $0 "#32770" "" $HWNDPARENT',
+    'fed_show_new:']) &&
+  count(nsh, /\$\{StdUtils\.TimerCreate\}/g) === 1 &&
+  ordered(phaseShow, ['${StdUtils.TimerCreate} $fedTimerId FedInstTick 100',
+    'StrCmp $fedTimerId "error" fed_show_timer_error', 'StrCmp $fedTimerId "0" fed_show_timer_error fed_show_done',
+    'fed_show_timer_error:', 'StrCpy $fedTimerId ""']));
+check('离页先使回调失效及确认窗口身份，再停止并销毁独立活动',
+  ordered(phaseLeave, ['StrCpy $fedActivityLive ""', '${StdUtils.TimerDestroy} $fedTmpText $fedTimerId',
+    'IsWindow $fedInstDialog 0 fed_leave_clear', 'IsWindow $fedActivityBar 0 fed_leave_clear',
+    'GetDlgItem $fedActivityCheck $fedInstDialog 4299', 'StrCmp $fedActivityCheck $fedActivityBar 0 fed_leave_clear',
+    stopMarquee, "System::Call 'user32::DestroyWindow(p $fedActivityBar)'",
+    'fed_leave_clear:', 'StrCpy $fedActivityBar ""', 'StrCpy $fedActivityRunning ""']) &&
+  ordered(nativeEnd, ['StrCmp $fedActivityLive "1" 0 fed_gui_end', 'Call FedInstLeave']));
+check('真实失败或取消仅停止装饰活动、详情与真实结果保留',
+  ordered(phaseTick, ['StrCmp $fedActivityLive "1" 0 fed_tick_end', 'IsWindow $fedInstDialog 0 fed_tick_end',
+    'IsWindow $fedInstBtn 0 fed_tick_end', 'GetDlgItem $fedActivityCheck $fedInstDialog 4002',
+    'StrCmp $fedActivityCheck $fedInstBtn 0 fed_tick_end', 'IfAbort 0 fed_tick_details',
+    'StrCmp $fedActivityRunning "1" 0 fed_tick_details', 'GetDlgItem $fedActivityCheck $fedInstDialog 4299',
+    'StrCmp $fedActivityCheck $fedActivityBar 0 fed_tick_details', 'IsWindow $fedActivityBar 0 fed_tick_details',
+    stopMarquee, 'StrCpy $fedActivityRunning ""', 'fed_tick_details:']) &&
+  ordered(nativeFailure, ['StrCmp $fedActivityLive "1" 0 fed_failed_end', 'IsWindow $fedInstDialog 0 fed_failed_end',
+    'IsWindow $fedActivityBar 0 fed_failed_end', 'GetDlgItem $fedActivityCheck $fedInstDialog 4299',
+    'StrCmp $fedActivityCheck $fedActivityBar 0 fed_failed_end', stopMarquee, 'StrCpy $fedActivityRunning ""']) &&
+  !/\b(?:Quit|Abort|SetErrorLevel|ClearErrors|SetErrors|FedFinishCreate)\b/.test(nativeFailure));
+check('实际收尾通知仅在非静默页、保护工作线程原错误并限时写4206',
+  count(nsh, /^\s*Call FedDeliverFinalPhase\s*$/gm) === 1 &&
+  ordered(fileHook, ['StrCpy $fedInstPhase "finalizing"', 'Call FedDeliverFinalPhase', 'DetailPrint "$fedTmpText"']) &&
+  ordered(directPhase, ['IfSilent fed_hook_done', 'StrCmp $fedActivityLive "1" 0 fed_hook_done',
+    'IfErrors fed_hook_had_error', 'Call FedTryFinalLabel', 'ClearErrors', 'Return',
+    'fed_hook_had_error:', 'Call FedTryFinalLabel', 'SetErrors']) &&
+  ordered(directLabel, ['IsWindow $fedInstDialog 0 fed_hook_return', 'IsWindow $fedPct 0 fed_hook_return',
+    'GetDlgItem $fedHookLabel $fedInstDialog 4206', 'StrCmp $fedHookLabel $fedPct 0 fed_hook_return',
+    'StrCmp $fedInstPhaseShown "finalizing" fed_hook_return',
+    'SendMessage $fedHookLabel ${WM_SETTEXT} 0 "STR:$fedTextFinal" $fedHookResult /TIMEOUT=100',
+    'StrCmp $fedHookResult "1" 0 fed_hook_return', 'StrCpy $fedInstPhaseShown "finalizing"']));
 
 // Interpret only the actual phase branch with synthetic WM_SETTEXT outcomes.
 // This tests phase transition/dedup/retry control flow, not NSIS rendering.
@@ -231,7 +316,12 @@ check('字高匹配设计稿逻辑像素，版本与路径使用等宽字体', n
 check('浅色勾选文字覆盖系统主题', ['$fedChk', '$fedRunCheck'].every((key) => nsh.includes(`SetWindowTheme(p ${key}, w "", w "")`) && nsh.includes(`SetCtlColors ${key} 0xF3F6FF`)));
 check('三页共用实时文字位图且无叠放标签', nsh.includes('DrawTextW') && !nsh.includes('$fedOverlay') && (nsh.match(/!insertmacro FED_PRIMARY_BUTTON/g) ?? []).length === 2);
 check('窄窗三页均使用短步骤名', (nsh.match(/FED_STEP_TEXT "安装中" "Installing" "Install"/g) ?? []).length === 2 && (nsh.match(/FED_STEP_TEXT "完成" "Finish" "Done"/g) ?? []).length === 2);
-check('40 段裁剪只应用到原生进度条', nsh.includes('$R5 < 40') && nsh.includes('SetWindowRgn(p $fedInstProgress'));
+check('40 段裁剪应用到独立活动轨道（原坐标、色值和像素间隔）',
+  /!insertmacro FED_SCALE4 624 235 349 13[\s\S]*?CreateWindowExW\([^\r\n]*?w "msctls_progress32"[^\r\n]*?i 4299/.test(phaseShow) &&
+  /\$\{While\} \$R5 < 40[\s\S]*?IntOp \$R6 \$R5 \* \$R2[\r\n]+\s*IntOp \$R6 \$R6 \/ 40[\r\n]+\s*IntOp \$R5 \$R5 \+ 1[\r\n]+\s*IntOp \$R7 \$R5 \* \$R2[\r\n]+\s*IntOp \$R7 \$R7 \/ 40[\r\n]+\s*IntOp \$R6 \$R6 \+ 2[\r\n]+\s*IntOp \$R7 \$R7 \+ 1[\s\S]*?CreateRectRgn\(i \$R6, i 2, i \$R7, i \$R3\)[\s\S]*?CombineRgn\(p \$R4, p \$R4, p \$R8, i 2\)[\s\S]*?DeleteObject\(p \$R8\)[\s\S]*?\$\{EndWhile\}[\r\n]+\s*System::Call 'user32::SetWindowRgn\(p \$fedActivityBar, p \$R4, i 1\)/.test(phaseShow) &&
+  containsLine(phaseShow, 'SendMessage $fedActivityBar 0x0409 0 0xEFE87C') &&
+  containsLine(phaseShow, 'SendMessage $fedActivityBar 0x2001 0 0x563425'));
+
 check('斜角背景取自主按钮所在区域', art.includes('drawImage(bg, 624, 410, 349, 53'));
 check('设置页仅在路径变化时补充最终位置', nsh.includes('$fedTmpPath != $fedNormPath'));
 

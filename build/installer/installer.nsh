@@ -6,14 +6,14 @@
  *
  * 页面与原生流程:
  *   - 安装设置: 自定义 nsDialogs 页（替代 MUI 安装范围页与目录页）
- *   - 安装中:   复用 MUI_PAGE_INSTFILES，保留原生进度条 / 详情 / 取消与失败处理
+ *   - 安装中:   复用 MUI_PAGE_INSTFILES，保留真实状态 / 详情 / 取消与失败处理
  *   - 安装完成: 自定义 nsDialogs 页（customFinishPage，接管启动选项）
  *   - 快捷方式: 在 addDesktopLink 之前通过 _isNoDesktopShortcut 钩子生效
  *
  * 进度页说明:
- *   - 进度条、状态行、详情列表全部复用 NSIS instfiles 原生控件与真实安装事件
+ *   - 独立的 40 段循环活动条不代表总体进度；原生状态行和详情仍来自真实安装事件
  *   - 详情开关是原生自动复选框（点击即切换状态，不依赖 nsDialogs 回调），
- *     由 StdUtils 定时器回调只读轮询并同步显隐 / 百分比文字；回调只用内置
+ *     由 StdUtils 定时器轮询并同步详情 / 真实阶段；原生活动条不依赖此回调。回调只用内置
  *     指令与本脚本私有变量，避免与安装线程共享寄存器或栈
  *   - AutoCloseWindow true: 安装成功后由 NSIS 自动进入完成页；失败 / 中止时
  *     停留在进度页并显示原生错误信息，不会进入成功页
@@ -80,6 +80,14 @@ Var fedNoDesktopShortcut
 Var fedBusy
 Var fedInstDialog
 Var fedInstProgress
+Var fedActivityBar
+Var fedActivityLive
+Var fedActivityRunning
+Var fedActivityCheck
+!ifndef FEDERATION_PREVIEW
+Var fedHookLabel
+Var fedHookResult
+!endif
 Var fedInstStatus
 Var fedInstLog
 Var fedInstBtn
@@ -950,7 +958,17 @@ FunctionEnd
 
 Function FedInstShow
   Call FedInitLang
-  FindWindow $fedInstDialog "#32770" "" $HWNDPARENT
+  FindWindow $0 "#32770" "" $HWNDPARENT
+  StrCmp $fedActivityLive "1" 0 fed_show_new
+  ; Never recreate the page's labels/buttons/background in the same live parent,
+  ; even if the decorative activity HWND failed or disappeared.
+  StrCmp $0 $fedInstDialog fed_show_done
+  Call FedInstLeave
+  FindWindow $0 "#32770" "" $HWNDPARENT
+  fed_show_new:
+  StrCpy $fedInstDialog $0
+  StrCpy $fedActivityBar ""
+  StrCpy $fedActivityRunning ""
   StrCpy $fedDialog $fedInstDialog
   GetDlgItem $fedInstProgress $fedInstDialog 1004
   GetDlgItem $fedInstStatus $fedInstDialog 1006
@@ -973,19 +991,35 @@ Function FedInstShow
   ; 隐藏原生“Show details”按钮（详情开关由本脚本控件接管）
   GetDlgItem $0 $fedInstDialog 1027
   System::Call 'user32::ShowWindow(p $0, i 0)'
-  ; 原生进度条：定位到分段条区域，关闭主题并设置青色 / 深蓝
+  ; 1004 仍归安装模板：隐藏、移出客户区并使用空区域。即使插件重新显示
+  ; 或重置其进度，它也不可能在活动轨道上绘制；不发送任何进度位置。
+  ShowWindow $fedInstProgress ${SW_HIDE}
+  System::Call 'user32::SetWindowPos(p $fedInstProgress, p 0, i -2, i -2, i 1, i 1, i 0x0094)'
+  System::Call 'gdi32::CreateRectRgn(i 0, i 0, i 0, i 0) p.R4'
+  ${If} $R4 != 0
+    System::Call 'user32::SetWindowRgn(p $fedInstProgress, p $R4, i 0) i.R9'
+    ${If} $R9 == 0
+      System::Call 'gdi32::DeleteObject(p $R4)'
+    ${EndIf}
+  ${EndIf}
+  ; 独立的可见 HWND 使用 PBS_MARQUEE | PBS_SMOOTH，自己处理 WM_TIMER /
+  ; WM_PAINT。它只表示活动，不读取文件大小或原生进度；底轨和高亮同源绘制。
   !insertmacro FED_SCALE4 624 235 349 13
   ; 把系统边框留在可见区域之外，缩小窗口时也留出同样的边距。
   IntOp $R0 $R0 - 2
   IntOp $R1 $R1 - 2
   IntOp $R2 $R2 + 4
   IntOp $R3 $R3 + 4
-  System::Call 'user32::SetWindowPos(p $fedInstProgress, p 0, i $R0, i $R1, i $R2, i $R3, i 0x0004)'
-  System::Call 'uxtheme::SetWindowTheme(p $fedInstProgress, w "", w "")'
-  System::Call 'user32::SendMessageW(p $fedInstProgress, i 0x0409, i 0, i 0xEFE87C)'
-  System::Call 'user32::SendMessageW(p $fedInstProgress, i 0x2001, i 0, i 0x563425)'
-  ; 对真实控件裁出 40 段，保留系统进度条对当前位置和范围的管理。
+  System::Call 'user32::CreateWindowExW(i 0, w "msctls_progress32", w "", i 0x44000009, i $R0, i $R1, i $R2, i $R3, p $fedInstDialog, i 4299, p 0, p 0) p.R9'
+  StrCpy $fedActivityBar $R9
+  IsWindow $fedActivityBar 0 fed_show_status
+  System::Call 'uxtheme::SetWindowTheme(p $fedActivityBar, w "", w "")'
+  SendMessage $fedActivityBar 0x0409 0 0xEFE87C
+  SendMessage $fedActivityBar 0x2001 0 0x563425
+  ; 对暂未显示的专用控件裁出 40 段。任一 GDI 操作失败就放弃该控件，
+  ; 不显示未裁剪或不完整的轨道。靠真实状态及原生详情继续显示安装情况。
   System::Call 'gdi32::CreateRectRgn(i 0, i 0, i 0, i 0) p.R4'
+  StrCmp $R4 0 fed_track_discard
   IntOp $R2 $R2 - 4
   IntOp $R3 $R3 - 2
   StrCpy $R5 0
@@ -998,13 +1032,19 @@ Function FedInstShow
     IntOp $R6 $R6 + 2
     IntOp $R7 $R7 + 1
     System::Call 'gdi32::CreateRectRgn(i $R6, i 2, i $R7, i $R3) p.R8'
-    System::Call 'gdi32::CombineRgn(p $R4, p $R4, p $R8, i 2)'
+    StrCmp $R8 0 fed_track_bad_region
+    System::Call 'gdi32::CombineRgn(p $R4, p $R4, p $R8, i 2) i.R9'
     System::Call 'gdi32::DeleteObject(p $R8)'
+    StrCmp $R9 0 fed_track_bad_region
   ${EndWhile}
-  System::Call 'user32::SetWindowRgn(p $fedInstProgress, p $R4, i 1) i.R9'
-  ${If} $R9 == 0
-    System::Call 'gdi32::DeleteObject(p $R4)'
-  ${EndIf}
+  System::Call 'user32::SetWindowRgn(p $fedActivityBar, p $R4, i 1) i.R9'
+  StrCmp $R9 0 fed_track_bad_region fed_show_status
+  fed_track_bad_region:
+  System::Call 'gdi32::DeleteObject(p $R4)'
+  fed_track_discard:
+  System::Call 'user32::DestroyWindow(p $fedActivityBar)'
+  StrCpy $fedActivityBar ""
+  fed_show_status:
   ; 原生状态文字：复用为信息行，随真实安装事件更新
   !insertmacro FED_SCALE4 624 263 349 24
   System::Call 'user32::SetWindowPos(p $fedInstStatus, p 0, i $R0, i $R1, i $R2, i $R3, i 0x0004)'
@@ -1026,7 +1066,7 @@ Function FedInstShow
   IntOp $R2 $R2 - 8
   System::Call 'user32::SendMessageW(p $fedInstLog, i 0x101E, i 0, i $R2)'
   System::Call 'user32::ShowWindow(p $fedInstLog, i 0)'
-  ; 原生进度条为安装活动，不同阶段可能使用不同尺度，不能换算成总体百分比。
+  ; 活动条不代表总体百分比；状态行仍保留原生文件级信息。
   !insertmacro FED_TEXT $fedTmpText "安装活动（非总进度）" "Activity (not total)"
   !insertmacro FED_W32_LABEL $fedTitle 624 193 220 27 0x54000200 4200
   SetCtlColors $fedTitle 0xF3F6FF transparent
@@ -1052,12 +1092,44 @@ Function FedInstShow
   SendMessage $fedInstBtn 0x00F7 0 $fedShowBmp
   StrCpy $fedBgFile "bg-progress.bmp"
   Call FedCreateBackgroundW32
-  ; 定时器：同步详情开关与已知安装阶段（无可信总体百分比）
+  StrCpy $fedActivityLive "1"
+  IsWindow $fedActivityBar 0 fed_show_controls
+  System::Call 'user32::SetWindowPos(p $fedActivityBar, p 0, i 0, i 0, i 0, i 0, i 0x0053) i.R9'
+  StrCmp $R9 0 fed_show_start_failed
+  ; PBM_SETMARQUEE only starts the activity clock, it never sets a position.
+  SendMessage $fedActivityBar 0x040A 1 100 $fedActivityRunning
+  StrCmp $fedActivityRunning "1" fed_show_controls
+  fed_show_start_failed:
+  ; A failed start is not "progress"; discard the decorative child only.
+  System::Call 'user32::DestroyWindow(p $fedActivityBar)'
+  StrCpy $fedActivityBar ""
+  StrCpy $fedActivityRunning ""
+  fed_show_controls:
+  ; 旧回调只管理详情和阶段文案，不推进活动动画。
   ; 回调只用内置指令与本脚本私有变量，不使用寄存器 / 栈 / 插件调用
   ${StdUtils.TimerCreate} $fedTimerId FedInstTick 100
+  StrCmp $fedTimerId "error" fed_show_timer_error
+  StrCmp $fedTimerId "0" fed_show_timer_error fed_show_done
+  fed_show_timer_error:
+  StrCpy $fedTimerId ""
+  fed_show_done:
 FunctionEnd
 
 Function FedInstTick
+  StrCmp $fedActivityLive "1" 0 fed_tick_end
+  IsWindow $fedInstDialog 0 fed_tick_end
+  IsWindow $fedInstBtn 0 fed_tick_end
+  GetDlgItem $fedActivityCheck $fedInstDialog 4002
+  StrCmp $fedActivityCheck $fedInstBtn 0 fed_tick_end
+  IfAbort 0 fed_tick_details
+  ; After a real abort keep the native error/details available, without motion.
+  StrCmp $fedActivityRunning "1" 0 fed_tick_details
+  GetDlgItem $fedActivityCheck $fedInstDialog 4299
+  StrCmp $fedActivityCheck $fedActivityBar 0 fed_tick_details
+  IsWindow $fedActivityBar 0 fed_tick_details
+  SendMessage $fedActivityBar 0x040A 0 0
+  StrCpy $fedActivityRunning ""
+  fed_tick_details:
   SendMessage $fedInstBtn ${BM_GETCHECK} 0 0 $fedTickState
   StrCmp $fedTickState $fedDetailsOpen fed_tick_phase
   StrCpy $fedDetailsOpen $fedTickState
@@ -1083,13 +1155,74 @@ Function FedInstTick
 FunctionEnd
 
 Function FedInstLeave
+  StrCpy $fedActivityLive ""
   ${If} $fedTimerId != ""
     ${StdUtils.TimerDestroy} $fedTmpText $fedTimerId
     StrCpy $fedTimerId ""
   ${EndIf}
+  IsWindow $fedInstDialog 0 fed_leave_clear
+  IsWindow $fedActivityBar 0 fed_leave_clear
+  GetDlgItem $fedActivityCheck $fedInstDialog 4299
+  StrCmp $fedActivityCheck $fedActivityBar 0 fed_leave_clear
+  SendMessage $fedActivityBar 0x040A 0 0
+  System::Call 'user32::DestroyWindow(p $fedActivityBar)'
+  fed_leave_clear:
+  StrCpy $fedActivityBar ""
+  StrCpy $fedActivityRunning ""
+  StrCpy $fedInstDialog ""
+  StrCpy $fedInstBtn ""
   StrCpy $fedInstPhase ""
   StrCpy $fedInstPhaseShown ""
 FunctionEnd
+
+Function .onGUIEnd
+  ; A cancelled dialog can be destroyed without visiting the normal leave hook.
+  StrCmp $fedActivityLive "1" 0 fed_gui_end
+  Call FedInstLeave
+  fed_gui_end:
+FunctionEnd
+
+Function .onInstFailed
+  ; Do not navigate or change the installation result. Keep native errors and
+  ; the details toggle on screen; stop only the decorative activity.
+  StrCmp $fedActivityLive "1" 0 fed_failed_end
+  IsWindow $fedInstDialog 0 fed_failed_end
+  IsWindow $fedActivityBar 0 fed_failed_end
+  GetDlgItem $fedActivityCheck $fedInstDialog 4299
+  StrCmp $fedActivityCheck $fedActivityBar 0 fed_failed_end
+  SendMessage $fedActivityBar 0x040A 0 0
+  StrCpy $fedActivityRunning ""
+  fed_failed_end:
+FunctionEnd
+
+!ifndef FEDERATION_PREVIEW
+; Only the actual files-written hook calls this function. Preserve the
+; template worker's existing error flag and never use its registers/stack data.
+Function FedDeliverFinalPhase
+  IfSilent fed_hook_done
+  StrCmp $fedActivityLive "1" 0 fed_hook_done
+  IfErrors fed_hook_had_error
+  Call FedTryFinalLabel
+  ClearErrors
+  Return
+  fed_hook_had_error:
+  Call FedTryFinalLabel
+  SetErrors
+  fed_hook_done:
+FunctionEnd
+
+Function FedTryFinalLabel
+  IsWindow $fedInstDialog 0 fed_hook_return
+  IsWindow $fedPct 0 fed_hook_return
+  GetDlgItem $fedHookLabel $fedInstDialog 4206
+  StrCmp $fedHookLabel $fedPct 0 fed_hook_return
+  StrCmp $fedInstPhaseShown "finalizing" fed_hook_return
+  SendMessage $fedHookLabel ${WM_SETTEXT} 0 "STR:$fedTextFinal" $fedHookResult /TIMEOUT=100
+  StrCmp $fedHookResult "1" 0 fed_hook_return
+  StrCpy $fedInstPhaseShown "finalizing"
+  fed_hook_return:
+FunctionEnd
+!endif
 
 /* ---------- 安装完成页 ---------- */
 
@@ -1228,6 +1361,7 @@ FunctionEnd
 !macro customFiles_x64
   ; 原模板解包与复制流程已返回；后续是安装信息与链接等收尾动作。
   StrCpy $fedInstPhase "finalizing"
+  Call FedDeliverFinalPhase
   !insertmacro FED_TEXT $fedTmpText "应用文件写入完成：$INSTDIR" "Application files written to: $INSTDIR"
   DetailPrint "$fedTmpText"
 !macroend
