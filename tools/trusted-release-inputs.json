@@ -144,7 +144,7 @@
     "desktop/update/installer.js": "a6bc6384d1a7ab3ef95b25a4b37a8192be1cf5396118b08fa7b8e368990591c6",
     "desktop/update/lifecycle.js": "d4f74260bf3661fcbb7a49ea1dc865c3b1672b1569d8f64e29a3447b67c37812",
     "desktop/update/protected-launch.js": "3b946b318fa6e948a31b399ed3af74cf1065eadf3db2ffa472cec09f4523b884",
-    "desktop/update/signature.js": "ae356d4a8534810e17cf37b7eec982f6a12335eb779c32051e7bb5f048698b3b",
+    "desktop/update/signature.js": "900be267305e73fbb67987af7fddbc52eeaf644cd349e5fd642a0246fbd92466",
     "desktop/update/verify.js": "efd4e310c817f97cf9c35f6d1aa34d403320c4dfa019abd07192f793926fe1e4",
     "desktop/window-manager.js": "42e5c4f7cd1a2d4f8db460791d451ebfe2461abfe9d08c6d2e977c583f58d870",
     "native/trusted-launch/child_env.h": "56f4b43e56252af6594ef2d953bf7f9e47d28e10f9182fd5205d22e6d823529e",

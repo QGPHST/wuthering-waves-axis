@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 
 // Pin the maintainer's Ed25519 public key (base64 SPKI DER) before tagging.
-const PUBLIC_KEY = 'MCowBQYDK2VwAyEA1HDeRVr6jkjAvxCpcbA3PANWSn9tRro5qK27UTd0/Tk=';
+const PUBLIC_KEY = 'MCowBQYDK2VwAyEAnwly6xW8gUc7CpvJEeXopl63mmf9Qb5J9/iV0AQAsTI=';
 
 function message({ version, filename, size, sha512 }) {
   return Buffer.from(JSON.stringify(['WWAxis/windows-x64/setup/v1', version, filename, size, sha512]));
