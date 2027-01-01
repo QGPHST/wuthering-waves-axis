@@ -21,8 +21,8 @@ if (args.length > 1 || (args.length && !['--setup', '--portable'].includes(args[
 for (const [name, version] of [['app-builder-lib','26.18.1'], ['electron-builder','26.18.1'], ['electron','45.7.0'], ['@electron/fuses','1.8.0']]) {
   if (require(path.join(modules, name, 'package.json')).version !== version) throw Error('Unexpected locked package: ' + name);
 }
-// Keep builds blocked while approval only covers independent administrator actions.
-// Elevated external requests remain unverified; G3 inventory does not clear G2.
+// Retain safe public launchers; the official runtime origin limitation is disclosed.
+// Remaining release checks must fail closed; no claim of initialization-time certification.
 const neededFuses = {runAsNode:false, enableNodeOptionsEnvironmentVariable:false,
   enableNodeCliInspectArguments:false, enableEmbeddedAsarIntegrityValidation:true, onlyLoadAppFromAsar:true};
 for (const [name,value] of Object.entries(neededFuses)) {
@@ -30,8 +30,8 @@ for (const [name,value] of Object.entries(neededFuses)) {
 }
 if (pkg.build?.win?.requestedExecutionLevel !== 'asInvoker' || pkg.build.win.signAndEditExecutable === false)
   throw Error('Internal Electron must inherit the launcher token');
-const admissionReviewed = false;
-if (!admissionReviewed) throw Error('Local only: externally supplied elevation requests not cleared');
+const { verifyReleaseAdmission } = require('./trusted-release-admission.cjs');
+verifyReleaseAdmission(root);
 const wantSetup = args[0] !== '--portable';
 const wantPortable = args[0] !== '--setup';
 for (const p of [unpacked, ...(wantSetup ? [setup, setup + '.blockmap', latest] : []), ...(wantPortable ? [portable] : [])]) {

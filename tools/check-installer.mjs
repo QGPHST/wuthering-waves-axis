@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const failures = [];
@@ -74,6 +75,18 @@ check('保留 Windows 版本资源和品牌图标', pkg.build?.win?.signAndEditE
 check('dist 由受控 x64 便携入口构建', pkg.scripts?.dist === 'node tools/trusted-windows-build.cjs --portable', pkg.scripts?.dist);
 check('dist:setup 由受控 x64 安装入口构建', pkg.scripts?.['dist:setup'] === 'node tools/trusted-windows-build.cjs --setup', pkg.scripts?.['dist:setup']);
 const trustedBuild = read('tools/trusted-windows-build.cjs');
+const require = createRequire(import.meta.url);
+const { verifySourceAdmission } = require('./trusted-release-admission.cjs');
+try {
+  verifySourceAdmission(ROOT);
+  check('官方 Electron 与已审源码、原生 .4、正式更新源实际准入核验', true);
+} catch (err) {
+  check('官方 Electron 与已审源码、原生 .4、正式更新源实际准入核验', false, err.message);
+}
+check('构建必须执行真实准入核验，不能翻转旧常量',
+  trustedBuild.includes("require('./trusted-release-admission.cjs')") &&
+  trustedBuild.includes('verifyReleaseAdmission(root)') &&
+  !trustedBuild.includes('admissionReviewed'));
 check('G3 工具清点使用准确的 runner/VS 实例与组件/默认 MSVC/SDK，并严格核对实际路径、版本及 SHA256',
   ['win25-vs2026','20261213.340.1','18.13.12503.80','18.13.12501.278','14.52.37025','10.0.26100.0',
     '19.52.37032.0','14.52.37032.0','10.0.26100.9457',
