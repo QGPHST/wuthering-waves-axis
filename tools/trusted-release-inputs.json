@@ -166,7 +166,7 @@
     "package.json": "d7f9f44455c6c7e7a84bd535a50f924a68a279883f05fb879e706651fdd8de67",
     "tools/check-installer.mjs": "db55d95552f7d657d0979404e595a6ae66c428c1b9e79dcb2f85b4875796db2d",
     "tools/cloud-share-build.cjs": "05af6df4ede82f58009ea5eda0080b3e4afcf6946a8fb49e662d9d5f2debba0d",
-    "tools/pack-trusted-payload.cjs": "bfe3086701475464842e784cf03e1393de1b98f79e88c440aa22cd35629b8f38",
+    "tools/pack-trusted-payload.cjs": "e0398bacd7e61e5bbd6587ba92432695adae5bb2fb9fab0a87b699cd3fa9a2cd",
     "tools/trusted-release-admission.cjs": "d369713c31bb7b7f36fcf557305526049e3b08da9eb1da329c2b4bd0dab84190",
     "tools/trusted-windows-build.cjs": "ac1ba97526086b12a503837dc67359518d2640bf8ce6223e59c94acd70cea4f9",
     "tools/verify-native-input.cjs": "c972565b869938691d0682543063993116692d4f4de17176fde2c479a3ab2727",
