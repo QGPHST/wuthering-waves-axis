@@ -68,7 +68,10 @@ void acl(HANDLE h,bool dir,bool strict,bool internalImage=false) {
     Local ti;if(!ConvertStringSidToSidW(L"S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464",&ti.p))fail("trusted SID unavailable");
     auto trusted=[&](PSID sid){return IsWellKnownSid(sid,WinLocalSystemSid)||IsWellKnownSid(sid,WinBuiltinAdministratorsSid)||EqualSid(sid,ti.p);};
     if(!trusted(owner))fail("untrusted owner");
+    unsigned imageTrustees=0;
     if(internalImage) {
+        if(!IsWellKnownSid(owner,WinBuiltinAdministratorsSid) || d->AceCount!=2)
+            fail("unexpected internal image owner or trustee count");
         SECURITY_DESCRIPTOR_CONTROL control{}; DWORD revision{};
         if(!GetSecurityDescriptorControl(sd,&control,&revision) || !(control & SE_DACL_PROTECTED))
             fail("internal image must have a protected DACL");
@@ -84,8 +87,17 @@ void acl(HANDLE h,bool dir,bool strict,bool internalImage=false) {
         PSID sid=&ac->SidStart;
         auto hdr=static_cast<SID*>(sid);
         if(GetSidLengthRequired(hdr->SubAuthorityCount)>ah->AceSize-offsetof(ACCESS_ALLOWED_ACE,SidStart)||!IsValidSid(sid))fail("invalid ACE SID");
-        if(ah->AceType==ACCESS_ALLOWED_ACE_TYPE&&!(ah->AceFlags&INHERIT_ONLY_ACE)&&!trusted(sid)&&(internalImage || (ac->Mask&~harmless)))fail("untrusted mutation rights");
+        if(internalImage) {
+            // Exact descriptor created by Security(false,true), independent of ACE ordering.
+            if(ah->AceType!=ACCESS_ALLOWED_ACE_TYPE || ah->AceFlags || ac->Mask!=FILE_ALL_ACCESS)
+                fail("unexpected internal image permissions");
+            if(IsWellKnownSid(sid,WinLocalSystemSid)) imageTrustees|=1;
+            else if(IsWellKnownSid(sid,WinBuiltinAdministratorsSid)) imageTrustees|=2;
+            else fail("unexpected internal image trustee");
+        } else if(ah->AceType==ACCESS_ALLOWED_ACE_TYPE && !(ah->AceFlags&INHERIT_ONLY_ACE) &&
+                  !trusted(sid) && (ac->Mask&~harmless)) fail("untrusted mutation rights");
     }
+    if(internalImage && imageTrustees!=3) fail("incomplete internal image DACL");
 }
 void check(HANDLE h,const Str& path,bool dir,bool strict) {
     auto i=info(h);

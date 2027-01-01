@@ -106,6 +106,12 @@ int wmain(int argc,wchar_t** argv) {
     const auto parentPid=actual_parent();
     const auto pid=number(argv[4]); demand(pid==parentPid);
     Handle parent(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|SYNCHRONIZE,FALSE,parentPid));
+    // Hold the parent object and reject a recycled PID before consuming the request.
+    FILETIME parentCreated{}, childCreated{}, exited{}, kernel{}, user{};
+    demand(GetProcessTimes(parent.value,&parentCreated,&exited,&kernel,&user));
+    demand(GetProcessTimes(GetCurrentProcess(),&childCreated,&exited,&kernel,&user));
+    demand(CompareFileTime(&parentCreated,&childCreated)<=0 &&
+           WaitForSingleObject(parent.value,0)==WAIT_TIMEOUT);
     const auto parentImage=image(parent.value);
     demand(same(fs::path(parentImage).filename().wstring(),L"WWAxis.exe"));
     const auto expectedSelf=(fs::path(parentImage).parent_path()/L"resources"/L"trusted-launch"/L"wwaxis-update-bridge.exe").wstring();

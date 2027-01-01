@@ -21,10 +21,12 @@ function sid(buffer, offset, end) {
   for (let i = 0; i < n; i++) out += '-' + buffer.readUInt32LE(offset + 8 + 4 * i);
   return out;
 }
-function protectedAcl(buffer, root) {
+function protectedAcl(buffer, root, internalImage) {
   demand(buffer.length >= 20 && buffer[0] === 1);
   const control = buffer.readUInt16LE(2);
   demand((control & 0x8004) === 0x8004); // self-relative + DACL present
+  // Match the native protected-file check before spawning the bridge.
+  if (internalImage) demand((control & 0x1000) !== 0); // SE_DACL_PROTECTED
   const owner = buffer.readUInt32LE(4);
   const acl = buffer.readUInt32LE(16);
   demand(owner >= 20 && TRUSTED.has(sid(buffer, owner, buffer.length)));
@@ -32,6 +34,8 @@ function protectedAcl(buffer, root) {
   const end = acl + buffer.readUInt16LE(acl + 2);
   demand(end >= acl + 8 && end <= buffer.length);
   const count = buffer.readUInt16LE(acl + 4);
+  const imageTrustees = internalImage ? new Set(['S-1-5-18', 'S-1-5-32-544']) : null;
+  if (internalImage) demand(count === 2 && sid(buffer, owner, buffer.length) === 'S-1-5-32-544');
   // WRITE_DATA, APPEND_DATA, WRITE_EA, DELETE_CHILD, WRITE_ATTRIBUTES,
   // DELETE, WRITE_DAC, WRITE_OWNER, GENERIC_WRITE/ALL, MAXIMUM_ALLOWED.
   // Root may permit creating a sibling directory but must not permit deleting
@@ -46,7 +50,10 @@ function protectedAcl(buffer, root) {
     const next = offset + buffer.readUInt16LE(offset + 2);
     demand(next >= offset + 16 && next <= end && (type === 0 || type === 1));
     const trustee = sid(buffer, offset + 8, next);
-    if (type === 0 && !(flags & 0x08) && !TRUSTED.has(trustee)) {
+    if (internalImage) {
+      demand(type === 0 && flags === 0 && buffer.readUInt32LE(offset + 4) === 0x1f01ff);
+      demand(imageTrustees.delete(trustee));
+    } else if (type === 0 && !(flags & 0x08) && !TRUSTED.has(trustee)) {
       demand((buffer.readUInt32LE(offset + 4) & ~harmless) === 0);
     }
     offset = next;
@@ -117,7 +124,7 @@ function systemPathsAndPreflight(exePath) {
     demand(bytes >= 20 && bytes <= 65536);
     const buffer = Buffer.alloc(bytes);
     demand(getSecurity(handle, 5, buffer, bytes, needed));
-    protectedAcl(buffer, isRoot);
+    protectedAcl(buffer, isRoot, !directory);
   }
   try {
     check(root, true, true);
@@ -170,7 +177,8 @@ function launchProtectedInstaller({ file, candidate, canCommit }) {
     child.on('error', () => fail('安全更新组件无法启动'));
     child.stdin.on('error', () => fail('安全更新交接失败'));
     child.stdout.on('error', () => fail('安全更新交接失败'));
-    child.on('exit', () => fail('安全更新安装器未确认启动'));
+    // The process may exit before its final stdout line has been drained.
+    child.on('close', () => fail('安全更新安装器未确认启动'));
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', data => {
       if (settled) return;

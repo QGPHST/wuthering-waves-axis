@@ -98,6 +98,13 @@ check('对实际映像分别核验内部和外部清单',
   ['setup','portable','installed_launch','installed_dispatch','uninstaller'].every(role =>
     roleVerifier.includes('check(a.' + role + ',"requireAdministrator"')));
 const nativeLaunch = name => read('native/trusted-launch/' + name + '.cpp');
+const bridgePreflight = read('desktop/update/protected-launch.js');
+check('更新桥在创建进程前复查内部映像保护，拒绝失效的父进程',
+  bridgePreflight.includes('protectedAcl(buffer, isRoot, !directory)') &&
+  bridgePreflight.includes('if (internalImage) demand((control & 0x1000) !== 0)') &&
+  bridgePreflight.includes('demand(imageTrustees.delete(trustee))') &&
+  nativeLaunch('secure_store').includes('internalImage && imageTrustees!=3') &&
+  nativeLaunch('update_bridge').includes('CompareFileTime(&parentCreated,&childCreated)<=0'));
 check('解包创建内部映像时限制访问，启动前复核受保护 DACL',
   nativeLaunch('payload').includes('create_internal_image(target,') &&
   nativeLaunch('secure_store').includes('O:BAG:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)"') &&

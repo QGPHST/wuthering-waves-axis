@@ -21,9 +21,8 @@ if (args.length > 1 || (args.length && !['--setup', '--portable'].includes(args[
 for (const [name, version] of [['app-builder-lib','26.18.1'], ['electron-builder','26.18.1'], ['electron','45.7.0'], ['@electron/fuses','1.8.0']]) {
   if (require(path.join(modules, name, 'package.json')).version !== version) throw Error('Unexpected locked package: ' + name);
 }
-// Explicit admission guard for this local-only staging implementation.
-// Remove only after a complete reviewed installation/upgrade/uninstall transaction
-// and compatible updater identity are actually wired, with visual contract preserved.
+// Keep builds blocked while approval only covers independent administrator actions.
+// Elevated external requests and the exact MSVC patch remain unverified.
 const neededFuses = {runAsNode:false, enableNodeOptionsEnvironmentVariable:false,
   enableNodeCliInspectArguments:false, enableEmbeddedAsarIntegrityValidation:true, onlyLoadAppFromAsar:true};
 for (const [name,value] of Object.entries(neededFuses)) {
@@ -31,8 +30,8 @@ for (const [name,value] of Object.entries(neededFuses)) {
 }
 if (pkg.build?.win?.requestedExecutionLevel !== 'asInvoker' || pkg.build.win.signAndEditExecutable === false)
   throw Error('Internal Electron must inherit the launcher token');
-const admissionReviewed = false; // Explicit elevated invocation still needs a pre-initialization boundary.
-if (!admissionReviewed) throw Error('Local-only candidate: trusted Windows route has not been admitted');
+const admissionReviewed = false;
+if (!admissionReviewed) throw Error('Local only: externally supplied elevation requests and MSVC patch not cleared');
 const wantSetup = args[0] !== '--portable';
 const wantPortable = args[0] !== '--setup';
 for (const p of [unpacked, ...(wantSetup ? [setup, setup + '.blockmap', latest] : []), ...(wantPortable ? [portable] : [])]) {
@@ -79,9 +78,17 @@ const cl = path.join(env.VCToolsInstallDir,'bin','Hostx64','x64','cl.exe');
 const rc = path.join(env.WindowsSdkDir,'bin',env.WindowsSDKVersion,'x64','rc.exe');
 const linker = path.join(path.dirname(cl),'link.exe');
 for (const exe of [cl,linker,rc]) {
-  if (!fs.statSync(exe).isFile()) throw Error('Compiler or SDK missing');
+  if (!fs.lstatSync(exe).isFile() || norm(fs.realpathSync.native(exe)) !== norm(exe))
+    throw Error('Unexpected compiler or SDK path');
   const digest = crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex');
-  console.log('Trusted build tool', exe, digest);
+  // Record actual PE file versions rather than inferring them from the VC runtime.
+  const powershell = path.join(path.dirname(cmd),'WindowsPowerShell','v1.0','powershell.exe');
+  const fileVersion = capture(powershell,['-NoProfile','-NonInteractive','-Command',
+    '$v=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($env:WWAXIS_TOOL_FILE); ' +
+    '($v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart) -join "."'],
+    { env: { ...process.env, WWAXIS_TOOL_FILE: exe } }).trim();
+  if (!/^[1-9]\d*(?:\.\d+){3}$/.test(fileVersion)) throw Error('Invalid tool file version');
+  console.log('Trusted build tool', exe, fileVersion, digest);
 }
 const envPath = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
 if (!envPath) throw Error('Developer PATH missing');

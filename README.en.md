@@ -305,7 +305,7 @@ npm run dist:source  # source archive → dist/WWAxis-1.1.0-source.zip
 
 **Startup permissions**　Any permission prompt for the installer itself is separate. The installed editor and portable edition request privileges for the whole app, not a separate elevated helper. Windows 10 is outside this version's validation scope.
 
-Use the Start menu, desktop shortcut or portable launcher. The public entry points still request administrator privileges. Internal Electron and update executables inherit the calling process’s privileges. The new installer and portable launcher restrict access to these files to Administrators and SYSTEM. This does not prevent direct invocation by an already elevated process. The change is pending validation and has not been released. Data locations and manual portable updates are unchanged.
+Use the Start menu, desktop shortcut or portable launcher. The public entry points still request administrator privileges. Internal Electron and update executables inherit the calling process’s privileges. The new installer and portable launcher restrict access to these files to Administrators and SYSTEM. An already elevated process can still start internal executables directly. Only actions deliberately initiated and controlled by an administrator who obtained privileges independently are trusted. Decline unexpected elevation prompts. The change is pending validation and has not been released. Data locations and manual portable updates are unchanged.
 
 The source-level installer routes the machine Start menu and optional desktop shortcut through a fixed protected launcher. Unknown or missing existing shortcuts are not silently replaced. Actual install, upgrade, uninstall and shortcut behavior remain unverified.
 
