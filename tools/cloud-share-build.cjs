@@ -12,7 +12,12 @@ function releaseConfig() {
     (!process.env.CI && fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim() : '');
   const origin = approvedOrigin(raw);
   if (!origin) throw Error('正式构建需要已核准的 WWAXIS_CLOUD_ORIGIN，请检查构建环境或本机配置');
-  return { ...require('../package.json').build, extraMetadata: { wwaxisCloudOrigin: origin } };
+  const legacyTargets = process.argv.slice(2).some(arg => /(?:^|=)(?:portable|nsis)(?=$|,)/i.test(arg));
+  if (legacyTargets) throw Error('Legacy Windows executable target is disabled; use the project trusted Windows build entry');
+  const cfg = { ...require('../package.json').build };
+  delete cfg.portable;
+  delete cfg.nsis;
+  return { ...cfg, extraMetadata: { wwaxisCloudOrigin: origin } };
 }
 
 module.exports = releaseConfig;

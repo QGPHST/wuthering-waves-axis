@@ -186,6 +186,10 @@ function createEnv(options) {
   const verifyCalls = [];
   const engine = Engine.createUpdateEngine({
     updater: updater,
+    launchProtectedInstaller: o.launchProtectedInstaller || (async ({ canCommit }) => {
+      if (!canCommit()) return false;
+      return (await updater.quitAndInstall(true, true)) !== false;
+    }),
     appInfo: { version: '1.1.0', isPackaged: true, execPath: 'C:\\Users\\Tester\\AppData\\Local\\Programs\\WWAxis\\WWAxis.exe' },
     detectMode: () => 'installed',
     settings: {
@@ -521,6 +525,63 @@ async function main() {
   section('6. 更新取消与旧任务迟到');
 
   {
+    const filePath = writeSetupFile('1.2.0');
+    const env = createEnv({
+      verifyManifest: verifyWithSynthetic,
+      prepareInstall: async () => ({ ok: true }),
+      launchProtectedInstaller: async ({ canCommit }) => {
+        if (!canCommit()) return false;
+        const error = new Error('synthetic missing acknowledgement');
+        error.handoffUnknown = true;
+        throw error;
+      }
+    });
+    env.updater.nextCheck = { isUpdateAvailable: true, updateInfo: signedInfo('1.2.0') };
+    env.updater.nextDownload = async () => [filePath];
+    await env.engine.check();
+    await env.engine.download();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const result = await env.engine.install();
+    const cancel = env.engine.abortInstall();
+    const retry = await env.engine.install();
+    check('GO 后确认未知保留冻结和安装锁，不回退、不重试',
+      result.ok === false && result.errorCode === 'install' &&
+      env.engine.snapshot().state === 'installing' && env.installErrors.length === 0 &&
+      cancel.ok === false && retry.ok === false && env.updater.quitCalls.length === 0);
+  }
+
+  {
+    const filePath = writeSetupFile('1.2.0');
+    const staged = createDeferred();
+    const resume = createDeferred();
+    let commits = 0;
+    const env = createEnv({
+      verifyManifest: verifyWithSynthetic,
+      prepareInstall: async () => ({ ok: true }),
+      launchProtectedInstaller: async ({ canCommit }) => {
+        staged.resolve();
+        await resume.promise;
+        if (!canCommit()) return false;
+        commits++;
+        return true;
+      }
+    });
+    env.updater.nextCheck = { isUpdateAvailable: true, updateInfo: signedInfo('1.2.0') };
+    env.updater.nextDownload = async () => [filePath];
+    await env.engine.check();
+    await env.engine.download();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const pending = env.engine.install();
+    await staged.promise;
+    const cancelled = env.engine.abortInstall({ error: 'cancel staging' });
+    resume.resolve();
+    const result = await pending;
+    check('安全暂存期间取消会拒绝迟到提交并通知恢复',
+      cancelled.ok === true && result.ok === false && commits === 0 &&
+      env.installErrors.length === 1 && env.engine.snapshot().state === 'downloaded');
+  }
+
+  {
     const env = createEnv({ verifyManifest: verifyWithSynthetic });
     const pending = createDeferred();
     env.updater.nextCheck = { isUpdateAvailable: true, updateInfo: signedInfo('1.2.0') };
@@ -698,14 +759,13 @@ async function main() {
   {
     const { env, life } = await downloadedEnv();
     env.updater.quitImpl = () => {
-      env.updater.emit('error', new Error('spawn failed'));
-      return undefined;
+      return Promise.reject(new Error('spawn failed'));
     };
     const installPromise = env.engine.install();
     await new Promise(resolve => setTimeout(resolve, 10));
     answerPrepare(life, life.sent.find(item => item.channel === 'update:prepare').payload);
     const result = await installPromise;
-    check('安装阶段异步错误事件被结算为失败并恢复编辑',
+    check('安全交接异步拒绝被结算为失败并恢复编辑',
       result.ok === false && result.errorCode === 'install' &&
       env.engine.snapshot().state === 'downloaded' && env.engine.snapshot().errorCode === 'install' &&
       life.state.frozenBackend === false && life.sent.some(item => item.channel === 'update:resume'));

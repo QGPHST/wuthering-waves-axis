@@ -68,7 +68,7 @@ const AppUpdateData = (() => {
 
   async function restore(id) {
     if (busy()) return AppShell.toast(t('请先结束录制或跟练'));
-    if (!await AppShell.confirmDialog(t('恢复将覆盖同名数据并重启程序。恢复前会创建安全备份，确定继续？'))) return;
+    if (!await AppShell.confirmDialog(t('恢复将覆盖同名数据并退出程序。恢复前会创建安全备份，退出后请从原安装启动入口或原便携程序重新打开，确定继续？'))) return;
     if (!(await UpdateData.verifyBackup(id)).ok) return AppShell.toast(t('备份校验失败，已取消恢复。'));
     if (UpdateData.getStatus().state === 'ready' && !await persist()) throw new Error('save');
     let restored = false;
@@ -106,7 +106,7 @@ const AppUpdateData = (() => {
       row.append(label);
       for (const [name, action] of [
         ['校验备份', async () => AppShell.toast(t((await UpdateData.verifyBackup(item.id)).ok ? '备份校验通过' : '备份校验失败，已取消恢复。'))],
-        ['恢复并重启', () => restore(item.id)]
+        ['恢复并退出', () => restore(item.id)]
       ]) {
         const button = document.createElement('button');
         button.className = 'btn';

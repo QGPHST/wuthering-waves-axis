@@ -59,6 +59,11 @@ check('普通原生构建不含发行身份 pin', ['ParentExeSha256','ParentAsar
   read('native/recording-helper/Program.cs').includes(name + ' = "";')));
 check('Windows 主程序显式请求管理员权限', pkg.build?.win?.requestedExecutionLevel === 'requireAdministrator');
 check('保留主程序清单资源编辑', pkg.build?.win?.signAndEditExecutable !== false);
+const expectedFuses = {runAsNode:false,enableNodeOptionsEnvironmentVariable:false,
+  enableNodeCliInspectArguments:false,enableEmbeddedAsarIntegrityValidation:true,onlyLoadAppFromAsar:true};
+check('封装应用明确限制 ambient Node/Electron 代码加载，保留内嵌 ASAR 完整性',
+  Object.entries(expectedFuses).every(([key,value]) => pkg.build?.electronFuses?.[key] === value));
+
 check('便携版外壳显式请求管理员权限', pkg.build?.portable?.requestExecutionLevel === 'admin');
 
 const lock = JSON.parse(read('package-lock.json'));
@@ -66,8 +71,25 @@ check('稳定版号与锁文件一致', /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d
   pkg.version === lock.version && lock.packages?.['']?.version === pkg.version, `实际 ${pkg.version}`);
 check('保留 Windows 版本资源和品牌图标', pkg.build?.win?.signAndEditExecutable !== false &&
   pkg.build?.win?.icon === 'assets/brand/icon.ico' && exists(pkg.build.win.icon));
-check('dist 仍为 x64 portable', /electron-builder\s+--win\s+portable/.test(pkg.scripts?.dist ?? ''), pkg.scripts?.dist);
-check('dist:setup 仍为 NSIS', /electron-builder\s+--win\s+nsis/.test(pkg.scripts?.['dist:setup'] ?? ''), pkg.scripts?.['dist:setup']);
+check('dist 由受控 x64 便携入口构建', pkg.scripts?.dist === 'node tools/trusted-windows-build.cjs --portable', pkg.scripts?.dist);
+check('dist:setup 由受控 x64 安装入口构建', pkg.scripts?.['dist:setup'] === 'node tools/trusted-windows-build.cjs --setup', pkg.scripts?.['dist:setup']);
+const trustedBuild = read('tools/trusted-windows-build.cjs');
+check('实际打包仅由锁定 app-builder --dir 生成 app 载荷，外壳另行显式编译',
+  trustedBuild.includes("'--win','--x64','--dir','--publish','never'") &&
+  trustedBuild.includes("entry:'installer.cpp'") && trustedBuild.includes("entry:'portable.cpp'") &&
+  trustedBuild.includes("entry:'update_bridge.cpp'") && trustedBuild.includes("'tools','pack-trusted-payload.cjs'") &&
+  trustedBuild.includes("'tools','verify-trusted-artifacts.py'") &&
+  !/--win\s+(?:nsis|portable)/.test(trustedBuild));
+check('最终安装器附带新生成的对应 blockmap 与 latest 元数据',
+  trustedBuild.includes("buildBlockMap(setup,'gzip',setup+'.blockmap')") &&
+  trustedBuild.includes('sha512 !== info.sha512') &&
+  trustedBuild.includes("fs.writeFileSync(latest"));
+check('实际外壳静态保护验证器以及受控入口均存在',
+  ['tools/verify-trusted-artifacts.py','tools/pack-trusted-payload.cjs',
+    'native/trusted-launch/installer.cpp','native/trusted-launch/portable.cpp',
+    'native/trusted-launch/payload.cpp','native/trusted-launch/secure_store.cpp',
+    'native/trusted-launch/update_bridge.cpp','native/trusted-launch/install_registration.cpp',
+    'native/trusted-launch/uninstall.cpp','native/trusted-launch/installed_launch.cpp','native/trusted-launch/installed_dispatch.cpp'].every(exists));
 check('portable 产物名未变', pkg.build?.portable?.artifactName === 'WWAxis-${version}-portable.exe', pkg.build?.portable?.artifactName);
 check('nsis 产物名未变', nsis.artifactName === 'WWAxis-${version}-setup.exe', nsis.artifactName);
 check('nsis oneClick=false', nsis.oneClick === false);

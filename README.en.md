@@ -276,7 +276,7 @@ Starting with 1.1.0, installed builds can check for later stable versions under 
 - **Overlay settings**　`overlay-settings.json` uses schema 4 in the app data directory; the app ID and data directory are unchanged from 1.0.3.
 - **Autosave**　The editor attempts to save a local draft about 300 ms after the last edit. Team switches, merges and imports use transactional rollback. Save important axes explicitly and keep a separate backup.
 - **Axis file folder**　**Axis file manager** can change the local `.wwaxis` folder or restore the default. Saving, importing, deleting and overlay axis switching all follow the new folder; existing files are not migrated automatically.
-- **Backup and recovery**　**Settings → Data → Local save protection** can inspect, verify and restore backups. Recovery overwrites matching files and restarts the app; a custom axis folder requires a second confirmation.
+- **Backup and recovery**　**Settings → Data → Local save protection** can inspect, verify and restore backups. Recovery overwrites matching files and exits normally. Reopen WWAxis from the original installed launcher or portable executable; a custom axis folder requires a second confirmation.
 - **Before upgrading**　Export important axes, quit the app, then back up `%APPDATA%/wuthering-waves-axis/` and any custom axis folder. `.wwteam` stores team compositions only, not axes.
 
 Use **Settings → Data** to export or import settings. Back up axis files separately.
@@ -305,7 +305,9 @@ npm run dist:source  # source archive → dist/WWAxis-1.1.0-source.zip
 
 **Startup permissions**　Any permission prompt for the installer itself is separate. The installed editor and portable edition request privileges for the whole app, not a separate elevated helper. Windows 10 is outside this version's validation scope.
 
-This local remediation candidate adds an interactive installation-path preflight (local fixed drive, normalization, and ancestor reparse-point rejection), and rechecks the downloaded update digest and candidate association after installation preparation and backup. These checks do not establish protected installation ACLs or continuous execution identity. Installation-tree, portable-extraction and update-execution trust boundaries remain unresolved; this is not a release. Existing data locations and manual portable updates remain unchanged. If the installer cannot validate the path, choose a trusted local directory, such as under Program Files; do not bypass the rejection.
+This local security candidate builds on the prior path preflight and post-backup digest checks with source-level work on protected program storage, native installation and portable launch, and update execution handoff. The new launchers and packaging route have not been built or validated. Direct invocation of the elevated Electron image can still bypass native-launcher argument restrictions; verification-build admission remains blocked. Runtime directory protection and continuous execution identity are not established for installation, portable extraction or updating; this is not a release. Keep existing user data and manual portable updates, and stop rather than bypass system protections if path, consent or file identity cannot be confirmed.
+
+The source-level installer routes the machine Start menu and optional desktop shortcut through a fixed protected launcher. Unknown or missing existing shortcuts are not silently replaced. Actual install, upgrade, uninstall and shortcut behavior remain unverified.
 
 > The repository does not include `node_modules` or `dist`; build the installers locally. If Electron downloads fail behind a slow network, set `ELECTRON_MIRROR` and `ELECTRON_BUILDER_BINARIES_MIRROR` to a mirror and retry.
 

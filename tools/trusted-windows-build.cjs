@@ -1,0 +1,155 @@
+'use strict';
+// Build only on the authorized Windows runner. No launcher is executed here.
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { spawnSync } = require('node:child_process');
+const crypto = require('node:crypto');
+const root = path.resolve(__dirname, '..');
+const dist = path.join(root, 'dist');
+const unpacked = path.join(dist, 'win-unpacked');
+const native = path.join(root, 'native', 'trusted-launch');
+const pkg = require('../package.json');
+const modules = path.join(root, 'node_modules');
+const release = `WWAxis-${pkg.version}`;
+const setup = path.join(dist, release + '-setup.exe');
+const portable = path.join(dist, release + '-portable.exe');
+const latest = path.join(dist, 'latest.yml');
+const args = process.argv.slice(2);
+if (process.platform !== 'win32' || process.arch !== 'x64') throw Error('Trusted launch build requires Windows x64');
+if (args.length > 1 || (args.length && !['--setup', '--portable'].includes(args[0]))) throw Error('Invalid build target');
+for (const [name, version] of [['app-builder-lib','26.18.1'], ['electron-builder','26.18.1'], ['electron','45.7.0'], ['@electron/fuses','1.8.0']]) {
+  if (require(path.join(modules, name, 'package.json')).version !== version) throw Error('Unexpected locked package: ' + name);
+}
+// Explicit admission guard for this local-only staging implementation.
+// Remove only after a complete reviewed installation/upgrade/uninstall transaction
+// and compatible updater identity are actually wired, with visual contract preserved.
+const neededFuses = {runAsNode:false, enableNodeOptionsEnvironmentVariable:false,
+  enableNodeCliInspectArguments:false, enableEmbeddedAsarIntegrityValidation:true, onlyLoadAppFromAsar:true};
+for (const [name,value] of Object.entries(neededFuses)) {
+  if (pkg.build?.electronFuses?.[name] !== value) throw Error('Missing required Electron fuse: ' + name);
+}
+const admissionReviewed = false; // Stage4 local candidate; main must explicitly resolve contract blockers.
+if (!admissionReviewed) throw Error('Local-only candidate: trusted Windows route has not been admitted');
+const wantSetup = args[0] !== '--portable';
+const wantPortable = args[0] !== '--setup';
+for (const p of [unpacked, ...(wantSetup ? [setup, setup + '.blockmap', latest] : []), ...(wantPortable ? [portable] : [])]) {
+  // A stale payload must not be silently reused; normal runner builds use a clean checkout.
+  if (fs.existsSync(p)) throw Error('Refusing existing build output: ' + path.basename(p));
+}
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'wwaxis-trusted-build-'));
+function run(exe, argv, options = {}) {
+  const r = spawnSync(exe, argv, { cwd: root, stdio: 'inherit', windowsHide: true, ...options });
+  if (r.error || r.status !== 0) throw Error('Build step failed: ' + path.basename(exe));
+}
+function capture(exe, argv, options = {}) {
+  const r = spawnSync(exe, argv, { cwd: root, encoding: 'utf8', windowsHide: true, ...options });
+  if (r.error || r.status !== 0) throw Error('Toolchain identification failed: ' + path.basename(exe));
+  return r.stdout;
+}
+const vswhere = String.raw`C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe`;
+const installation = capture(vswhere, ['-latest','-version','[17.0,18.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath']).trim();
+const version = capture(vswhere, ['-latest','-version','[17.0,18.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationVersion']).trim();
+if (!installation || !/^\d+(?:\.\d+)+$/.test(version)) throw Error('No VS MSVC installation');
+const devCmd = path.join(installation,'Common7','Tools','VsDevCmd.bat');
+if (!fs.existsSync(devCmd)) throw Error('No VsDevCmd');
+const cmd = path.join(process.env.SystemRoot || String.raw`C:\Windows`,'System32','cmd.exe');
+// Only capture environment from local, preinstalled MSVC. Do not print it.
+const shellLine = `""${devCmd}" -arch=x64 -host_arch=x64 >nul && set"`;
+const envText = capture(cmd, ['/d','/s','/c',shellLine], { windowsVerbatimArguments: true });
+const env = {};
+for (const line of envText.split(/\r?\n/)) {
+  const at = line.indexOf('=');
+  if (at > 0) env[line.slice(0,at)] = line.slice(at+1);
+}
+for (const key of Object.keys(env)) if (['CL','_CL_','LINK','_LINK_'].includes(key.toUpperCase())) delete env[key];
+if (!env.VCToolsInstallDir || !env.WindowsSdkDir || !env.WindowsSDKVersion) throw Error('MSVC / Windows SDK environment unavailable');
+const cl = path.join(env.VCToolsInstallDir,'bin','Hostx64','x64','cl.exe');
+const rc = path.join(env.WindowsSdkDir,'bin',env.WindowsSDKVersion,'x64','rc.exe');
+if (!fs.existsSync(cl) || !fs.existsSync(rc)) throw Error('Pinned runner compiler or SDK missing');
+console.log('Trusted Windows toolchain: VS ' + version + ' / MSVC ' + (env.VCToolsVersion || 'UNKNOWN') + ' / SDK ' + env.WindowsSDKVersion);
+const libraries = ['advapi32.lib','shell32.lib','ole32.lib','uuid.lib','bcrypt.lib','crypt32.lib','pathcch.lib','shlwapi.lib','user32.lib','gdi32.lib','comctl32.lib','KtmW32.lib'];
+function rcPath(file) { return file.replace(/\\/g,'\\\\').replace(/"/g,'\\"'); }
+function compile({ name, entry, sources, output, privilege, payload, extras = [], subsystem = 'WINDOWS' }) {
+  const dir = path.join(work,name);
+  fs.mkdirSync(dir);
+  const mani = path.join(dir,'launcher.manifest');
+  const res = path.join(dir,'launcher.res');
+  const resource = path.join(dir,'launcher.rc');
+  fs.writeFileSync(mani,`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0"><assemblyIdentity version="${pkg.version}.0" processorArchitecture="amd64" name="WWAxis.${name}" type="win32"/><trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges><requestedExecutionLevel level="${privilege}" uiAccess="false"/></requestedPrivileges></security></trustInfo></assembly>`);
+  const lines = [`1 24 "${rcPath(mani)}"`, `1 ICON "${rcPath(path.join(root,'assets','brand','icon.ico'))}"`];
+  const ver = pkg.version.split('.').join(',') + ',0';
+  lines.push(`1 VERSIONINFO
+FILEVERSION ${ver}
+PRODUCTVERSION ${ver}
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "WWAxis ${name}"
+      VALUE "FileVersion", "${pkg.version}.0"
+      VALUE "ProductName", "WWAxis"
+      VALUE "ProductVersion", "${pkg.version}.0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 1200
+  END
+END`);
+  if (payload) lines.push(`101 RCDATA "${rcPath(payload)}"`);
+  for (const [id, file] of extras) lines.push(`${id} ${id >= 201 && id <= 203 ? "BITMAP" : "RCDATA"} "${rcPath(file)}"`);
+  fs.writeFileSync(resource,lines.join('\r\n')+'\r\n');
+  run(rc,['/nologo','/fo'+res,resource],{cwd:dir,env});
+  const sourcePaths = [entry,...sources].map(p=>path.join(native,p));
+  for (const p of sourcePaths) if (!fs.statSync(p).isFile()) throw Error('Expected source missing');
+  run(cl,['/nologo','/std:c++17','/EHsc','/MT','/O2','/W4','/DUNICODE','/D_UNICODE','/DWIN32_LEAN_AND_MEAN','/D_WIN32_WINNT=0x0A00','/DWINVER=0x0A00',...sourcePaths,res,'/Fe:'+output,'/link','/Brepro','/INCREMENTAL:NO','/MANIFEST:NO','/SUBSYSTEM:'+subsystem,'/MACHINE:X64','/DYNAMICBASE','/NXCOMPAT','/HIGHENTROPYVA','/DEPENDENTLOADFLAG:0x800',...libraries],{cwd:dir,env});
+}
+async function main() {
+  // --dir is the existing locked app-builder app payload route; no NSIS target is invoked.
+  run(process.execPath,[path.join(modules,'electron-builder','cli.js'),'--win','--x64','--dir','--publish','never','--config','tools/cloud-share-build.cjs','--config.electronDist=node_modules/electron/dist']);
+  const helpers = path.join(unpacked,'resources','trusted-launch');
+  fs.mkdirSync(helpers);
+  compile({name:'update-bridge',entry:'update_bridge.cpp',sources:['secure_store.cpp'],output:path.join(helpers,'wwaxis-update-bridge.exe'),privilege:'asInvoker',subsystem:'CONSOLE'});
+  const payload = path.join(work,'app-payload.bin');
+  run(process.execPath,[path.join(root,'tools','pack-trusted-payload.cjs'),unpacked,payload]);
+  const uninstaller = path.join(work,'Uninstall-WWAxis.exe');
+  const installedLaunch = path.join(work,'InstalledLaunch.exe');
+  const installedDispatch = path.join(work,'WWAxisStart.exe');
+  if (wantSetup) {
+    compile({name:'uninstaller',entry:'uninstall.cpp',sources:['install_registration.cpp','secure_store.cpp'],output:uninstaller,privilege:'requireAdministrator'});
+    compile({name:'installed-launch',entry:'installed_launch.cpp',sources:['secure_store.cpp'],output:installedLaunch,privilege:'requireAdministrator'});
+    compile({name:'installed-dispatch',entry:'installed_dispatch.cpp',sources:['secure_store.cpp','install_registration.cpp'],output:installedDispatch,privilege:'requireAdministrator'});
+    const art = path.join(root,'build','installer','assets');
+    const extras = [[102,uninstaller],[103,installedLaunch],[104,installedDispatch],[201,path.join(art,'bg-setup.bmp')],[202,path.join(art,'bg-progress.bmp')],[203,path.join(art,'bg-finish.bmp')]];
+    compile({name:'installer',entry:'installer.cpp',sources:['payload.cpp','install_registration.cpp','secure_store.cpp'],output:setup,privilege:'requireAdministrator',payload,extras});
+  }
+  if (wantPortable) compile({name:'portable',entry:'portable.cpp',sources:['payload.cpp','secure_store.cpp'],output:portable,privilege:'requireAdministrator',payload});
+  if (wantSetup) {
+    // Use exact lock-resolved app-builder implementation (same gzip v2 format).
+    const { buildBlockMap } = require(path.join(modules,'app-builder-lib','out','targets','blockmap','blockmap.js'));
+    const info = await buildBlockMap(setup,'gzip',setup+'.blockmap');
+    const size = fs.statSync(setup).size;
+    const hash = crypto.createHash('sha512');
+    for await (const chunk of fs.createReadStream(setup)) hash.update(chunk);
+    const sha512 = hash.digest('base64');
+    if (size !== info.size || sha512 !== info.sha512) throw Error('Blockmap metadata differs from actual final setup');
+    const file = path.basename(setup);
+    const doc = {version:pkg.version,files:[{url:file,sha512,size}],path:file,sha512,releaseDate:new Date().toISOString()};
+    fs.writeFileSync(latest,require('js-yaml').dump(doc),{flag:'wx'});
+  }
+  // Only parse real images and payloads statically. No EXE is launched.
+  const pyArgs = [path.join(root,'tools','verify-trusted-artifacts.py'),'--unpacked',unpacked];
+  if (wantSetup) pyArgs.push('--setup',setup,'--uninstaller',uninstaller,'--installed-launch',installedLaunch,'--installed-dispatch',installedDispatch,'--assets',path.join(root,'build','installer','assets'));
+  if (wantPortable) pyArgs.push('--portable',portable);
+  run('python',pyArgs);
+  console.log('Trusted artifact mapping complete; ACL and runtime identity not proved by this build.');
+}
+main().catch(err=>{ console.error(err.message); process.exitCode=1; });

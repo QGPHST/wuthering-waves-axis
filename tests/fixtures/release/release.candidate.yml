@@ -136,7 +136,7 @@ jobs:
       - name: Build Windows x64 portable and installer without publishing
         env:
           WWAXIS_CLOUD_ORIGIN: ${{ vars.WWAXIS_CLOUD_ORIGIN }}
-        run: npx --no-install electron-builder --win portable nsis --x64 --publish never --config tools/cloud-share-build.cjs --config.electronDist=node_modules/electron/dist
+        run: node tools/trusted-windows-build.cjs
       - name: Archive the tagged source
         run: npm run dist:source -- --head
       - name: Verify source archive prefix, version and exclusions

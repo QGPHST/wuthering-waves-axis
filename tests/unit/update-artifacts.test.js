@@ -1029,9 +1029,18 @@ async function main() {
     const buildRuns = runsOf(jobs.build);
     const buildText = allTextOf(jobs.build);
     check('build 只在 windows-latest 运行', jobs.build && jobs.build['runs-on'] === 'windows-latest');
-    check('build 使用 --publish never 且保留 electronDist 配置',
-      buildRuns.includes('--publish never') && buildRuns.includes('--config.electronDist=node_modules/electron/dist') &&
-      buildRuns.includes('--win portable nsis'));
+    const trustedBuild = fs.readFileSync(path.join(ROOT, 'tools', 'trusted-windows-build.cjs'), 'utf8');
+    check('build 必须进入受控 Windows 打包入口，不直接构建旧 NSIS',
+      buildRuns.includes('node tools/trusted-windows-build.cjs') &&
+      !buildRuns.includes('--win portable nsis') &&
+      !/electron-builder\s+--win\s+(?:portable|nsis)/.test(buildRuns));
+    check('受控打包使用 --dir / --publish never 和锁定 electronDist，构建两个实际外壳并验证实际资源',
+      trustedBuild.includes("'--win','--x64','--dir','--publish','never'") &&
+      trustedBuild.includes('--config.electronDist=node_modules/electron/dist') &&
+      trustedBuild.includes("entry:'installer.cpp'") && trustedBuild.includes("entry:'portable.cpp'") &&
+      trustedBuild.includes("entry:'update_bridge.cpp'") &&
+      trustedBuild.includes("'tools','verify-trusted-artifacts.py'") &&
+      !/--publish\s+(always|onTag|onTagOrDraft)/.test(trustedBuild));
     check('build 构建源码包 --head', buildRuns.includes('npm run dist:source -- --head'));
     check('build 调用校验器 artifacts 并挂载 summary/notes-source/unpacked',
       buildRuns.includes('node tools/verify-update-artifacts.mjs artifacts') &&

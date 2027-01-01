@@ -4,7 +4,7 @@
  *
  * 用假 electron / Settings / electron-updater 验证真实适配层:
  *   - 固定官方源与关闭自动下载 / 退出安装
- *   - 检查 → 下载（真实 SHA-512 校验）→ prepareInstall → quitAndInstall
+ *   - 检查 → 下载（真实 SHA-512 校验）→ prepareInstall → 受保护安装交接 → app.quit
  *   - 官方链接经 shell.openExternal 打开
  * 运行: node tests/unit/update-engine-adapter.test.js
  * ============================================================ */
@@ -63,8 +63,10 @@ const fixtureSha = crypto.createHash('sha512').update(fixtureContent).digest('ba
 const opened = [];
 const snapshots = [];
 const prepared = [];
+const handoffs = [];
+let appQuitCalls = 0;
 const fakeElectron = {
-  app: { isPackaged: true, getVersion: () => '1.1.0' },
+  app: { isPackaged: true, getVersion: () => '1.1.0', quit() { appQuitCalls += 1; } },
   shell: {
     openExternal: async url => {
       opened.push(url);
@@ -140,6 +142,14 @@ Module._load = function (request, parent) {
   if (fromAutoUpdate && request === './update/signature') {
     return { verify: (candidate, signature) => Signature.verify(candidate, signature, pin) };
   }
+  if (fromAutoUpdate && request === './update/protected-launch') {
+    return {
+      async launchProtectedInstaller({ file, candidate, canCommit }) {
+        handoffs.push({ file, size: candidate.size, sha512: candidate.sha512, verified: candidate.verified });
+        return canCommit() === true;
+      }
+    };
+  }
   if (fromAutoUpdate && request === './settings') return fakeSettings;
   if (fromAutoUpdate && request === './update/identity') return fakeIdentity;
   return originalLoad.apply(this, arguments);
@@ -209,13 +219,15 @@ async function main() {
   eq('下载调用一次', fakeUpdater.downloadCalls, 1);
 
   const installResult = await AutoUpdate.install();
-  eq('准备通过后调用安装器一次', [installResult.ok, prepared, fakeUpdater.quitCalls],
-    [true, [{ version: '1.2.0' }], [[true, true]]]);
+  eq('准备通过后只调用受保护交接一次，使用真实验签候选摘要',
+    [installResult.ok, prepared, handoffs, fakeUpdater.quitCalls, appQuitCalls],
+    [true, [{ version: '1.2.0' }], [{ file: fixturePath, size: fixtureContent.length, sha512: fixtureSha, verified: true }], [], 1]);
   eq('安装中快照', [AutoUpdate.getSnapshot().state, AutoUpdate.getSnapshot().canInstall], ['installing', false]);
 
   const aborted = AutoUpdate.abortInstall({ errorCode: 'install', error: '模拟主进程退出失败' });
-  eq('适配层可中止安装恢复冻结', [aborted.ok, AutoUpdate.getSnapshot().state, AutoUpdate.getSnapshot().canInstall],
-    [true, 'downloaded', true]);
+  eq('已交接安装不能取消或重新启动旧执行路径',
+    [aborted.ok, aborted.errorCode, AutoUpdate.getSnapshot().state, AutoUpdate.getSnapshot().canInstall, handoffs.length, fakeUpdater.quitCalls.length],
+    [false, 'busy', 'installing', false, 1, 0]);
 
   section('3. 官方链接');
 

@@ -723,83 +723,23 @@ function auditRuntime(unpackedDir) {
 
 /* ---------------- 安装包 / 便携包一致性 ---------------- */
 
-function find7za() {
-  const direct = [
-    path.join(ROOT, 'node_modules', '7zip-bin', 'win', 'x64', '7za.exe'),
-    path.join(ROOT, 'node_modules', 'app-builder-bin', 'win', 'x64', '7za.exe')
-  ].filter(name => fs.existsSync(name));
-  if (direct.length) return direct[0];
-  const cacheRoot = process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'electron-builder', 'Cache');
-  if (cacheRoot && fs.existsSync(cacheRoot)) {
-    for (const entry of fs.readdirSync(cacheRoot, { withFileTypes: true })) {
-      if (!entry.isDirectory() || !/^7zip/.test(entry.name)) continue;
-      const base = path.join(cacheRoot, entry.name);
-      for (const sub of fs.readdirSync(base, { withFileTypes: true })) {
-        if (!sub.isDirectory()) continue;
-        const candidate = path.join(base, sub.name, 'bin', '7za.exe');
-        if (fs.existsSync(candidate)) return candidate;
-      }
-    }
-  }
-  return null;
-}
-
-function extractResources(seven, archive, outDir) {
-  fs.rmSync(outDir, { recursive: true, force: true });
-  fs.mkdirSync(outDir, { recursive: true });
-  execFileSync(seven, ['x', '-y', `-o${outDir}`, archive, 'resources'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 64 * 1024 * 1024
-  });
-}
-
-function hashTree(root) {
-  const map = new Map();
-  if (!fs.existsSync(root)) return map;
-  for (const item of collectFilesWithRoot(root)) {
-    map.set(item.rel, sha256(fs.readFileSync(item.full)));
-  }
-  return map;
-}
-
 function auditConsistency(setupPath, portablePath, unpackedDir) {
   const report = createReport('consistency');
-  report.stats.coverage = 'resources-only';
-  warn(report, 'partial-payload-coverage', '仅 resources 和 ASAR 一致性；不是完整运行载荷证明');
-  const seven = find7za();
-  check(report, '找到 7za 解包工具', Boolean(seven), seven || '未找到');
-  if (!seven) return report;
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wwaxis-consistency-'));
+  report.stats.coverage = 'complete-trusted-payload';
+  warn(report, 'runtime-unproved', '完整嵌入载荷与清单静态核对；不证明运行时 ACL 或连续身份');
   try {
-    const setupDir = path.join(tempRoot, 'setup');
-    const portableDir = path.join(tempRoot, 'portable');
-    extractResources(seven, path.resolve(setupPath), setupDir);
-    extractResources(seven, path.resolve(portablePath), portableDir);
-    const setupResources = path.join(setupDir, 'resources');
-    const portableResources = path.join(portableDir, 'resources');
-    const setupMap = hashTree(setupResources);
-    const portableMap = hashTree(portableResources);
-    report.stats.setupFiles = setupMap.size;
-    report.stats.portableFiles = portableMap.size;
-    const missing = [...setupMap.keys()].filter(key => !portableMap.has(key));
-    const extra = [...portableMap.keys()].filter(key => !setupMap.has(key));
-    const mismatch = [...setupMap.keys()].filter(key => portableMap.has(key) && portableMap.get(key) !== setupMap.get(key));
-    check(report, '安装包与便携包 resources 文件清单一致',
-      missing.length === 0 && extra.length === 0,
-      `便携包缺少 ${missing.slice(0, 5).join(', ')}；多出 ${extra.slice(0, 5).join(', ')}`);
-    check(report, '安装包与便携包 resources 内容一致', mismatch.length === 0,
-      mismatch.slice(0, 5).join(', '));
+    const output = execFileSync('python', [
+      path.join(ROOT, 'tools', 'verify-trusted-artifacts.py'),
+      '--setup', path.resolve(setupPath), '--portable', path.resolve(portablePath),
+      '--unpacked', path.resolve(unpackedDir), '--assets', path.join(ROOT, 'build', 'installer', 'assets')
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    report.stats.trustedMapping = output.trim().split(/\r?\n/);
+    check(report, '两入口实际 RCDATA 101 全载荷与 win-unpacked 完全一致，清单与嵌入辅助件及素材匹配', true);
     const unpackedAsar = path.join(unpackedDir, 'resources', 'app.asar');
-    if (fs.existsSync(unpackedAsar)) {
-      const expected = sha256(fs.readFileSync(unpackedAsar));
-      check(report, '安装包内 app.asar 与 win-unpacked 一致', setupMap.get('app.asar') === expected);
-      check(report, '便携包内 app.asar 与 win-unpacked 一致', portableMap.get('app.asar') === expected);
-      report.stats.appAsarSha256 = expected;
-    } else {
-      check(report, 'win-unpacked/resources/app.asar 存在', false, unpackedAsar);
-    }
-  } finally {
-    fs.rmSync(tempRoot, { recursive: true, force: true });
+    check(report, 'win-unpacked/resources/app.asar 存在', fs.existsSync(unpackedAsar));
+    if (fs.existsSync(unpackedAsar)) report.stats.appAsarSha256 = sha256(fs.readFileSync(unpackedAsar));
+  } catch (_) {
+    check(report, '受控实际载荷、PE 清单、辅助件及素材核对通过', false, '解析或字节一致性核对失败');
   }
   return report;
 }

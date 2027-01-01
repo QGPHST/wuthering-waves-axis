@@ -42,6 +42,7 @@ async function run() {
   let callbacks;
   auto.init = arg => { callbacks = arg; };
   let relaunches = 0;
+  let quits = 0;
   // 原生 Electron App 方法必须接收到真实 app，不能从原型继承后以替身调用。
   const testApp = {
     getPath(name) {
@@ -55,7 +56,7 @@ async function run() {
     on: (...args) => app.on(...args),
     once: (...args) => app.once(...args),
     relaunch: () => { relaunches++; },
-    quit: () => {}
+    quit: () => { quits++; }
   };
   const services = register({ app: testApp, backend, controller, sendToOverlay, dataGuard });
   services.ensureAutoUpdate();
@@ -94,13 +95,13 @@ async function run() {
   check('旧版不得误清待升级记录', (await js('UpdateData.confirmStartup()')).errorCode === 'version_mismatch');
   await js("document.getElementById('archive-refresh').click()");
   await wait("document.querySelectorAll('#archive-list button').length >= 2");
-  check('设置中展示校验和恢复入口', await js("document.getElementById('archive-list').textContent.includes('恢复并重启')"));
+  check('设置中展示校验和恢复入口', await js("document.getElementById('archive-list').textContent.includes('恢复并退出')"));
   await js("AppShell.confirmDialog = async () => false; document.querySelectorAll('#archive-list button')[1].click()");
-  check('取消恢复不重启', !relaunches && !await js('document.body.inert'));
+  check('取消恢复不退出、不重启', !quits && !relaunches && !await js('document.body.inert'));
   await js("AppShell.confirmDialog = async () => true; document.querySelectorAll('#archive-list button')[1].click()");
   await wait("document.body.inert && AppUpdateData.isFrozen()");
-  for (let i = 0; i < 100 && !relaunches; i++) await new Promise(resolve => setTimeout(resolve, 40));
-  check('确认恢复请求一次重启，旧窗口写入被冻结', relaunches === 1 && dataGuard.describeArchive().pendingHydrate);
+  for (let i = 0; i < 100 && !quits; i++) await new Promise(resolve => setTimeout(resolve, 40));
+  check('确认恢复请求一次正常退出、不直接重启，旧窗口写入被冻结', quits === 1 && relaunches === 0 && dataGuard.describeArchive().pendingHydrate);
   const reload = await createDataGuard(options).bootstrap({ snapshot: { keys: {} } });
   check('模拟下一次启动强制回填', reload.action === 'hydrate' && reload.force && JSON.parse(reload.snapshot.keys[key]).startupSteps[0].text === 'last edit');
   controller.dispose();

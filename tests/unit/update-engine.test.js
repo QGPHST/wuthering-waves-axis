@@ -254,6 +254,10 @@ function createEnv(opts) {
   const verifyCalls = [];
   const engine = Engine.createUpdateEngine({
     updater: updater,
+    launchProtectedInstaller: o.launchProtectedInstaller || (async ({ canCommit }) => {
+      if (!canCommit()) return false;
+      return (await updater.quitAndInstall(true, true)) !== false;
+    }),
     appInfo: Object.assign({
       version: '1.1.0',
       isPackaged: true,
@@ -274,7 +278,7 @@ function createEnv(opts) {
     createCancellationToken: o.createCancellationToken || createFakeToken,
     startupDelayMs: o.startupDelayMs == null ? 4000 : o.startupDelayMs,
     prepareTimeoutMs: o.prepareTimeoutMs == null ? 30000 : o.prepareTimeoutMs,
-    installArgs: o.installArgs,
+
     send: snapshot => snapshots.push(snapshot),
     prepareInstall: o.prepareInstall,
     onInstallError: payload => installErrors.push(payload),
@@ -1028,8 +1032,7 @@ async function main() {
 
   {
     const env = createEnv({
-      prepareInstall: async () => ({ ok: true }),
-      installArgs: [false, false]
+      prepareInstall: async () => ({ ok: true })
     });
     env.updater.quitImpl = () => { throw new Error('spawn EACCES'); };
     env.engine.init();
@@ -1047,19 +1050,19 @@ async function main() {
       ['downloaded', true, 'install']);
     env.updater.quitImpl = null;
     const retry = await env.engine.install();
-    eq('启动报错后可重试安装且参数可配置', [retry.ok, env.updater.quitCalls[1]], [true, [false, false]]);
+    eq('启动报错后可重试安全交接', [retry.ok, env.updater.quitCalls[1]], [true, [true, true]]);
   }
 
   {
     const env = createEnv({ prepareInstall: async () => ({ ok: true }) });
     env.engine.init();
     await makeDownloaded(env);
+    env.updater.quitImpl = async () => { throw new Error('Cannot run installer'); };
     const result = await env.engine.install();
-    eq('安装入口调用成功', [result.ok, env.engine.snapshot().state], [true, 'installing']);
-    env.updater.emit('error', new Error('Cannot run installer'));
-    eq('安装器异步报错回到 downloaded', [env.engine.snapshot().state, env.engine.snapshot().errorCode, env.engine.snapshot().canInstall],
-      ['downloaded', 'install', true]);
+    eq('交接异步报错回到 downloaded', [result.ok, env.engine.snapshot().state, env.engine.snapshot().errorCode, env.engine.snapshot().canInstall],
+      [false, 'downloaded', 'install', true]);
     eq('异步安装报错回调主进程', env.installErrors.length, 1);
+    env.updater.quitImpl = null;
     const retry = await env.engine.install();
     eq('异步报错后允许重试', [retry.ok, env.updater.quitCalls.length], [true, 2]);
   }

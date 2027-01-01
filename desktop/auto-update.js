@@ -37,6 +37,7 @@ function detectMode() {
       version: app.getVersion()
     },
     platform: process.platform,
+    registryKeys: ['HKLM\\Software\\' + require('./update/constants').APP_GUID],
     env: process.env
   }).mode;
 }
@@ -46,6 +47,8 @@ function getEngine() {
   engine = Engine.createUpdateEngine({
     updater: loadUpdater(),
     verifyManifest: require('./update/signature').verify,
+    launchProtectedInstaller: require('./update/protected-launch').launchProtectedInstaller,
+    onInstallerAccepted: () => app.quit(),
     appInfo: {
       version: app.getVersion(),
       isPackaged: app.isPackaged,

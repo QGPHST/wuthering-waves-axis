@@ -95,7 +95,9 @@ function createUpdateLifecycle({ app, Windows, Settings, backend, guard, isBusy,
       const restored = await guard.restoreBackup(id, options);
       if (restored.ok) {
         t.phase = 'restored';
-        setImmediate(() => { app.relaunch(); app.quit(); });
+        // 原生入口持有应用进程树与受保护临时目录；禁止 raw exe 自重启。
+        // 已恢复资料保持冻结，正常退出后由用户从原可信入口重新启动。
+        setImmediate(() => app.quit());
       }
       return restored;
     } catch (err) {
