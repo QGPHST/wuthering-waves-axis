@@ -9,6 +9,7 @@
 #include <iostream>
 #include <limits>
 #include "secure_store.h"
+#include "child_env.h"
 #pragma comment(lib, "bcrypt.lib")
 
 namespace {
@@ -95,6 +96,7 @@ void verify_staged(const std::wstring& target, unsigned long long size,
 }
 }
 int wmain(int argc,wchar_t** argv) {
+  using namespace wwaxis::trust;
   bool accepted=false;
   try {
     demand(SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32|LOAD_LIBRARY_SEARCH_APPLICATION_DIR));
@@ -108,7 +110,7 @@ int wmain(int argc,wchar_t** argv) {
     demand(same(fs::path(parentImage).filename().wstring(),L"WWAxis.exe"));
     const auto expectedSelf=(fs::path(parentImage).parent_path()/L"resources"/L"trusted-launch"/L"wwaxis-update-bridge.exe").wstring();
     demand(same(self,expectedSelf));
-    auto parentPin=pin_file(parentImage); auto selfPin=pin_file(self);
+    auto parentPin=pin_internal_image(parentImage); auto selfPin=pin_internal_image(self);
     const auto size=number(argv[2]); demand(size>0 && size<=8ULL*1024*1024*1024);
     const auto sha=digest(argv[3]);
     Workspace ws(L"update");
@@ -121,11 +123,11 @@ int wmain(int argc,wchar_t** argv) {
     std::cout<<"READY"<<std::endl;
     std::string line;
     demand(std::getline(std::cin,line) && line=="GO" && WaitForSingleObject(parent.value,0)==WAIT_TIMEOUT);
-    demand(SetEnvironmentVariableW(L"TEMP",temp.c_str()) && SetEnvironmentVariableW(L"TMP",temp.c_str()));
+    auto environment=wwaxis::trust::protected_child_environment(temp);
     // Exact flags must be implemented by the controlled installer. No shell/elevate fallback.
     std::wstring cmd=L"\""+target+L"\" /S /force-run";
     STARTUPINFOW si{}; si.cb=sizeof(si); PROCESS_INFORMATION pi{};
-    demand(CreateProcessW(target.c_str(),cmd.data(),nullptr,nullptr,FALSE,0,nullptr,ws.path().c_str(),&si,&pi));
+    demand(CreateProcessW(target.c_str(),cmd.data(),nullptr,nullptr,FALSE,CREATE_UNICODE_ENVIRONMENT,environment.data(),ws.path().c_str(),&si,&pi));
     accepted=true;
     Handle child(pi.hProcess); Handle thread(pi.hThread);
     std::cout<<"ACCEPTED"<<std::endl;

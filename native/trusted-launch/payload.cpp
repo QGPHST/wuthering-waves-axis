@@ -104,12 +104,22 @@ std::vector<std::wstring> extract_payload(HMODULE image, const std::wstring& roo
         files.push_back({std::move(path),data,static_cast<size_t>(dataBytes)});
     }
     if (c.n) throw std::runtime_error("trailing embedded payload bytes");
+    // Both protected roles are mandatory, with the exact path spelling used below.
+    for(const auto* role : {L"WWAxis.exe",L"resources\\trusted-launch\\wwaxis-update-bridge.exe"}) {
+        const auto it=nodes.find(role);
+        if(it==nodes.end() || !it->second || it->first!=role)
+            throw std::runtime_error("missing or noncanonical internal image");
+    }
     // Directory paths before children, since a parent sorts before its suffix.
     for (const auto& node : nodes)
         if (!node.second) ensure_child_directory(root + L"\\" + node.first);
     uint32_t done = 0;
     for (const auto& f : files) {
-        create_file_new(root + L"\\" + f.path,f.data,f.size);
+        const auto target=root + L"\\" + f.path;
+        if(f.path==L"WWAxis.exe" || f.path==L"resources\\trusted-launch\\wwaxis-update-bridge.exe")
+            create_internal_image(target,f.data,f.size);
+        else
+            create_file_new(target,f.data,f.size);
         if (progress) progress(++done,count);
     }
     require_protected_directory(root);

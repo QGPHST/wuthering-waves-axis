@@ -57,7 +57,7 @@ check('普通便携版/安装版不携带编译检查 helper', !filesGlob.some(g
 check('不启用独立录制提权辅助程序', /enabled:\s*false/.test(read('desktop/recording-helper-transport.js')));
 check('普通原生构建不含发行身份 pin', ['ParentExeSha256','ParentAsarSha256','GameExeSha256'].every(name =>
   read('native/recording-helper/Program.cs').includes(name + ' = "";')));
-check('Windows 主程序显式请求管理员权限', pkg.build?.win?.requestedExecutionLevel === 'requireAdministrator');
+check('内部 Electron 不自行申请提权', pkg.build?.win?.requestedExecutionLevel === 'asInvoker');
 check('保留主程序清单资源编辑', pkg.build?.win?.signAndEditExecutable !== false);
 const expectedFuses = {runAsNode:false,enableNodeOptionsEnvironmentVariable:false,
   enableNodeCliInspectArguments:false,enableEmbeddedAsarIntegrityValidation:true,onlyLoadAppFromAsar:true};
@@ -74,12 +74,50 @@ check('保留 Windows 版本资源和品牌图标', pkg.build?.win?.signAndEditE
 check('dist 由受控 x64 便携入口构建', pkg.scripts?.dist === 'node tools/trusted-windows-build.cjs --portable', pkg.scripts?.dist);
 check('dist:setup 由受控 x64 安装入口构建', pkg.scripts?.['dist:setup'] === 'node tools/trusted-windows-build.cjs --setup', pkg.scripts?.['dist:setup']);
 const trustedBuild = read('tools/trusted-windows-build.cjs');
+const imageRoles = new Map([
+  ['installer', 'requireAdministrator'], ['portable', 'requireAdministrator'],
+  ['installed-dispatch', 'requireAdministrator'], ['installed-launch', 'requireAdministrator'],
+  ['uninstaller', 'requireAdministrator'], ['update-bridge', 'asInvoker']
+]);
+function validRoles(source) {
+  const remaining = new Map(imageRoles);
+  for (const [, role, level] of source.matchAll(/compile\(\{name:'([^']+)'[^\n]*?privilege:'([^']+)'/g)) {
+    if (remaining.get(role) !== level) return false;
+    remaining.delete(role);
+  }
+  return remaining.size === 0;
+}
+check('安装、便携和管理入口请求 UAC，内部更新桥仅继承权限', validRoles(trustedBuild));
+check('拒绝降低公开入口权限和内部更新桥自行提权',
+  !validRoles(trustedBuild.replaceAll("privilege:'requireAdministrator'", "privilege:'asInvoker'")) &&
+  !validRoles(trustedBuild.replaceAll("privilege:'asInvoker'", "privilege:'requireAdministrator'")));
+const roleVerifier = read('tools/verify-trusted-artifacts.py');
+check('对实际映像分别核验内部和外部清单',
+  roleVerifier.includes('check(a.unpacked/"WWAxis.exe","asInvoker"') &&
+  roleVerifier.includes('check(a.unpacked/"resources/trusted-launch/wwaxis-update-bridge.exe","asInvoker"') &&
+  ['setup','portable','installed_launch','installed_dispatch','uninstaller'].every(role =>
+    roleVerifier.includes('check(a.' + role + ',"requireAdministrator"')));
+const nativeLaunch = name => read('native/trusted-launch/' + name + '.cpp');
+check('解包创建内部映像时限制访问，启动前复核受保护 DACL',
+  nativeLaunch('payload').includes('create_internal_image(target,') &&
+  nativeLaunch('secure_store').includes('O:BAG:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)"') &&
+  nativeLaunch('secure_store').includes('SE_DACL_PROTECTED') &&
+  ['installed_launch','portable'].every(name =>
+    nativeLaunch(name).includes('pin_internal_image(image)') &&
+    nativeLaunch(name).includes('protected_child_environment(')) &&
+  nativeLaunch('update_bridge').includes('pin_internal_image(parentImage)') &&
+  nativeLaunch('update_bridge').includes('pin_internal_image(self)'));
 check('实际打包仅由锁定 app-builder --dir 生成 app 载荷，外壳另行显式编译',
   trustedBuild.includes("'--win','--x64','--dir','--publish','never'") &&
   trustedBuild.includes("entry:'installer.cpp'") && trustedBuild.includes("entry:'portable.cpp'") &&
   trustedBuild.includes("entry:'update_bridge.cpp'") && trustedBuild.includes("'tools','pack-trusted-payload.cjs'") &&
   trustedBuild.includes("'tools','verify-trusted-artifacts.py'") &&
   !/--win\s+(?:nsis|portable)/.test(trustedBuild));
+check('目录构建在封装前验证官方更新源和缓存目录',
+  trustedBuild.includes("const updateFile = path.join(unpacked,'resources','app-update.yml')") &&
+  trustedBuild.includes("updaterCacheDirName: pkg.name + '-updater'") &&
+  trustedBuild.indexOf('deepStrictEqual(yaml.load(') >= 0 &&
+  trustedBuild.indexOf('deepStrictEqual(yaml.load(') < trustedBuild.indexOf("'tools','pack-trusted-payload.cjs'"));
 check('最终安装器附带新生成的对应 blockmap 与 latest 元数据',
   trustedBuild.includes("buildBlockMap(setup,'gzip',setup+'.blockmap')") &&
   trustedBuild.includes('sha512 !== info.sha512') &&

@@ -38,7 +38,15 @@ module.exports = function registerAllIpc({
   const trustedSender = event => {
     const frame = event && event.senderFrame;
     const url = frame && frame.url;
-    return typeof url === 'string' && url.startsWith(trustedPrefix);
+    if (typeof url !== 'string' || !url.startsWith(trustedPrefix)) return false;
+    const contents = event.sender;
+    if (!contents || contents.isDestroyed() || frame !== contents.mainFrame) return false;
+    const page = url.split(/[?#]/, 1)[0];
+    if (contents === Windows.getMainWindow()?.webContents) {
+      return page === trustedPrefix || page === trustedPrefix + 'index.html';
+    }
+    return contents === Windows.getOverlayWindow()?.webContents &&
+      page === trustedPrefix + 'overlay/overlay.html';
   };
   const recordRecovery = createRecordRecovery(app.getPath('userData'));
   const lifecycle = dataGuard && createUpdateLifecycle({

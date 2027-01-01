@@ -60,7 +60,7 @@ Str parent_of(const Str&p){auto v=chain(p);if(v.size()<2)fail("no parent");retur
 BY_HANDLE_FILE_INFORMATION info(HANDLE h){BY_HANDLE_FILE_INFORMATION i{};if(!GetFileInformationByHandle(h,&i))fail("object identity unavailable");return i;}
 // Inspect the descriptor on the opened object, never a second path lookup. A deny
 // is not used to cancel a dangerous allow: unsupported arrangements fail closed.
-void acl(HANDLE h,bool dir,bool strict) {
+void acl(HANDLE h,bool dir,bool strict,bool internalImage=false) {
     PSID owner=nullptr;PACL d=nullptr;PSECURITY_DESCRIPTOR sd=nullptr;
     DWORD r=GetSecurityInfo(h,SE_FILE_OBJECT,OWNER_SECURITY_INFORMATION|DACL_SECURITY_INFORMATION,&owner,nullptr,&d,nullptr,&sd);Local sdMem{sd};
     if(r!=ERROR_SUCCESS||!sd||!owner||!IsValidSid(owner)||!d||!IsValidAcl(d))fail("missing owner or DACL");
@@ -68,6 +68,11 @@ void acl(HANDLE h,bool dir,bool strict) {
     Local ti;if(!ConvertStringSidToSidW(L"S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464",&ti.p))fail("trusted SID unavailable");
     auto trusted=[&](PSID sid){return IsWellKnownSid(sid,WinLocalSystemSid)||IsWellKnownSid(sid,WinBuiltinAdministratorsSid)||EqualSid(sid,ti.p);};
     if(!trusted(owner))fail("untrusted owner");
+    if(internalImage) {
+        SECURITY_DESCRIPTOR_CONTROL control{}; DWORD revision{};
+        if(!GetSecurityDescriptorControl(sd,&control,&revision) || !(control & SE_DACL_PROTECTED))
+            fail("internal image must have a protected DACL");
+    }
     const DWORD harmless=FILE_READ_DATA|FILE_READ_EA|FILE_READ_ATTRIBUTES|FILE_EXECUTE|READ_CONTROL|SYNCHRONIZE|GENERIC_READ|GENERIC_EXECUTE|((dir&&!strict)?(FILE_ADD_FILE|FILE_ADD_SUBDIRECTORY):0);
     for(DWORD i=0;i<d->AceCount;++i){
         void* q=nullptr;if(!GetAce(d,i,&q))fail("invalid ACE");
@@ -79,7 +84,7 @@ void acl(HANDLE h,bool dir,bool strict) {
         PSID sid=&ac->SidStart;
         auto hdr=static_cast<SID*>(sid);
         if(GetSidLengthRequired(hdr->SubAuthorityCount)>ah->AceSize-offsetof(ACCESS_ALLOWED_ACE,SidStart)||!IsValidSid(sid))fail("invalid ACE SID");
-        if(ah->AceType==ACCESS_ALLOWED_ACE_TYPE&&!(ah->AceFlags&INHERIT_ONLY_ACE)&&!trusted(sid)&&(ac->Mask&~harmless))fail("untrusted mutation rights");
+        if(ah->AceType==ACCESS_ALLOWED_ACE_TYPE&&!(ah->AceFlags&INHERIT_ONLY_ACE)&&!trusted(sid)&&(internalImage || (ac->Mask&~harmless)))fail("untrusted mutation rights");
     }
 }
 void check(HANDLE h,const Str& path,bool dir,bool strict) {
@@ -94,8 +99,10 @@ void check(HANDLE h,const Str& path,bool dir,bool strict) {
 }
 struct Security {
     Local sd;SECURITY_ATTRIBUTES sa{sizeof(SECURITY_ATTRIBUTES),nullptr,FALSE};
-    explicit Security(bool dir) {
+    explicit Security(bool dir,bool internalImage=false) {
         auto s=dir?L"O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)":L"O:BAG:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;BU)";
+        // Apply at CREATE_NEW. Public entry points and sandbox resources retain RX.
+        if(internalImage) s=L"O:BAG:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)";
         PSECURITY_DESCRIPTOR p=nullptr;if(!ConvertStringSecurityDescriptorToSecurityDescriptorW(s,SDDL_REVISION_1,&p,nullptr))fail("protected descriptor unavailable");
         sd.p=p;sa.lpSecurityDescriptor=p;
     }
@@ -134,6 +141,11 @@ Guard pin(const Str& path,bool directory,DWORD extra=0,bool rootAsParent=false,b
 Str program_files(){auto s=known();auto g=pin(s,true);return s;}
 Guard pin_directory(const Str&p){return pin(p,true);} Guard pin_file(const Str&p){return pin(p,false);}
 void require_protected_directory(const Str&p){(void)pin_directory(p);}void require_protected_file(const Str&p){(void)pin_file(p);}
+Guard pin_internal_image(const Str& path){
+    auto guard=pin_file(path);
+    acl(guard.native_handle(),false,true,true);
+    return guard;
+}
 Guard create_directory_new(const Str&p){
     auto parent=pin(parent_of(p),true,0,true);Security s(true);
     if(!CreateDirectoryW(ext(p).c_str(),&s.sa))fail("exclusive directory creation failed");
@@ -147,15 +159,18 @@ void ensure_child_directory(const Str&p){
     if(!made&&GetLastError()!=ERROR_ALREADY_EXISTS)fail("directory creation failed");
     auto g=pin_directory(p);if(made)record(p,true,g.native_handle());else require_owned(p,g.native_handle());
 }
-template<class F> void write_new(const Str&p,F body,bool shortcut=false){
-    auto pp=parent_of(p);auto parent=shortcut?pin(pp,true,0,false,true):pin_directory(pp);if(!shortcut)require_owned(pp,parent.native_handle());Security s(false);
+template<class F> void write_new(const Str&p,F body,bool shortcut=false,bool internalImage=false){
+    auto pp=parent_of(p);auto parent=shortcut?pin(pp,true,0,false,true):pin_directory(pp);if(!shortcut)require_owned(pp,parent.native_handle());Security s(false,internalImage);
     Handle f(CreateFileW(ext(p).c_str(),GENERIC_WRITE|FILE_READ_ATTRIBUTES|READ_CONTROL|DELETE,0,&s.sa,CREATE_NEW,FILE_ATTRIBUTE_NORMAL|FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
-    try{check(f.h,p,false,true);body(f.h);if(!FlushFileBuffers(f.h))fail("file flush failed");if(shortcut){std::lock_guard<std::mutex> l(ledgerLock);ownedShortcuts.push_back({p,false,info(f.h)});}else record(p,false,f.h);}
+    try{check(f.h,p,false,true);if(internalImage)acl(f.h,false,true,true);body(f.h);if(!FlushFileBuffers(f.h))fail("file flush failed");if(shortcut){std::lock_guard<std::mutex> l(ledgerLock);ownedShortcuts.push_back({p,false,info(f.h)});}else record(p,false,f.h);}
     catch(...){try{dispose(f.h);}catch(...){}throw;}
 }
 void write_bytes(HANDLE h,const void* data,size_t n){
     auto b=static_cast<const unsigned char*>(data);if(n&&!b)fail("missing file bytes");
     while(n){DWORD w=0;auto len=static_cast<DWORD>((std::min)(n,size_t(1u<<20)));if(!WriteFile(h,b,len,&w,nullptr)||w!=len)fail("short write");b+=w;n-=w;}
+}
+void create_internal_image(const Str&p,const void* data,size_t n){
+    write_new(p,[&](HANDLE f){write_bytes(f,data,n);},false,true);
 }
 void create_file_new(const Str&p,const void* data,size_t n){write_new(p,[&](HANDLE f){write_bytes(f,data,n);});}
 // Limited exception for first-install machine shortcuts only. No general

@@ -29,7 +29,9 @@ const neededFuses = {runAsNode:false, enableNodeOptionsEnvironmentVariable:false
 for (const [name,value] of Object.entries(neededFuses)) {
   if (pkg.build?.electronFuses?.[name] !== value) throw Error('Missing required Electron fuse: ' + name);
 }
-const admissionReviewed = false; // Stage4 local candidate; main must explicitly resolve contract blockers.
+if (pkg.build?.win?.requestedExecutionLevel !== 'asInvoker' || pkg.build.win.signAndEditExecutable === false)
+  throw Error('Internal Electron must inherit the launcher token');
+const admissionReviewed = false; // Explicit elevated invocation still needs a pre-initialization boundary.
 if (!admissionReviewed) throw Error('Local-only candidate: trusted Windows route has not been admitted');
 const wantSetup = args[0] !== '--portable';
 const wantPortable = args[0] !== '--setup';
@@ -48,14 +50,19 @@ function capture(exe, argv, options = {}) {
   return r.stdout;
 }
 const vswhere = String.raw`C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe`;
-const installation = capture(vswhere, ['-latest','-version','[17.0,18.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath']).trim();
-const version = capture(vswhere, ['-latest','-version','[17.0,18.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationVersion']).trim();
+const installation = capture(vswhere, ['-latest','-version','[18.0,19.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath']).trim();
+const version = capture(vswhere, ['-latest','-version','[18.0,19.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationVersion']).trim();
 if (!installation || !/^\d+(?:\.\d+)+$/.test(version)) throw Error('No VS MSVC installation');
+// Pin the VS distribution and its default x64 component, not the redistributable version.
+const sdk = '10.0.26100.0';
+if (version !== '18.13.12503.80') throw Error('Unreviewed VS distribution: ' + version);
+const msvc = fs.readFileSync(path.join(installation,'VC','Auxiliary','Build','Microsoft.VCToolsVersion.default.txt'),'utf8').trim();
+if (!/^14\.\d+\.\d+$/.test(msvc)) throw Error('Invalid VS default toolset');
 const devCmd = path.join(installation,'Common7','Tools','VsDevCmd.bat');
 if (!fs.existsSync(devCmd)) throw Error('No VsDevCmd');
 const cmd = path.join(process.env.SystemRoot || String.raw`C:\Windows`,'System32','cmd.exe');
 // Only capture environment from local, preinstalled MSVC. Do not print it.
-const shellLine = `""${devCmd}" -arch=x64 -host_arch=x64 >nul && set"`;
+const shellLine = `""${devCmd}" -arch=x64 -host_arch=x64 -winsdk=${sdk} >nul && set"`;
 const envText = capture(cmd, ['/d','/s','/c',shellLine], { windowsVerbatimArguments: true });
 const env = {};
 for (const line of envText.split(/\r?\n/)) {
@@ -64,9 +71,21 @@ for (const line of envText.split(/\r?\n/)) {
 }
 for (const key of Object.keys(env)) if (['CL','_CL_','LINK','_LINK_'].includes(key.toUpperCase())) delete env[key];
 if (!env.VCToolsInstallDir || !env.WindowsSdkDir || !env.WindowsSDKVersion) throw Error('MSVC / Windows SDK environment unavailable');
+const norm = s => path.resolve(s).toLowerCase();
+if (env.VCToolsVersion !== msvc || path.basename(env.WindowsSDKVersion) !== sdk ||
+    norm(env.VCToolsInstallDir) !== norm(path.join(installation,'VC','Tools','MSVC',msvc)))
+  throw Error('Developer environment disagrees with selected toolchain');
 const cl = path.join(env.VCToolsInstallDir,'bin','Hostx64','x64','cl.exe');
 const rc = path.join(env.WindowsSdkDir,'bin',env.WindowsSDKVersion,'x64','rc.exe');
-if (!fs.existsSync(cl) || !fs.existsSync(rc)) throw Error('Pinned runner compiler or SDK missing');
+const linker = path.join(path.dirname(cl),'link.exe');
+for (const exe of [cl,linker,rc]) {
+  if (!fs.statSync(exe).isFile()) throw Error('Compiler or SDK missing');
+  const digest = crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex');
+  console.log('Trusted build tool', exe, digest);
+}
+const envPath = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
+if (!envPath) throw Error('Developer PATH missing');
+env[envPath] = [path.dirname(cl),path.dirname(rc),env[envPath]].join(';');
 console.log('Trusted Windows toolchain: VS ' + version + ' / MSVC ' + (env.VCToolsVersion || 'UNKNOWN') + ' / SDK ' + env.WindowsSDKVersion);
 const libraries = ['advapi32.lib','shell32.lib','ole32.lib','uuid.lib','bcrypt.lib','crypt32.lib','pathcch.lib','shlwapi.lib','user32.lib','gdi32.lib','comctl32.lib','KtmW32.lib'];
 function rcPath(file) { return file.replace(/\\/g,'\\\\').replace(/"/g,'\\"'); }
@@ -110,11 +129,23 @@ END`);
   run(rc,['/nologo','/fo'+res,resource],{cwd:dir,env});
   const sourcePaths = [entry,...sources].map(p=>path.join(native,p));
   for (const p of sourcePaths) if (!fs.statSync(p).isFile()) throw Error('Expected source missing');
-  run(cl,['/nologo','/std:c++17','/EHsc','/MT','/O2','/W4','/DUNICODE','/D_UNICODE','/DWIN32_LEAN_AND_MEAN','/D_WIN32_WINNT=0x0A00','/DWINVER=0x0A00',...sourcePaths,res,'/Fe:'+output,'/link','/Brepro','/INCREMENTAL:NO','/MANIFEST:NO','/SUBSYSTEM:'+subsystem,'/MACHINE:X64','/DYNAMICBASE','/NXCOMPAT','/HIGHENTROPYVA','/DEPENDENTLOADFLAG:0x800',...libraries],{cwd:dir,env});
+  run(cl,['/nologo','/utf-8','/std:c++17','/EHsc','/MT','/O2','/W4','/DUNICODE','/D_UNICODE','/DWIN32_LEAN_AND_MEAN','/D_WIN32_WINNT=0x0A00','/DWINVER=0x0A00',...sourcePaths,res,'/Fe:'+output,'/link','/Brepro','/INCREMENTAL:NO','/MANIFEST:NO','/SUBSYSTEM:'+subsystem,'/MACHINE:X64','/DYNAMICBASE','/NXCOMPAT','/HIGHENTROPYVA','/DEPENDENTLOADFLAG:0x800',...libraries],{cwd:dir,env});
 }
 async function main() {
   // --dir is the existing locked app-builder app payload route; no NSIS target is invoked.
   run(process.execPath,[path.join(modules,'electron-builder','cli.js'),'--win','--x64','--dir','--publish','never','--config','tools/cloud-share-build.cjs','--config.electronDist=node_modules/electron/dist']);
+  // PublishManager does not emit the updater configuration for a dir-only build.
+  const publish = pkg.build.publish;
+  if (!Array.isArray(publish) || publish.length !== 1 ||
+      publish[0].provider !== 'github' || publish[0].owner !== 'QGPHST' ||
+      publish[0].repo !== 'wuthering-waves-axis' || pkg.name !== 'wuthering-waves-axis')
+    throw Error('Unexpected update source');
+  const { owner, repo, provider } = publish[0];
+  const metadata = { owner, repo, provider, updaterCacheDirName: pkg.name + '-updater' };
+  const updateFile = path.join(unpacked,'resources','app-update.yml');
+  const yaml = require('js-yaml');
+  if (!fs.existsSync(updateFile)) fs.writeFileSync(updateFile,yaml.dump(metadata),{flag:'wx'});
+  require('node:assert/strict').deepStrictEqual(yaml.load(fs.readFileSync(updateFile,'utf8')), metadata);
   const helpers = path.join(unpacked,'resources','trusted-launch');
   fs.mkdirSync(helpers);
   compile({name:'update-bridge',entry:'update_bridge.cpp',sources:['secure_store.cpp'],output:path.join(helpers,'wwaxis-update-bridge.exe'),privilege:'asInvoker',subsystem:'CONSOLE'});

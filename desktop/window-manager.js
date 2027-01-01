@@ -150,12 +150,17 @@ function setOverlayClosedHook(fn) {
 }
 
 // 渲染层不应跳转到外部页面 / 被 window.open 打开新窗口
-function lockNavigation(win) {
+function lockNavigation(win, relativePage) {
   const allowedPrefix = `http://127.0.0.1:${port}/`;
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (event, url) => {
-    if (typeof url !== 'string' || !url.startsWith(allowedPrefix)) event.preventDefault();
-  });
+  const guard = (event, url) => {
+    const page = typeof url === 'string' ? url.split(/[?#]/, 1)[0] : '';
+    if (page === allowedPrefix + relativePage) return;
+    if (relativePage === '' && page === allowedPrefix + 'index.html') return;
+    event.preventDefault();
+  };
+  win.webContents.on('will-navigate', guard);
+  win.webContents.on('will-redirect', guard);
 }
 
 function createMainWindow() {
@@ -180,7 +185,7 @@ function createMainWindow() {
       spellcheck: false
     }
   });
-  lockNavigation(mainWin);
+  lockNavigation(mainWin, '');
 
   // 自绘标题栏：把最大化状态同步给渲染层切换按钮图标
   const pushWindowState = () => {
@@ -277,7 +282,7 @@ function ensureOverlay() {
       spellcheck: false
     }
   });
-  lockNavigation(overlayWin);
+  lockNavigation(overlayWin, 'overlay/overlay.html');
 
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
   // 拉动任意边缘时保持 980:200, 内容不会被压扁; 程序化 setSize 不受此限制

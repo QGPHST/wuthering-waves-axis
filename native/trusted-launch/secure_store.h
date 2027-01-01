@@ -24,6 +24,8 @@ private:
 std::wstring program_files();
 Guard pin_directory(const std::wstring&);
 Guard pin_file(const std::wstring&);
+Guard pin_internal_image(const std::wstring&);
+void create_internal_image(const std::wstring&,const void*,std::size_t);
 void require_protected_directory(const std::wstring&);
 void require_protected_file(const std::wstring&);
 Guard create_directory_new(const std::wstring&);

@@ -189,7 +189,7 @@
       }
     ],
     "win": {
-      "requestedExecutionLevel": "requireAdministrator",
+      "requestedExecutionLevel": "asInvoker",
       "icon": "assets/brand/icon.ico",
       "signExecutable": false,
       "target": [

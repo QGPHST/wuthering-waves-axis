@@ -66,7 +66,7 @@ DWORD run_portable() {
     wwaxis::trust::extract_payload(GetModuleHandleW(nullptr),app);
     const auto image=app+L"\\WWAxis.exe";
     auto dirGuard=wwaxis::trust::pin_directory(app);
-    auto imageGuard=wwaxis::trust::pin_file(image);
+    auto imageGuard=wwaxis::trust::pin_internal_image(image);
     auto env=wwaxis::trust::protected_child_environment(temp,module_path());
     auto cmd=L"\""+image+L"\""+args;
     Handle job(CreateJobObjectW(nullptr,nullptr));

@@ -71,7 +71,7 @@ DWORD run(){
     auto dir=wwaxis::trust::pin_directory(root);
     auto self_guard=wwaxis::trust::pin_file(self);
     const auto image=root+L"\\WWAxis.exe";
-    auto exe=wwaxis::trust::pin_file(image);
+    auto exe=wwaxis::trust::pin_internal_image(image);
     auto asar=wwaxis::trust::pin_file(root+L"\\resources\\app.asar");
     Workspace workspace(L"installed-runtime");
     auto env=wwaxis::trust::protected_child_environment(workspace.path());

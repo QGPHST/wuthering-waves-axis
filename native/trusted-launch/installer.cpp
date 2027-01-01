@@ -253,7 +253,7 @@ Generation prepare_generation(HMODULE image,const std::wstring& parent) {
     wwaxis::install::install_launcher(image,root);
     names.push_back(L"InstalledLaunch.exe");
     wwaxis::install::seal_installed_files(root,names);
-    auto exe=wwaxis::trust::pin_file(join(root,L"WWAxis.exe"));
+    auto exe=wwaxis::trust::pin_internal_image(join(root,L"WWAxis.exe"));
     auto asar=wwaxis::trust::pin_file(join(root,L"resources\\app.asar"));
     return {root,std::move(root_guard),std::move(exe),std::move(asar)};
 }

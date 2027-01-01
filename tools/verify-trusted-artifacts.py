@@ -130,6 +130,9 @@ def verify_payload(b,lookup,expected):
     require(n>=12 and b[off:off+8]==b"WWAXPAY1","invalid trusted payload magic")
     count=u32(b,off+8); cur=off+12; end=off+n
     require(count==len(expected),"payload file count differs")
+    for name in ("WWAxis.exe","resources/trusted-launch/wwaxis-update-bridge.exe"):
+        require(name.casefold() in expected and expected[name.casefold()][0]==name,
+                "noncanonical internal image name: "+name)
     seen=set()
     for _ in range(count):
         require(cur+12<=end,"truncated record")
@@ -183,7 +186,7 @@ def main():
     a=p.parse_args()
     require(a.setup or a.portable,"no outer executable")
     tree=expected_tree(a.unpacked)
-    check(a.unpacked/"WWAxis.exe","requireAdministrator",asar=a.unpacked/"resources/app.asar")
+    check(a.unpacked/"WWAxis.exe","asInvoker",asar=a.unpacked/"resources/app.asar")
     check(a.unpacked/"resources/trusted-launch/wwaxis-update-bridge.exe","asInvoker")
     if a.setup:
         require(a.assets,"setup resource mapping required")
