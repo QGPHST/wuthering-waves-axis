@@ -1071,11 +1071,43 @@ async function main() {
     const env = createEnv({ prepareInstall: async () => ({ ok: true }) });
     env.engine.init();
     await makeDownloaded(env);
-    await env.engine.install();
+    const accepted = await env.engine.install();
+    eq('受保护交接已确认', accepted.ok, true);
     const aborted = env.engine.abortInstall({ errorCode: 'install', error: '主进程退出流程失败' });
-    eq('abortInstall 解除安装冻结', [aborted.ok, env.engine.snapshot().state, env.engine.snapshot().canInstall],
+    eq('GO 后 abortInstall 拒绝取消且保留安装冻结',
+      [aborted.ok, aborted.errorCode, env.engine.snapshot().state, env.engine.snapshot().canInstall],
+      [false, 'busy', 'installing', false]);
+    eq('GO 后拒绝取消不发送解除冻结通知', env.installErrors.length, 0);
+    const retry = await env.engine.install();
+    eq('GO 后不得重复执行安装', [retry.ok, retry.errorCode, env.updater.quitCalls.length], [false, 'busy', 1]);
+  }
+
+  {
+    const gate = createDeferred();
+    let reached = false;
+    let lateCommit = null;
+    const env = createEnv({
+      prepareInstall: async () => ({ ok: true }),
+      launchProtectedInstaller: async ({ canCommit }) => {
+        reached = true;
+        await gate.promise;
+        lateCommit = canCommit();
+        return lateCommit;
+      }
+    });
+    env.engine.init();
+    await makeDownloaded(env);
+    const pending = env.engine.install();
+    await waitUntil(() => reached);
+    const aborted = env.engine.abortInstall({ errorCode: 'install', error: '安全交接前取消' });
+    eq('GO 前 abortInstall 解除安装冻结', [aborted.ok, env.engine.snapshot().state, env.engine.snapshot().canInstall],
       [true, 'downloaded', true]);
-    eq('abortInstall 通知主进程', env.installErrors.length, 1);
+    eq('GO 前取消通知主进程', env.installErrors.length, 1);
+    gate.resolve();
+    const late = await pending;
+    eq('取消后迟到 GO 必须拒绝且不启动安装器',
+      [lateCommit, late.ok, late.errorCode, env.updater.quitCalls.length, env.engine.snapshot().state],
+      [false, false, 'busy', 0, 'downloaded']);
     const idle = env.engine.abortInstall();
     eq('非安装状态 abortInstall 返回 busy', [idle.ok, idle.errorCode], [false, 'busy']);
   }
