@@ -1,0 +1,119 @@
+name: WWAxis Stage7 Windows toolchain inventory
+on:
+  push:
+    branches:
+      - inventory/wwaxis-stage7-20270101-994258b0
+permissions: {}
+jobs:
+  inventory:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read installed tool identities
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          function Need([bool]$condition, [string]$code) {
+            if (-not $condition) { throw $code }
+          }
+          function SafeVersion([string]$value, [string]$code) {
+            Need ($value -match '^\d+(\.\d+){1,3}$') $code
+            return $value
+          }
+          function ReadDefault([string]$root) {
+            $file = Join-Path $root 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt'
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return 'UNKNOWN' }
+            $value = (Get-Content -LiteralPath $file -Raw).Trim()
+            if ($value -notmatch '^14\.\d+\.\d+$') { return 'UNKNOWN' }
+            return $value
+          }
+          function ToolIdentity([string]$root, [string]$relative) {
+            $p = Join-Path $root $relative
+            Need (Test-Path -LiteralPath $p -PathType Leaf) 'tool_missing'
+            $obj = Get-Item -LiteralPath $p -Force
+            Need (-not ($obj.Attributes -band [IO.FileAttributes]::ReparsePoint)) 'tool_reparse'
+            $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($obj.FullName)
+            $version = ($v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart) -join '.'
+            Need ($version -match '^[1-9]\d*(\.\d+){3}$') 'tool_version_invalid'
+            [ordered]@{ path=$relative.Replace('\','/'); fileVersion=$version; sha256=(Get-FileHash -LiteralPath $obj.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+          }
+          $stage = 'runner_metadata'
+          try {
+            $image = [string]$env:ImageOS
+            $imageVersion = [string]$env:ImageVersion
+            Need ($image -match '^[A-Za-z0-9._-]{1,40}$' -and $imageVersion -match '^\d+(\.\d+){1,3}$') 'runner_image_unknown'
+            Write-Output ('RUNNER ' + ([ordered]@{ label='windows-latest'; image=$image; imageVersion=$imageVersion } | ConvertTo-Json -Compress))
+            $stage = 'vs_inventory'
+            $vswhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+            Need (Test-Path -LiteralPath $vswhere -PathType Leaf) 'vswhere_missing'
+            # Same VS selection criteria as the product build; enumerate first
+            # so an equal-version ambiguity cannot silently pick an instance.
+            $criteria = @('-version','[18.0,19.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64')
+            $raw = & $vswhere @criteria -format json -utf8 2>$null
+            Need ($LASTEXITCODE -eq 0) 'vswhere_inventory_failed'
+            $all = @(($raw -join [Environment]::NewLine) | ConvertFrom-Json)
+            Need ($all.Count -gt 0) 'vs_not_found'
+            foreach ($a in $all) {
+              $v = SafeVersion ([string]$a.installationVersion) 'vs_version_invalid'
+              $default = ReadDefault ([string]$a.installationPath)
+              Write-Output ('VS_CANDIDATE ' + ([ordered]@{ version=$v; defaultVCToolsVersion=$default } | ConvertTo-Json -Compress))
+            }
+            $raw = & $vswhere -latest @criteria -format json -utf8 -include packages 2>$null
+            Need ($LASTEXITCODE -eq 0) 'vswhere_selection_failed'
+            $selected = @(($raw -join [Environment]::NewLine) | ConvertFrom-Json)
+            Need ($selected.Count -eq 1) 'vs_selection_ambiguous'
+            $vs = $selected[0]
+            $vsVersion = SafeVersion ([string]$vs.installationVersion) 'selected_vs_version_invalid'
+            Need (@($all | Where-Object { $_.installationVersion -eq $vsVersion }).Count -eq 1) 'equal_vs_versions_ambiguous'
+            Need (@($all | Where-Object { $_.instanceId -eq $vs.instanceId }).Count -eq 1) 'selected_vs_not_in_inventory'
+            $install = [string]$vs.installationPath
+            $vc = ReadDefault $install
+            Need ($vc -ne 'UNKNOWN') 'default_vctools_unknown'
+            $stage = 'component_metadata'
+            $componentId = 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64'
+            # VS Installer official vswhere -include packages; returned values
+            # belong to the selected installed instance, never a remote catalog.
+            $componentEntries = @($vs.packages | Where-Object { $_.id -eq $componentId })
+            $componentVersions = @($componentEntries | ForEach-Object { [string]$_.version } | Sort-Object -Unique)
+            Need ($componentVersions.Count -eq 1) 'vc_component_version_unknown_or_ambiguous'
+            $componentVersion = SafeVersion $componentVersions[0] 'vc_component_version_invalid'
+            $vcRoot = Join-Path $install 'VC\Tools\MSVC'
+            $candidates = @(Get-ChildItem -LiteralPath $vcRoot -Directory | Where-Object { $_.Name -match '^14\.\d+\.\d+$' } | ForEach-Object Name | Sort-Object)
+            Write-Output ('VC_TOOLSETS ' + (ConvertTo-Json -Compress -InputObject $candidates))
+            Need (@($candidates | Where-Object { $_ -eq $vc }).Count -eq 1) 'default_vctools_missing_or_ambiguous'
+            $stage = 'sdk_metadata'
+            # Product build explicitly selects this SDK; never silently choose latest.
+            $sdk = '10.0.26100.0'
+            $sdkRoot = 'C:\Program Files (x86)\Windows Kits\10'
+            $sdkCandidates = @(Get-ChildItem -LiteralPath (Join-Path $sdkRoot 'bin') -Directory | Where-Object { $_.Name -match '^10\.\d+\.\d+\.\d+$' } | ForEach-Object Name | Sort-Object)
+            Write-Output ('SDK_CANDIDATES ' + (ConvertTo-Json -Compress -InputObject $sdkCandidates))
+            Need (@($sdkCandidates | Where-Object { $_ -eq $sdk }).Count -eq 1) 'requested_sdk_missing_or_ambiguous'
+            $stage = 'tool_file_identities'
+            $compilerBase = "VC\Tools\MSVC\$vc\bin\Hostx64\x64"
+            $compiler = ToolIdentity $install "$compilerBase\cl.exe"
+            $linker = ToolIdentity $install "$compilerBase\link.exe"
+            $resourceCompiler = ToolIdentity $sdkRoot "bin\$sdk\x64\rc.exe"
+            $stage = 'result'
+            $result = [ordered]@{
+              selection='vswhere latest with exact version range/component; unique selected version; VS default toolset file; explicit SDK'
+              vsVersion=$vsVersion
+              historicalDistributionMatches=($vsVersion -eq '18.13.12503.80')
+              vcComponent=$componentId
+              vcComponentVersion=$componentVersion
+              vcToolsVersion=$vc
+              sdkVersion=$sdk
+              cl=$compiler
+              link=$linker
+              rc=$resourceCompiler
+              runtimeVersion='NOT_INFERRED'
+            }
+            Write-Output ('WWAXIS_TOOLCHAIN_INVENTORY ' + ($result | ConvertTo-Json -Depth 6 -Compress))
+          } catch {
+            # Never disclose raw errors, machine paths, full environment or instance identifier.
+            $allowed = @('runner_image_unknown','vswhere_missing','vswhere_inventory_failed','vs_not_found','vs_version_invalid','vswhere_selection_failed','vs_selection_ambiguous','selected_vs_version_invalid','equal_vs_versions_ambiguous','selected_vs_not_in_inventory','default_vctools_unknown','vc_component_version_unknown_or_ambiguous','vc_component_version_invalid','default_vctools_missing_or_ambiguous','requested_sdk_missing_or_ambiguous','tool_missing','tool_reparse','tool_version_invalid')
+            $code = [string]$_.Exception.Message
+            if ($code -notin $allowed) { $code = 'metadata_read_failed' }
+            Write-Output ("INVENTORY_FAILED stage=$stage code=$code")
+            exit 1
+          }
