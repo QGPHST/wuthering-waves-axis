@@ -89,6 +89,8 @@ jobs:
             --artifact-sha256 "$ARTIFACT_SHA256" \
             --run-json run.json --artifact-json artifact.json \
             --output "$GITHUB_OUTPUT"
+      - name: Install locked verification dependencies
+        run: npm ci --ignore-scripts --omit=optional --include=dev
       - name: Download pinned release-files artifact and verify digest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -161,12 +163,13 @@ jobs:
           unzip -q artifact.zip -d release
           node tools/verify-update-artifacts.mjs artifacts --dist release \
             --version "$VERSION" --tag "$TAG" --commit "$SHA" \
-            --notes ".github/release-notes/$VERSION.md" \
+            --notes-source ".github/release-notes/$VERSION.md" \
             --expected-files "WWAxis-$VERSION-setup.exe,WWAxis-$VERSION-setup.exe.blockmap,WWAxis-$VERSION-portable.exe,WWAxis-$VERSION-source.zip,latest.yml,release-notes.md" \
             --summary "$GITHUB_STEP_SUMMARY"
           (cd release && sha256sum "WWAxis-$VERSION-setup.exe" "WWAxis-$VERSION-setup.exe.blockmap" \
             "WWAxis-$VERSION-portable.exe" "WWAxis-$VERSION-source.zip" latest.yml) > pre-sign.sha256
           cp release/latest.yml pre-sign-latest.yml
+          mv release/release-notes.md verified-release-notes.md
       - name: Sign update metadata and write setup checksum
         env:
           WWAXIS_UPDATE_PRIVATE_KEY: ${{ secrets.WWAXIS_UPDATE_PRIVATE_KEY }}
@@ -267,7 +270,9 @@ jobs:
             exit 1
           fi
       - name: Verify signed artifacts before creating the draft
-        run: node tools/verify-update-artifacts.mjs artifacts --dist release \
+        run: |
+          set -euo pipefail
+          node tools/verify-update-artifacts.mjs artifacts --dist release \
             --version "$VERSION" --tag "$TAG" --commit "$SHA" --require-signature \
             --notes ".github/release-notes/$VERSION.md" \
             --expected-files "WWAxis-$VERSION-setup.exe,WWAxis-$VERSION-setup.exe.sha256,WWAxis-$VERSION-setup.exe.blockmap,WWAxis-$VERSION-portable.exe,WWAxis-$VERSION-source.zip,latest.yml" \

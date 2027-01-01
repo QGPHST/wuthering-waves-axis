@@ -126,7 +126,7 @@
   },
   "sources": {
     ".github/workflows/ci.yml": "96638d9b4f960c9d6ca44da050bec75e408bd07e97f56d014c833bd95a02b6cb",
-    ".github/workflows/release-publish.yml": "3ae89c4c6061a6186ad89b46c32d0500358c9175f5798270593b979d91c653c5",
+    ".github/workflows/release-publish.yml": "b1b01dd7b657d7248bdace832737166ff36b770b55b3b03a02f7d1d9536dce0d",
     ".github/workflows/release.yml": "1eaa1869c2d3e8d497b7241e7562306afcbf865a59a005534e87619746406fa3",
     "desktop/auto-update.js": "a51aa4478ba669714f05f56d9ec467be03c4471d8c46d9e15a1050c8290fbe69",
     "desktop/game-input-broker.js": "af048a0cfdfcf107a69f23eb38099fb8ba28267b782908867e7e8e8c5e01b666",
