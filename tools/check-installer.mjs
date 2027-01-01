@@ -106,6 +106,19 @@ const nsh = read('build/installer/installer.nsh');
 const preview = read('build/installer/preview.nsi');
 const art = read('tools/build-installer-art.cjs');
 
+// Scope: only interactive full-check path preflight before the write probe.
+// This is a structural regression gate, not a runtime ACL guarantee.
+const pathChain = nsh.match(/Function FedCheckPathChain\s([\s\S]*?)FunctionEnd/)?.[1] ?? '';
+const normalizePath = nsh.match(/Function FedNormalizePath\s([\s\S]*?)FunctionEnd/)?.[1] ?? '';
+check('交互路径完整检查先只读预检，失败返回，再检查目标或写探针',
+  /fed_np_has_app:\s+StrCpy \$fedNormPath \$0\s+\$\{If\} \$fedFullCheck == "1"\s+Call FedCheckPathChain\s+\$\{If\} \$fedPathValid != "1"\s+Return\s+\$\{EndIf\}\s+IfFileExists[\s\S]*?fed_np_check_write:\s+Call FedCheckWritable/.test(normalizePath));
+check('只读路径预检默认拒绝，要求规范路径及本机固定盘，并逐级检查',
+  /StrCpy \$fedPathValid "0"[\s\S]*?GetFullPathName \$0 \$fedNormPath\s+IfErrors fed_pc_invalid\s+StrCmp \$0 \$fedNormPath 0 fed_pc_invalid[\s\S]*?GetDriveTypeW[\s\S]*?\$\{If\} \$1 != 3[\s\S]*?Goto fed_pc_invalid[\s\S]*?fed_pc_next:[\s\S]*?GetFileAttributesW[\s\S]*?fed_pc_parent:[\s\S]*?Goto fed_pc_next/.test(pathChain) &&
+  !/^\s*(?:CreateDirectory|FileOpen|Delete|RMDir|Exec\w*)\b/m.test(pathChain));
+check('路径预检拒绝非缺失错误、重解析点和非目录，仅确认父链后返回成功',
+  /\$\{If\} \$1 == -1[\s\S]*?\$\{If\} \$3 != 2\s+\$\{AndIf\} \$3 != 3\s+Goto fed_pc_invalid[\s\S]*?IntOp \$3 \$1 & 0x400[^\r\n]*\s+\$\{If\} \$3 != 0\s+Goto fed_pc_invalid[\s\S]*?IntOp \$3 \$1 & 0x10[^\r\n]*\s+\$\{If\} \$3 == 0\s+Goto fed_pc_invalid[\s\S]*?\$\{If\} \$2 <= 3\s+StrCpy \$fedPathValid "1"\s+Return/.test(pathChain));
+
+
 check('installer.nsh 带 include guard 与卸载器保护', nsh.includes('!ifndef FEDERATION_INSTALLER_NSH') && nsh.includes('!ifndef BUILD_UNINSTALLER'));
 check('UAC 与计时器函数在插件目录就绪后编译', /!macro customHeader\s[\s\S]*?Function FedElevate[\s\S]*?Function FedInstShow[\s\S]*?!macroend\s+!ifdef FEDERATION_PREVIEW\s+!insertmacro customHeader/.test(nsh));
 check('installer.nsh 启用 AutoCloseWindow', /^\s*AutoCloseWindow true\s*$/m.test(nsh));

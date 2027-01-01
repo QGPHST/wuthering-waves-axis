@@ -504,6 +504,70 @@ Function FedExistingAncestor
     StrCpy $fedAncestor "$PROFILE"
 FunctionEnd
 
+; Reject ambiguous or redirected path components before touching the destination.
+; This is a read-only preflight, not an ACL/identity guarantee: a protected
+; installation root and protected upgrade execution are separate requirements.
+Function FedCheckPathChain
+  StrCpy $fedPathValid "0"
+  ClearErrors
+  GetFullPathName $0 $fedNormPath
+  IfErrors fed_pc_invalid
+  StrCmp $0 $fedNormPath 0 fed_pc_invalid
+  System::Call 'kernel32::GetDriveTypeW(w "$fedDrive:\") i.r1'
+  ${If} $1 != 3 ; DRIVE_FIXED
+    Goto fed_pc_invalid
+  ${EndIf}
+  fed_pc_next:
+    StrLen $2 $0
+    ${If} $2 > 3
+      StrCpy $3 $0 1 -1
+      ${If} $3 == "."
+      ${OrIf} $3 == " "
+        Goto fed_pc_invalid
+      ${EndIf}
+    ${EndIf}
+    System::Call 'kernel32::GetFileAttributesW(w r0) i.r1 ?e'
+    Pop $3
+    ${If} $1 == -1
+      ; Only missing nodes are permitted. Access denied or another error is not
+      ; evidence of an absent, safe destination.
+      ${If} $3 != 2
+      ${AndIf} $3 != 3
+        Goto fed_pc_invalid
+      ${EndIf}
+      ${If} $2 <= 3
+        Goto fed_pc_invalid
+      ${EndIf}
+    ${Else}
+      IntOp $3 $1 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+      ${If} $3 != 0
+        Goto fed_pc_invalid
+      ${EndIf}
+      IntOp $3 $1 & 0x10 ; FILE_ATTRIBUTE_DIRECTORY
+      ${If} $3 == 0
+        Goto fed_pc_invalid
+      ${EndIf}
+    ${EndIf}
+    ${If} $2 <= 3
+      StrCpy $fedPathValid "1"
+      Return
+    ${EndIf}
+  fed_pc_parent:
+    StrCpy $0 $0 -1
+    StrLen $2 $0
+    ${If} $2 <= 3
+      Goto fed_pc_next
+    ${EndIf}
+    StrCpy $3 $0 1 -1
+    ${If} $3 != "\"
+      Goto fed_pc_parent
+    ${EndIf}
+    StrCpy $0 $0 -1
+    Goto fed_pc_next
+  fed_pc_invalid:
+    !insertmacro FED_TEXT $fedPathError "安装路径或父目录无法安全确认：请选择本机固定磁盘上无重解析点的目录（例如 Program Files 下的目录）。" "Cannot validate the installation path or its ancestors. Choose a directory on a local fixed disk with no reparse points, for example under Program Files."
+FunctionEnd
+
 ; 权限检测：在最近的已存在目录内创建并删除临时目录
 ; 输入 $fedNormPath；成功设置 $fedPathValid=1，失败写入 $fedPathError
 Function FedCheckWritable
@@ -665,6 +729,10 @@ Function FedNormalizePath
   fed_np_has_app:
   StrCpy $fedNormPath $0
   ${If} $fedFullCheck == "1"
+    Call FedCheckPathChain
+    ${If} $fedPathValid != "1"
+      Return
+    ${EndIf}
     IfFileExists "$fedNormPath\*.*" fed_np_target_dir 0
     IfFileExists "$fedNormPath" fed_np_target_file 0
     Goto fed_np_check_write

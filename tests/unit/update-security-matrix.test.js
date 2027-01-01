@@ -318,13 +318,13 @@ async function main() {
       env.engine.snapshot().state === 'downloaded' && env.verifyCalls.length === 1 &&
       env.verifyCalls[0].filePath === filePath);
     const installResult = await env.engine.install();
-    check('安装前再次校验同一文件并调用模拟安装接口恰一次',
+    check('下载及安装准备前后均校验同一路径并调用模拟安装接口恰一次',
       installResult.ok === true && env.updater.quitCalls.length === 1 &&
-      env.verifyCalls.length === 2 && env.verifyCalls[1].filePath === filePath &&
+      env.verifyCalls.length === 3 && env.verifyCalls[1].filePath === filePath && env.verifyCalls[2].filePath === filePath &&
       env.engine.snapshot().state === 'installing', JSON.stringify(installResult));
     eq('模拟安装参数为静默并强制重启', env.updater.quitCalls[0], [true, true]);
-    check('校验对象与实际交接对象一致（下载返回路径 = 安装前复核路径）',
-      env.verifyCalls[0].filePath === env.verifyCalls[1].filePath && env.verifyCalls[1].filePath === filePath);
+    check('三次摘要校验使用相同路径及清单摘要（不证明启动身份）',
+      env.verifyCalls.every(call => call.filePath === filePath && call.expected === sha512Of(contentFor('1.2.0'))));
     check('安装阶段冻结存档写入且不发送 resume',
       life.state.frozenBackend === true && life.state.frozenSettings === true &&
       !life.sent.some(item => item.channel === 'update:resume'));
@@ -455,6 +455,31 @@ async function main() {
     const result = await env.engine.install();
     check('安装前缓存丢失时阻止安装', result.ok === false && result.errorCode === 'integrity' &&
       env.updater.quitCalls.length === 0);
+  }
+
+  {
+    const filePath = writeSetupFile('1.2.0');
+    let recovered = false;
+    const env = createEnv({
+      verifyManifest: verifyWithSynthetic,
+      prepareInstall: async () => {
+        fs.writeFileSync(filePath, Buffer.from('replaced during preparation'));
+        return { ok: true };
+      },
+      onInstallError: () => { recovered = true; }
+    });
+    env.updater.nextCheck = { isUpdateAvailable: true, updateInfo: signedInfo('1.2.0') };
+    env.updater.nextDownload = async () => [filePath];
+    await env.engine.check();
+    await env.engine.download();
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const result = await env.engine.install();
+    check('安装准备期间内容变化时拒绝安装并通知恢复，不删除路径',
+      result.ok === false && result.errorCode === 'integrity' &&
+      env.verifyCalls.length === 3 && env.updater.quitCalls.length === 0 &&
+      env.engine.snapshot().state === 'error' && env.engine.snapshot().canInstall === false &&
+      recovered && env.installErrors.length === 1 &&
+      env.installErrors[0].errorCode === 'integrity' && !env.removed.includes(filePath));
   }
 
   /* ============================================================

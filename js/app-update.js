@@ -16,7 +16,7 @@ const AppUpdate = (function () {
   const ERR_TEXT = {
     network: '网络异常，无法连接更新源。请检查网络后重试，或前往 GitHub Releases 手动下载。',
     manifest: '更新信息校验失败，未执行下载或安装。请重新检查更新，或前往 GitHub Releases 手动下载。',
-    integrity: '更新文件完整性校验失败，已丢弃下载内容。请重新检查更新。',
+    integrity: '更新文件完整性校验失败，本次下载不可用于安装。请重新检查更新。',
     unsupported: '当前环境不支持应用内更新，请前往 GitHub Releases 手动下载。',
     busy: '当前有操作正在进行，请结束跟练或录制后再试。',
     save: '保存当前草稿和队伍轴失败，未进行安装。请先手动保存并确认磁盘可写后重试。',

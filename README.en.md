@@ -305,6 +305,8 @@ npm run dist:source  # source archive → dist/WWAxis-1.1.0-source.zip
 
 **Startup permissions**　Any permission prompt for the installer itself is separate. The installed editor and portable edition request privileges for the whole app, not a separate elevated helper. Windows 10 is outside this version's validation scope.
 
+This local remediation candidate adds an interactive installation-path preflight (local fixed drive, normalization, and ancestor reparse-point rejection), and rechecks the downloaded update digest and candidate association after installation preparation and backup. These checks do not establish protected installation ACLs or continuous execution identity. Installation-tree, portable-extraction and update-execution trust boundaries remain unresolved; this is not a release. Existing data locations and manual portable updates remain unchanged. If the installer cannot validate the path, choose a trusted local directory, such as under Program Files; do not bypass the rejection.
+
 > The repository does not include `node_modules` or `dist`; build the installers locally. If Electron downloads fail behind a slow network, set `ELECTRON_MIRROR` and `ELECTRON_BUILDER_BINARIES_MIRROR` to a mirror and retry.
 
 ---

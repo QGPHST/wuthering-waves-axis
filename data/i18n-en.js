@@ -1035,7 +1035,7 @@ const I18N_EN_UI = {
   "准备更新未通过，未进行安装。": "Update preparation failed; nothing was installed.",
   "网络异常，无法连接更新源。请检查网络后重试，或前往 GitHub Releases 手动下载。": "Network error: cannot reach the update source. Check your connection and try again, or download manually from GitHub Releases.",
   "更新信息校验失败，未执行下载或安装。请重新检查更新，或前往 GitHub Releases 手动下载。": "Update metadata validation failed; nothing was downloaded or installed. Check for updates again, or download manually from GitHub Releases.",
-  "更新文件完整性校验失败，已丢弃下载内容。请重新检查更新。": "The downloaded file failed integrity verification and was discarded. Check for updates again.",
+  "更新文件完整性校验失败，本次下载不可用于安装。请重新检查更新。": "The downloaded file failed integrity verification and cannot be used for installation. Check for updates again.",
   "当前环境不支持应用内更新，请前往 GitHub Releases 手动下载。": "In-app updates are not supported in this environment. Download manually from GitHub Releases.",
   "当前有操作正在进行，请结束跟练或录制后再试。": "Another operation is in progress. Finish practice or recording and try again.",
   "保存当前草稿和队伍轴失败，未进行安装。请先手动保存并确认磁盘可写后重试。": "Saving your draft and team axes failed, so nothing was installed. Save manually, confirm the disk is writable, and try again.",

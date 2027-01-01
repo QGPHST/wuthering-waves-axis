@@ -159,13 +159,41 @@ function createInstaller(ctx) {
       ctx.emit();
       return { ok: false, errorCode: ctx.errorCode, error: ctx.error };
     }
-    if (!ctx.candidate || ctx.candidate !== locked || ctx.candidate.verified !== true) {
-      ctx.installTask = null;
-      ctx.state = 'downloaded';
-      ctx.errorCode = 'manifest';
-      ctx.error = '更新候选已变化，请重新检查更新';
+    // 备份可能耗时。复核候选、缓存路径和签名清单中的摘要，
+    // 只能缩短路径式启动的风险窗口，不能代替受保护的执行交接。
+    function rejectLate(code, message) {
+      ctx.installTask = ctx.downloadedPath = ctx.candidate = ctx.info = null;
+      ctx.state = 'error';
+      ctx.errorCode = code;
+      ctx.error = message;
       ctx.emit();
-      return { ok: false, errorCode: 'manifest', error: ctx.error };
+      notifyInstallError({ errorCode: code, error: message, version: locked.version });
+      return { ok: false, errorCode: code, error: message };
+    }
+
+    function checkAssociation() {
+      if (ctx.downloadedPath !== file) {
+        return rejectLate('integrity', '更新缓存路径已变化，请重新检查更新');
+      }
+      if (!ctx.candidate || ctx.candidate !== locked || ctx.candidate.verified !== true) {
+        return rejectLate('manifest', '更新候选已变化，请重新检查更新');
+      }
+      return null;
+    }
+
+    let associationError = checkAssociation();
+    if (associationError) return associationError;
+    let verifiedAfterPrepare = false;
+    try {
+      verifiedAfterPrepare = !!file && await ctx.verifyDownloadedFile(file, locked.sha512) === true;
+    } catch (err) { /* 缓存不可读时拒绝安装 */ }
+    if (ctx.installTask !== task || ctx.state !== 'preparing') {
+      return { ok: false, errorCode: 'busy', error: '安装状态已变化' };
+    }
+    associationError = checkAssociation();
+    if (associationError) return associationError;
+    if (!verifiedAfterPrepare) {
+      return rejectLate('integrity', '安装准备期间更新文件完整性校验失败，请重新检查更新');
     }
 
     ctx.state = 'installing';
