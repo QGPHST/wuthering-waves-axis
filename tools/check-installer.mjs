@@ -74,6 +74,20 @@ check('保留 Windows 版本资源和品牌图标', pkg.build?.win?.signAndEditE
 check('dist 由受控 x64 便携入口构建', pkg.scripts?.dist === 'node tools/trusted-windows-build.cjs --portable', pkg.scripts?.dist);
 check('dist:setup 由受控 x64 安装入口构建', pkg.scripts?.['dist:setup'] === 'node tools/trusted-windows-build.cjs --setup', pkg.scripts?.['dist:setup']);
 const trustedBuild = read('tools/trusted-windows-build.cjs');
+check('G3 工具清点使用准确的 runner/VS 实例与组件/默认 MSVC/SDK，并严格核对实际路径、版本及 SHA256',
+  ['win25-vs2026','20261213.340.1','18.13.12503.80','18.13.12501.278','14.52.37025','10.0.26100.0',
+    '19.52.37032.0','14.52.37032.0','10.0.26100.9457',
+    'd8c46a127d398eba987caecda686ec54f8563774535d364a784aaffac7daadee',
+    '5aaf9365fabd86eb2a7f3fccd85c835e1453c462a93d44270058ba583414c276',
+    '9e2ee68da28b3318f50a9f1008d64567a9b402bda384a007a9b71a3f16bd011b'].every(v => trustedBuild.includes(v)) &&
+  trustedBuild.includes("process.env.ImageOS !== reviewedToolchain.image") &&
+  trustedBuild.includes("process.env.ImageVersion !== reviewedToolchain.imageVersion") &&
+  trustedBuild.includes("'-latest',...criteria,'-include','packages'") &&
+  trustedBuild.includes('componentVersions[0] !== reviewedToolchain.componentVersion') &&
+  trustedBuild.includes('msvc !== reviewedToolchain.msvc') &&
+  trustedBuild.includes('norm(exe) !== norm(path.join(base,expected.relative))') &&
+  trustedBuild.includes('fileVersion !== expected.version || digest !== expected.sha256'));
+
 const imageRoles = new Map([
   ['installer', 'requireAdministrator'], ['portable', 'requireAdministrator'],
   ['installed-dispatch', 'requireAdministrator'], ['installed-launch', 'requireAdministrator'],

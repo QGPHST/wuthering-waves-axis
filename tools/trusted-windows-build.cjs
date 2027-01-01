@@ -22,7 +22,7 @@ for (const [name, version] of [['app-builder-lib','26.18.1'], ['electron-builder
   if (require(path.join(modules, name, 'package.json')).version !== version) throw Error('Unexpected locked package: ' + name);
 }
 // Keep builds blocked while approval only covers independent administrator actions.
-// Elevated external requests and the exact MSVC patch remain unverified.
+// Elevated external requests remain unverified; G3 inventory does not clear G2.
 const neededFuses = {runAsNode:false, enableNodeOptionsEnvironmentVariable:false,
   enableNodeCliInspectArguments:false, enableEmbeddedAsarIntegrityValidation:true, onlyLoadAppFromAsar:true};
 for (const [name,value] of Object.entries(neededFuses)) {
@@ -31,7 +31,7 @@ for (const [name,value] of Object.entries(neededFuses)) {
 if (pkg.build?.win?.requestedExecutionLevel !== 'asInvoker' || pkg.build.win.signAndEditExecutable === false)
   throw Error('Internal Electron must inherit the launcher token');
 const admissionReviewed = false;
-if (!admissionReviewed) throw Error('Local only: externally supplied elevation requests and MSVC patch not cleared');
+if (!admissionReviewed) throw Error('Local only: externally supplied elevation requests not cleared');
 const wantSetup = args[0] !== '--portable';
 const wantPortable = args[0] !== '--setup';
 for (const p of [unpacked, ...(wantSetup ? [setup, setup + '.blockmap', latest] : []), ...(wantPortable ? [portable] : [])]) {
@@ -48,15 +48,51 @@ function capture(exe, argv, options = {}) {
   if (r.error || r.status !== 0) throw Error('Toolchain identification failed: ' + path.basename(exe));
   return r.stdout;
 }
+// G3 recorded from one independently authorized, read-only Windows inventory:
+// run 53120731774 / job 164495161462. These are installed tool-file identities,
+// not a VC Redistributable/runtime version. No fallback to newer tools.
+const reviewedToolchain = Object.freeze({
+  image: 'win25-vs2026',
+  imageVersion: '20261213.340.1',
+  vsVersion: '18.13.12503.80',
+  component: 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
+  componentVersion: '18.13.12501.278',
+  msvc: '14.52.37025',
+  sdk: '10.0.26100.0',
+  tools: Object.freeze({
+    cl: Object.freeze({ relative: 'VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/cl.exe', version: '19.52.37032.0', sha256: 'd8c46a127d398eba987caecda686ec54f8563774535d364a784aaffac7daadee' }),
+    link: Object.freeze({ relative: 'VC/Tools/MSVC/14.52.37025/bin/Hostx64/x64/link.exe', version: '14.52.37032.0', sha256: '5aaf9365fabd86eb2a7f3fccd85c835e1453c462a93d44270058ba583414c276' }),
+    rc: Object.freeze({ relative: 'bin/10.0.26100.0/x64/rc.exe', version: '10.0.26100.9457', sha256: '9e2ee68da28b3318f50a9f1008d64567a9b402bda384a007a9b71a3f16bd011b' })
+  })
+});
+if (process.env.ImageOS !== reviewedToolchain.image || process.env.ImageVersion !== reviewedToolchain.imageVersion)
+  throw Error('Unreviewed Windows runner image');
 const vswhere = String.raw`C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe`;
-const installation = capture(vswhere, ['-latest','-version','[18.0,19.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationPath']).trim();
-const version = capture(vswhere, ['-latest','-version','[18.0,19.0)','-products','*','-requires','Microsoft.VisualStudio.Component.VC.Tools.x86.x64','-property','installationVersion']).trim();
-if (!installation || !/^\d+(?:\.\d+)+$/.test(version)) throw Error('No VS MSVC installation');
-// Pin the VS distribution and its default x64 component, not the redistributable version.
-const sdk = '10.0.26100.0';
-if (version !== '18.13.12503.80') throw Error('Unreviewed VS distribution: ' + version);
+const criteria = ['-version','[18.0,19.0)','-products','*','-requires',reviewedToolchain.component];
+function readVsInstances(args) {
+  const raw = capture(vswhere,[...args,'-format','json','-utf8']).replace(/^\uFEFF/,'').trim();
+  const items = JSON.parse(raw);
+  if (!Array.isArray(items)) throw Error('Unverifiable VS instance inventory');
+  return items;
+}
+const candidates = readVsInstances(criteria);
+const selected = readVsInstances(['-latest',...criteria,'-include','packages']);
+if (selected.length !== 1) throw Error('VS installation selection ambiguous');
+const instance = selected[0];
+if (!instance.instanceId || candidates.filter(v => v.instanceId === instance.instanceId).length !== 1 ||
+    candidates.filter(v => v.installationVersion === instance.installationVersion).length !== 1)
+  throw Error('VS installation selection ambiguous or stale');
+const installation = instance.installationPath;
+const version = instance.installationVersion;
+if (!installation || version !== reviewedToolchain.vsVersion) throw Error('Unreviewed VS distribution');
+const componentVersions = [...new Set((Array.isArray(instance.packages) ? instance.packages : [])
+  .filter(p => p.id === reviewedToolchain.component).map(p => p.version))];
+if (componentVersions.length !== 1 || componentVersions[0] !== reviewedToolchain.componentVersion)
+  throw Error('Unreviewed or ambiguous installed VC x64 component');
+const sdk = reviewedToolchain.sdk;
+const sdkRoot = String.raw`C:\Program Files (x86)\Windows Kits\10`;
 const msvc = fs.readFileSync(path.join(installation,'VC','Auxiliary','Build','Microsoft.VCToolsVersion.default.txt'),'utf8').trim();
-if (!/^14\.\d+\.\d+$/.test(msvc)) throw Error('Invalid VS default toolset');
+if (msvc !== reviewedToolchain.msvc) throw Error('Unreviewed VS default toolset');
 const devCmd = path.join(installation,'Common7','Tools','VsDevCmd.bat');
 if (!fs.existsSync(devCmd)) throw Error('No VsDevCmd');
 const cmd = path.join(process.env.SystemRoot || String.raw`C:\Windows`,'System32','cmd.exe');
@@ -72,24 +108,29 @@ for (const key of Object.keys(env)) if (['CL','_CL_','LINK','_LINK_'].includes(k
 if (!env.VCToolsInstallDir || !env.WindowsSdkDir || !env.WindowsSDKVersion) throw Error('MSVC / Windows SDK environment unavailable');
 const norm = s => path.resolve(s).toLowerCase();
 if (env.VCToolsVersion !== msvc || path.basename(env.WindowsSDKVersion) !== sdk ||
-    norm(env.VCToolsInstallDir) !== norm(path.join(installation,'VC','Tools','MSVC',msvc)))
-  throw Error('Developer environment disagrees with selected toolchain');
+    norm(env.VCToolsInstallDir) !== norm(path.join(installation,'VC','Tools','MSVC',msvc)) ||
+    norm(env.WindowsSdkDir) !== norm(sdkRoot))
+  throw Error('Developer environment disagrees with reviewed toolchain');
 const cl = path.join(env.VCToolsInstallDir,'bin','Hostx64','x64','cl.exe');
-const rc = path.join(env.WindowsSdkDir,'bin',env.WindowsSDKVersion,'x64','rc.exe');
+const rc = path.join(env.WindowsSdkDir, 'bin', env.WindowsSDKVersion, 'x64', 'rc.exe');
 const linker = path.join(path.dirname(cl),'link.exe');
-for (const exe of [cl,linker,rc]) {
-  if (!fs.lstatSync(exe).isFile() || norm(fs.realpathSync.native(exe)) !== norm(exe))
-    throw Error('Unexpected compiler or SDK path');
+for (const [name, exe, base] of [['cl',cl,installation],['link',linker,installation],['rc',rc,sdkRoot]]) {
+  const expected = reviewedToolchain.tools[name];
+  if (norm(exe) !== norm(path.join(base,expected.relative)) ||
+      !fs.lstatSync(exe).isFile() || norm(fs.realpathSync.native(exe)) !== norm(exe))
+    throw Error('Unexpected reviewed tool path: ' + name);
   const digest = crypto.createHash('sha256').update(fs.readFileSync(exe)).digest('hex');
-  // Record actual PE file versions rather than inferring them from the VC runtime.
   const powershell = path.join(path.dirname(cmd),'WindowsPowerShell','v1.0','powershell.exe');
   const fileVersion = capture(powershell,['-NoProfile','-NonInteractive','-Command',
     '$v=[System.Diagnostics.FileVersionInfo]::GetVersionInfo($env:WWAXIS_TOOL_FILE); ' +
     '($v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart) -join "."'],
     { env: { ...process.env, WWAXIS_TOOL_FILE: exe } }).trim();
-  if (!/^[1-9]\d*(?:\.\d+){3}$/.test(fileVersion)) throw Error('Invalid tool file version');
-  console.log('Trusted build tool', exe, fileVersion, digest);
+  if (fileVersion !== expected.version || digest !== expected.sha256)
+    throw Error('Reviewed tool identity drift: ' + name);
+  console.log('Trusted build tool', expected.relative, fileVersion, digest);
 }
+console.log('Reviewed Windows image', reviewedToolchain.image, reviewedToolchain.imageVersion,
+  version, reviewedToolchain.component, componentVersions[0], msvc, sdk);
 const envPath = Object.keys(env).find(key => key.toUpperCase() === 'PATH');
 if (!envPath) throw Error('Developer PATH missing');
 env[envPath] = [path.dirname(cl),path.dirname(rc),env[envPath]].join(';');
