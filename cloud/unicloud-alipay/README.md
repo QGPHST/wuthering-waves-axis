@@ -13,6 +13,8 @@ cloud/unicloud-alipay/
       package.json                            runtime / 内存 / 超时 / URL 化 path / 定时触发器
       lib/
         app.js                                路由、限频、创建/查询、错误映射
+        config.js                             环境变量及默认值
+        router.js                             路由与请求方法判定
         http.js                               集成响应、请求体上限、严格 JSON
         validate.js                           Share v3 紧凑结构校验（与 Worker 版本兼容）
         codes.js                              六位分享码（crypto.randomBytes）
@@ -41,7 +43,7 @@ node cloud/unicloud-alipay/tests/core.test.cjs
 
 ## 部署（HBuilder V 5.39 CLI）
 
-本机 HBuilderX 5.39 在 Windows 10 26H2（build 26300）启动即崩溃，改用官方新版 HBuilder V 5.39；其 CLI 支持 `--provider alipay`。
+下列示例使用支持 `--provider alipay` 的 HBuilder V 5.39 CLI，部署需另有账号授权。
 
 ```bash
 # 1. 打开并导入工程（路径按本机实际情况）
@@ -67,11 +69,11 @@ cli cloud functions --prj unicloud-alipay --provider alipay --initdatabase
 
 ## 运行配置
 
-云函数环境变量（未设置时使用代码默认值）：
+云函数环境变量（除服务端盐外，未设置时使用代码默认值）：
 
 | 变量 | 默认 | 说明 |
 | --- | --- | --- |
-| `RATE_SALT` | 优先云端环境变量，缺省读取受保护配置行 | 当前使用 32 字节随机值的十六进制表示。缺失时拒绝服务，不回退开发盐。 |
+| `RATE_SALT` | 优先云端环境变量，缺省读取受保护配置行 | 为服务配置专用随机盐。两处均未配置时拒绝服务，不回退开发盐。 |
 | `SHARE_TTL_DAYS` | 30 | 分享有效期 |
 | `RETENTION_DAYS` | 90 | 过期空码保留天数 |
 | `WINDOW_SEC` | 60 | 限频窗口 |

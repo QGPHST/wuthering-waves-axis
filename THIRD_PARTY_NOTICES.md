@@ -32,6 +32,7 @@
 | @eslint/js | 10.0.1 | MIT |
 | globals | 17.15.0 | MIT |
 | c8 | 12.0.0 | ISC |
+| node-gyp | 12.4.0 | MIT |
 
 ## 3. 字体
 

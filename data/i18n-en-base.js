@@ -7,6 +7,13 @@
  * ============================================================ */
 
 const I18N_EN_BASE = {
+    "Windows 11 x64 桌面版启动时，整个编辑器会请求管理员权限，安全计时也不例外。若 Windows 显示授权提示，先确认来源；拒绝即取消此次启动。": "The Windows 11 x64 desktop app requests administrator privileges for the entire editor, even in timer mode. If Windows prompts you, check the source first. Declining cancels this launch.",
+    "兼容模式核对鸣潮进程身份、权限和前台窗口，只识别绑定输入，不读取游戏内存、不注入、不模拟键鼠。": "Compatibility mode checks the game's process identity, privileges and foreground window. It recognizes only bound inputs; it does not read game memory, inject into the game or simulate input.",
+    "角色数据、机制与技能图标保存在本地。鸣潮兼容模式会核对游戏进程身份、权限和前台窗口，不读取游戏内存，也不替玩家操作。": "Character data, mechanics and skill icons are stored locally. Game compatibility mode checks the game's process identity, privileges and foreground window. It does not read game memory or play for you.",
+    "首次下载请认准 QGPHST/wuthering-waves-axis 的 GitHub Releases。此版本未做商业代码签名，Windows 可能显示未知发布者。应用内正式更新另行核验更新签名和安装包摘要；检查更新不会自动下载或安装。": "For the first download, use GitHub Releases for QGPHST/wuthering-waves-axis. This version has no commercial code signature, so Windows may show an unknown publisher. In-app stable updates verify the update signature and installer digest separately. Checking does not download or install anything automatically.",
+    "鸣潮兼容跟练（与录制开关独立）": "Wuthering Waves practice compatibility (separate from recording)",
+    "鸣潮兼容录制（与跟练开关独立；只在游戏前台识别绑定键鼠）": "Wuthering Waves recording compatibility (separate from practice; recognizes bound keyboard and mouse input only while the game is in focus)",
+    "游戏权限高于录制程序；当前版本没有可用的受信任录制辅助程序。请保存工作，完全退出 WWAxis 后从可信位置重新启动，并按 Windows 提示授权。": "The game has higher privileges. No trusted capture helper is available in this version. Save your work, fully exit WWAxis and restart it from a trusted location. If Windows prompts you, review the request.",
     '✓ 手柄已恢复 · 继续播放': '✓ Gamepad reconnected · Resumed',
     '手柄已断开，请重新连接后继续': 'Gamepad disconnected. Reconnect it, then resume.',
     '手柄不可用，请重新检测或切换到键鼠': 'Gamepad unavailable. Rescan or switch to keyboard & mouse.',
@@ -579,7 +586,7 @@ const I18N_EN_BASE = {
     '请切回鸣潮，继续兼容键鼠跟练。': 'Switch back to Wuthering Waves to continue keyboard and mouse practice.',
     '兼容键鼠已就绪，只读取绑定操作，不操作游戏。': 'Keyboard and mouse input is ready. It reads bindings only and does not control the game.',
     '尚未收到绑定的键鼠操作，请检查键位。': 'No bound keyboard or mouse input yet. Check your bindings.',
-    '兼容键鼠未启动。请以普通权限启动游戏，或使用跟练预览。': 'Keyboard and mouse compatibility did not start. Run the game without elevation or use practice preview.',
+    '兼容键鼠未启动。请完全退出 WWAxis 后重新启动并确认 Windows 授权，或使用跟练预览。': 'Keyboard and mouse compatibility did not start. Fully exit WWAxis, restart it and approve the Windows prompt, or use practice preview.',
     '无法确认鸣潮，请确认游戏已启动，停止后重试。': 'Could not identify Wuthering Waves. Make sure it is running, then stop and retry.',
     '此环境不支持兼容键鼠，可使用普通跟练或跟练预览。': 'Compatible keyboard and mouse input is unsupported. Use standard practice or practice preview.',
     '兼容键鼠读取失败，请停止后重试。': 'Could not read compatible keyboard and mouse input. Stop and retry.',

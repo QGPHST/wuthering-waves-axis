@@ -34,7 +34,7 @@ const OverlayRecordPermission = (function () {
         if (next.authorizing) notice = '正在等待系统授权';
         else if (!notice && status === 'needsElevation' && !next.authorized) {
           notice = next.permission.canAuthorize ? '游戏权限高于录制程序，授权后 Windows 可能请求管理员同意' :
-            (next.permission.helperNotice || '游戏权限高于录制程序；当前版本没有可用的受信任录制辅助程序');
+            (next.permission.helperNotice || '游戏权限高于录制程序；当前版本没有可用的受信任录制辅助程序。请保存工作，完全退出 WWAxis 后从可信位置重新启动，并按 Windows 提示授权。');
         } else if (!notice && status === 'unknown') {
           notice = '无法确认鸣潮进程权限，请确认游戏已启动并复查，或返回选择普通监听';
         } else if (!notice && status === 'unsupported') {

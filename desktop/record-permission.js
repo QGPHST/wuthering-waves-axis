@@ -111,7 +111,7 @@ function createRecordPermission({ broker, Windows, recordOptions, getCurrent, ge
       if (approvalValid(session)) return '';
       if (permission.canAuthorize && session.authorizationIssue) return session.authorizationIssue;
       return permission.canAuthorize ? '游戏权限高于录制程序，授权后 Windows 可能请求管理员同意' :
-        (permission.helperNotice || '游戏权限高于录制程序；当前版本没有可用的受信任录制辅助程序');
+        (permission.helperNotice || '游戏权限高于录制程序；当前版本没有可用的受信任录制辅助程序。请保存工作，完全退出 WWAxis 后从可信位置重新启动，并按 Windows 提示授权。');
     }
     return '';
   }

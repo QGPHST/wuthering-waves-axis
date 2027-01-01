@@ -190,7 +190,7 @@ function createRuntimeController({ Settings, Windows, sendToOverlay, service, in
       compatibility = { state: next, reason };
       sendToOverlay('axis:monitor', inputFollowStatus());
       const message = ({
-        needsElevation: '游戏权限高于当前应用。键鼠跟练未开始；可返回设置使用普通跟练，或让游戏以普通权限启动。',
+        needsElevation: '游戏权限高于当前应用。键鼠跟练未开始。请完全退出 WWAxis 后重新启动并确认 Windows 授权。',
         unknown: '无法确认鸣潮的权限。键鼠跟练未开始，请确认游戏已启动后重试。',
         unsupported: '当前环境无法使用鸣潮兼容跟练。可返回设置使用普通跟练。',
         backendError: '鸣潮兼容跟练未能读取键鼠输入。请停止后重试，或切回普通跟练。',

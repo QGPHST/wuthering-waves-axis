@@ -41,8 +41,8 @@ node tests/release-examples/verify.cjs
 node tools/build-release-examples.cjs
 ```
 
-当前校验结果：**344 / 344 项通过**。
+历史示例校验记录：**344 / 344 项通过**（仅示例校验，不代表应用或本次发行构建通过）。
 
 ## 在哪里找到示例
 
-安装版附带的示例位于安装目录下的 `resources/examples/1.1.0/`。便携版用户可从源码包的 `examples/release/1.1.0/` 提取同一组文件。导入前请先保存当前排轴。
+安装版附带的示例位于安装目录下的 `resources/examples/1.1.0/`。便携版的构建资源包括同一组文件；如需取得可单独导入的文件，从源码包的 `examples/release/1.1.0/` 提取即可，不必寻找便携运行时的临时解包目录。导入前请先保存当前排轴。

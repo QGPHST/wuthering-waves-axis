@@ -54,10 +54,12 @@ const filesGlob = pkg.build?.files ?? [];
 // ---------- 1. package.json 入口 ----------
 check('普通便携版/安装版不携带编译检查 helper', !filesGlob.some(g => /native|recording-helper/i.test(g)) &&
   !(pkg.build?.extraResources ?? []).some(g => /native\/recording-helper|recording-helper/i.test(JSON.stringify(g))));
-check('普通发行不会启用录制提权', /enabled:\s*false/.test(read('desktop/recording-helper-transport.js')));
+check('不启用独立录制提权辅助程序', /enabled:\s*false/.test(read('desktop/recording-helper-transport.js')));
 check('普通原生构建不含发行身份 pin', ['ParentExeSha256','ParentAsarSha256','GameExeSha256'].every(name =>
   read('native/recording-helper/Program.cs').includes(name + ' = "";')));
-check('普通 Electron 不要求管理员权限', !['requireAdministrator','highestAvailable'].includes(pkg.build?.win?.requestedExecutionLevel));
+check('Windows 主程序显式请求管理员权限', pkg.build?.win?.requestedExecutionLevel === 'requireAdministrator');
+check('保留主程序清单资源编辑', pkg.build?.win?.signAndEditExecutable !== false);
+check('便携版外壳显式请求管理员权限', pkg.build?.portable?.requestExecutionLevel === 'admin');
 
 const lock = JSON.parse(read('package-lock.json'));
 check('稳定版号与锁文件一致', /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pkg.version) &&

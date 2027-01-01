@@ -45,9 +45,31 @@ function decodeRegistryValue(output, valueName, exeDir) {
   return normalizeWinPath(local) === exeDir ? local : utf8;
 }
 
+// Do not search a caller-controlled working directory or PATH for an elevated command.
+// The code runs only for the Windows installer; an unavailable system directory
+// leaves the installation unconfirmed rather than falling back to a bare executable name.
+let trustedRegExe = '';
+function systemRegExe() {
+  if (trustedRegExe) return trustedRegExe;
+  const { loadKoffi } = require('../gamepad/native');
+  const ffi = loadKoffi();
+  if (!ffi.ok) return '';
+  const readDir = ffi.koffi.load('kernel32.dll').func('uint32_t GetSystemDirectoryW(void *, uint32_t)');
+  const buffer = Buffer.alloc(32768 * 2);
+  const count = readDir(buffer, buffer.length / 2);
+  if (!count || count >= buffer.length / 2) return '';
+  const dir = buffer.toString('utf16le', 0, count * 2);
+  if (!path.win32.isAbsolute(dir)) return '';
+  trustedRegExe = path.win32.join(dir, 'reg.exe');
+  return trustedRegExe;
+}
+
 function readRegistryValue(keyPath, valueName, exeDir) {
   try {
-    const output = execFileSync('reg', ['query', keyPath, '/v', valueName], {
+    const regExe = systemRegExe();
+    if (!regExe) return '';
+    const output = execFileSync(regExe, ['query', keyPath, '/v', valueName], {
+      cwd: path.win32.dirname(regExe),
       encoding: 'buffer',
       windowsHide: true,
       timeout: 3000,

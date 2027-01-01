@@ -189,6 +189,7 @@
       }
     ],
     "win": {
+      "requestedExecutionLevel": "requireAdministrator",
       "icon": "assets/brand/icon.ico",
       "signExecutable": false,
       "target": [
@@ -201,6 +202,7 @@
       ]
     },
     "portable": {
+      "requestExecutionLevel": "admin",
       "artifactName": "WWAxis-${version}-portable.exe"
     },
     "nsis": {

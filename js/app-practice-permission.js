@@ -8,7 +8,7 @@ const AppPracticePermission = (function () {
     waitingFocus: '请切回鸣潮，继续兼容键鼠跟练。',
     ready: '兼容键鼠已就绪，只读取绑定操作，不操作游戏。',
     noEvents: '尚未收到绑定的键鼠操作，请检查键位。',
-    needsElevation: '兼容键鼠未启动。请以普通权限启动游戏，或使用跟练预览。',
+    needsElevation: '兼容键鼠未启动。请完全退出 WWAxis 后重新启动并确认 Windows 授权，或使用跟练预览。',
     unknown: '无法确认鸣潮，请确认游戏已启动，停止后重试。',
     unsupported: '此环境不支持兼容键鼠，可使用普通跟练或跟练预览。',
     backendError: '兼容键鼠读取失败，请停止后重试。',

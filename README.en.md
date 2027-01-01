@@ -2,7 +2,13 @@
 
 > **WWAxis** is a rotation planner for **Wuthering Waves**: a zero-runtime-dependency frontend, an optional local backend and an Electron desktop overlay that turns a team rotation into a visible timeline.
 >
-> **WWAxis 1.1.0 release candidate for Windows x64.** Get published builds from [GitHub Releases](https://github.com/QGPHST/wuthering-waves-axis/releases).
+> **WWAxis 1.1.0 release candidate for Windows 11 x64.** Find published files on [GitHub Releases](https://github.com/QGPHST/wuthering-waves-axis/releases). Unpublished candidates are not available there.
+
+**Download and get started**
+
+1. Choose the installer for everyday use, portable if you do not want to install, or the source archive to review or build the code. Download only from the repository above. Check the source and installer SHA-256 before running it. Do not run files from an unknown source, modified files, or an executable in a folder that an untrusted user can change.
+2. The installed app and portable edition request Windows administrator privileges for the whole editor, even in Safe timer mode. Windows may prompt for consent or show “Unknown publisher” because the app is not commercially code-signed. Declining cancels startup without an automatic retry. Leave security protections enabled.
+3. Open **Edit axis**, choose a team and plan a startup and a loop, or generate a suggested rotation (Beta). Try **Practice preview**, then open the overlay. F7 starts or pauses, F6 locks, and F5 temporarily hides it. You can rebind all three.
 
 **Jump to**　[Workspace](#2-the-new-rotation-workspace) · [Lanes](#3-three-character-lanes-and-timeline) · [Skill variants](#4-skill-variants-and-in-place-icon-replacement) · [Overlay](#7-three-overlay-layouts) · [Gamepad](#8-xbox-and-playstation-gamepad-support) · [Skydive](#skydive-battle-plan-experimental) · [Sharing](#9-six-character-cloud-codes-and-offline-sharing) · [Install](#12-installed-portable-and-source-builds) · [FAQ](#13-faq) · [Development](#15-development-and-testing) · [User guide (Chinese)](guide/index.html)
 
@@ -45,8 +51,7 @@ WWAxis helps you plan a Wuthering Waves team rotation. Each plan is split into a
 - **Search and warnings**　Search across both segments by character, action, key, hint or note. Warnings jump to the matching segment and original step index.
 - **Practice preview**　**Practice preview** in the top bar plays the current segment using step durations. Space pauses or resumes; Esc ends and restores the previous edit position. Preview does not modify the draft and does not capture player input.
 - **Recording**　Select an input source in the desktop toolbar and choose **Record actions**. Use the configured gamepad buttons or keyboard and mouse. Click **Stop and generate axis** to finish, or press F9 when keyboard monitoring is available. You can split the result into startup and loop segments at any step.
-  - **Still at 0 steps in the game?** On Windows, enable **Game compatibility mode** in **Record actions**, adjust the overlay and click **Start recording**. Switch back to Wuthering Waves and wait for **Game focused**. This mode checks bound keys, mouse buttons and F9 only while the game has focus. When outside the game, use the overlay to stop.
-  - **Permission limits** Both public 1.1.0 builds disable elevated recording and practice. Game compatibility mode cannot start keyboard or mouse capture when the game has higher privileges. Use normal game privileges where supported or try practice preview. Avoid running the editor as administrator.
+  - **Still at 0 steps in the game?** On Windows, enable **Wuthering Waves recording compatibility** in **Record actions**, adjust the overlay and click **Start recording**. Switch back to Wuthering Waves and wait for **Game focused**. This mode checks bound keys, mouse buttons and F9 only while the game has focus. When outside the game, use the overlay to stop.
 - **User guide**　Open the book icon in the editor toolbar to search the guide and expand or collapse subsections. The built-in user guide is currently available in Simplified Chinese. The About page also links to the [creator’s Bilibili profile](https://space.bilibili.com/442026030) for optional follows and tips.
 
 Expand **Rotation report** above the lanes to see the character order and score breakdown. Here Zhezhi opens and switches to Carlotta. The startup and loop each take an estimated 29.9 seconds.
@@ -169,8 +174,10 @@ The overlay switches between **Full**, **Focus** and **Compact** layouts from th
 
 - **Playback**　A 3-2-1 countdown, then the startup axis once, then the loop axis seamlessly. The loop restarts at step 1 immediately after its last step.
 - **Lock and click-through**　Unlock to drag the window, resize proportionally from an edge, or adjust opacity, pointer position and scale in the **Adjust** panel. Locking hides persistent controls and enables click-through; hovering for one second reveals the unlock button at the top center. Everything outside the rounded corners is fully transparent.
+- **Background opacity**　The default is 35%. A saved preference takes precedence, including 0% and 25%.
 - **Hotkeys**　Start / pause, lock / unlock and temporary hide default to F7 / F6 / F5. Rebind them to F1–F24 or a Ctrl / Alt / Shift combination, or clear a binding to disable it. Hotkeys are registered only while the overlay is visible.
-- **Two advance modes**　The default **Input** mode listens read-only to E / Q / R / left click / 1-3. **Safe timer** mode advances by step duration and registers no system hook; use it if the native module is missing or you want to avoid input monitoring entirely.
+- **Two ways to advance**　Input mode advances when it reads a bound action. Safe timer advances by step duration and does not start the system-level keyboard or mouse listener for practice. Desktop input sources include keyboard and mouse, gamepad, automatic and mixed.
+- **Wuthering Waves practice compatibility**　If keyboard or mouse practice does not respond in the game, you can turn this option on in Settings. It is separate from **Wuthering Waves recording compatibility** in the recording dialog. Check that the game is recognized and in the foreground, and that the input source and bindings match.
 
 All three layouts show loop step 10, Shorekeeper’s Resonance Skill (E).
 
@@ -205,7 +212,7 @@ On Windows, you can practice with a gamepad and record actions into a rotation. 
 
 - **Bindings**　Choose a single button or a chord with LB, RB, LT or RT as the modifier. Stick directions do not advance steps. The Guide button is reserved for diagnostics. Auto selects the input source at the start of practice. Mixed filters duplicate actions across devices.
 - **Disconnection**　If the controller disconnects during gamepad practice, the overlay pauses at the current step. Reconnect and confirm to resume. If recording cannot start in Gamepad mode, rescan or switch to keyboard and mouse.
-- **Hardware tested**　Basic input and the test panel were verified with an Xbox Wireless Controller over Bluetooth. Physical PlayStation controllers, overlay practice in a game, hot-plugging and recording still need hardware testing. The separate virtual-device suite passed 63 of 63 checks.
+- **What was tested**　An early candidate verified basic Xbox Bluetooth input and the test panel. Virtual-device tests were separate. Physical controllers, mixed input, hot-plugging and controller recording were not retested end to end on the current candidate.
 
 <details>
 <summary>View gamepad settings and bindings (simulated devices)</summary>
@@ -256,9 +263,9 @@ Starting with 1.1.0, installed builds can check for later stable versions under 
 - **Separate confirmations**　After an update is found, choose **Download** or **Later**. When the download finishes, choose **Restart and update** or **Later**. Choosing Later, closing the window, minimizing to the tray or quitting normally never installs the update.
 - **Pre-install protection**　Installed builds pause editing, save the current draft and team axes and verify a local backup before installing. Any failure stops the install and shows the reason.
 - **Install type**　Installed builds update in place. Portable builds only get an official download entry and require manual replacement. Development, browser, extracted or unidentifiable builds never self-install.
-- **Unsigned build**　Windows installers are not code-signed, so SmartScreen may show an “Unknown publisher” warning. SHA-512 verifies file integrity, not publisher identity.
+- **Update signatures do not verify the first download**　The installed app validates update metadata with its built-in Ed25519 public key and checks files after download and before installation. This does not verify a manually downloaded EXE and is separate from Windows code signing.
 
-> Windows VM tests used a local update feed. Updates from GitHub still need a newer published version.
+> The isolated update feed was exercised on an earlier candidate. The public GitHub update path still needs verification with published versions.
 
 ---
 
@@ -267,7 +274,7 @@ Starting with 1.1.0, installed builds can check for later stable versions under 
 - **Axis files**　One `.wwaxis` (JSON, v4) per axis. Importing v1–v3 files migrates them automatically; v4 variables, conditions, anchors, loop flag, loop count, durations and custom bindings are preserved, and a v3-compatible file can still be exported.
 - **Share links**　Protocol v3 carries both segments, axis settings, variables / conditions / loop count and per-step durations; v1 / v2 links remain readable.
 - **Overlay settings**　`overlay-settings.json` uses schema 4 in the app data directory; the app ID and data directory are unchanged from 1.0.3.
-- **Autosave**　Edits are written to the local draft about 300 ms after the last edit, so a refresh or restart does not lose progress. Team switching, merging and import use transactional rollback.
+- **Autosave**　The editor attempts to save a local draft about 300 ms after the last edit. Team switches, merges and imports use transactional rollback. Save important axes explicitly and keep a separate backup.
 - **Axis file folder**　**Axis file manager** can change the local `.wwaxis` folder or restore the default. Saving, importing, deleting and overlay axis switching all follow the new folder; existing files are not migrated automatically.
 - **Backup and recovery**　**Settings → Data → Local save protection** can inspect, verify and restore backups. Recovery overwrites matching files and restarts the app; a custom axis folder requires a second confirmation.
 - **Before upgrading**　Export important axes, quit the app, then back up `%APPDATA%/wuthering-waves-axis/` and any custom axis folder. `.wwteam` stores team compositions only, not axes.
@@ -294,9 +301,9 @@ npm run dist:setup   # installer → dist/WWAxis-1.1.0-setup.exe
 npm run dist:source  # source archive → dist/WWAxis-1.1.0-source.zip
 ```
 
-**Upgrading from 1.0.3**　Export important `.wwaxis` files and back up app data, close the old version and run the 1.1.0 installer over it. Portable users close the old build and replace the EXE manually. Axis file v4, share link v3 and settings schema 4 are unchanged.
+**Backup and upgrade**　Export important axes, quit the old app and back up app data and any custom axis folder. Portable users can replace the EXE after quitting. Axis v4, share links v3 and settings schema 4 are unchanged, but an earlier isolated upgrade exercise does not validate an in-place upgrade from 1.0.3 on this build.
 
-**Verification progress**　A Windows 11 isolated VM running the earlier candidate completed the 1.0.3 → 1.1.0 in-place install, data / character-pack / external-file retention, uninstall and reinstall rollback, and a 1.1.0 → isolated update test build update from an isolated loopback source (download, backup, NSIS install and rollback). **The real GitHub update source, interactive installation, all-user UAC and the fault-injection matrix are still unverified**.
+**Startup permissions**　Any permission prompt for the installer itself is separate. The installed editor and portable edition request privileges for the whole app, not a separate elevated helper. Windows 10 is outside this version's validation scope.
 
 > The repository does not include `node_modules` or `dist`; build the installers locally. If Electron downloads fail behind a slow network, set `ELECTRON_MIRROR` and `ELECTRON_BUILDER_BINARIES_MIRROR` to a mirror and retry.
 
@@ -314,10 +321,10 @@ Codes are normalized to uppercase; after 30 days reads stop. Ask the sender to c
 Legacy local codes only work on the local backend (`server/server.js`) that created them. Use a cloud code, an offline link or a file for cross-device sharing.
 
 **The overlay does not follow my keys.**
-Make sure playback has started and the overlay is visible, then check whether it is in **Input** or **Safe timer** mode and whether the bindings match the game. Default hotkeys are F7 start / pause, F6 lock and F5 temporary hide; rebind or clear them in Settings.
+Make sure playback has started and the overlay is visible. Safe timer follows step duration rather than input. In input mode, check any privilege warning, whether the game is recognized and in the foreground, and whether the device and bindings match. Compatible practice can be enabled independently of compatibility recording.
 
 **Does a gamepad work?**
-Basic input worked on an Xbox Bluetooth controller. Physical PlayStation devices and in-game practice still need testing. Without a gamepad the overlay falls back to keyboard / mouse hints.
+An early candidate verified basic Xbox Bluetooth input. Physical controllers were not retested on the current candidate. Check your bindings in the controller test panel or switch to keyboard and mouse if the device is unavailable.
 
 **Why is the update button unavailable?**
 Download and install are offered only on an installed build with a confirmed install identity and a newer stable version. Portable builds get a manual download entry, and development or unidentifiable builds never self-install.
@@ -336,6 +343,9 @@ Choose a GPU rendering mode under **Settings → Graphics / Performance**. Hardw
 **Will old axes or settings be lost?**
 v1–v3 axis files migrate automatically to v4. When a character pack is missing, slots, steps and switch keys are preserved and reappear when the pack returns. Still export `.wwaxis` files and back up app data before upgrading.
 
+**How do I report a problem?**
+Use [GitHub Issues](https://github.com/QGPHST/wuthering-waves-axis/issues) and include the app version, installed or portable edition, input mode and steps to reproduce. If useful, attach a redacted screenshot or minimal sample axis. Leave out account details, UIDs, raw input logs and private paths.
+
 ---
 
 ## 14. Privacy, security and license
@@ -349,7 +359,7 @@ v1–v3 axis files migrate automatically to v4. When a character pack is missing
 | Checking / downloading updates | Yes, explicit action or enabled startup check | Only official GitHub Releases and their distribution services; local saves are not uploaded |
 | Local backend | Loopback only | Binds `127.0.0.1`, validates Host / Origin and rejects cross-site pages |
 
-**ACE anti-cheat safety**　Wuthering Waves uses ACE. WWAxis only displays an `alwaysOnTop` window and read-only input hints. It does not read game process memory, inject DLLs, hook game APIs, synthesize mouse / keyboard input or open sockets to the game client. Global hooks are registered only while the overlay is visible and playback or recording is active, and are released on pause, stop, hide or exit. **Safe timer** mode registers no system-level listener at all. Any third-party tool may still violate the game's terms; evaluate the risk yourself.
+**Input scope and game rules**　WWAxis displays an always-on-top guide. It does not read game memory, inject DLLs, call internal game APIs or generate input. Practice and recording read input for the current session; compatibility modes check the game target and foreground state. Safe timer does not start the system-level keyboard or mouse listener for input practice. Third-party tools are subject to game rules, and anti-cheat compatibility is not guaranteed. Leave protections enabled.
 
 **License**　Starting with 1.1.0, original code, documentation, self-drawn SVG icons and CSS are covered by the **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**. Earlier releases distributed under MIT retain their original license. Section 2 excludes Anthropic and the parties it defines; redistributions, sublicenses and derivative works remain subject to it. PNG game assets under `assets/` are © **Kuro Games**, are not covered by MITNC-1.0 and are for personal, non-commercial use only; they may not be extracted or redistributed separately. Third-party dependency and Electron / Chromium licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). No font files are bundled.
 
@@ -375,7 +385,7 @@ node tools/release-stats.mjs --log=dist/verify.log      # read-only: recompute s
 
 Suites run under `%TEMP%\wwaxis-tests-v1\` and clean up on exit; failure evidence is archived to `dist/test-failures/`.
 
-### Final 1.1.0 candidate validation (2026-12-29)
+### Early 1.1.0 source validation (2026-12-29)
 
 Baseline commit `973e81a`. The full local `npm.cmd run verify` exited 0 (711 s). The test environment was Windows x64 with Node v22.23.2 and Electron 45.7.0. Performance figures are local samples; they do not represent every device or the live game.
 
@@ -407,7 +417,7 @@ Baseline commit `973e81a`. The full local `npm.cmd run verify` exited 0 (711 s).
 
 **Historical standalone performance and memory (early candidate)**　Median of three 240 Hz runs: 250.5 MB after key-sequence scrolling, 241.8 MB after repeated view switching and 430.7 MB for all processes at the end. Private memory growth for a 200-step timeline edit fell 53.2% and lanes fell 39.2%. Only the final Browser + Tab working set counted toward the memory check. Some targets (≤245 / ≤230 / ≤410 MB) were missed.
 
-**Historical VM and manual acceptance**　A Windows 11 x64 VM (4 vCPU / 4 GB) completed in-place install, data retention, uninstall / reinstall rollback and an isolated-source update. Still pending: real GitHub update source, interactive installation, all-user UAC, fault injection, remaining gamepad checks, in-game practice, physical mouse feel and mixed-DPI multi-monitor checks.
+**Historical VM and manual checks**　An early VM exercise covered in-place installation, data retention, uninstall/reinstall rollback and an isolated update feed. On a later, older candidate the maintainer manually launched as administrator, enabled both compatibility options and reported successful in-game recording and keyboard practice. Neither record verifies the new launch policy. In-place upgrades, physical controllers, long sessions, abnormal saves and public GitHub updates are not fully validated.
 
 ### Layout and documents
 

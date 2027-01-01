@@ -645,7 +645,7 @@
         </label>
         <label class="settings-toggle" id="set-input-game-compatibility-row" hidden>
           <input type="checkbox" id="set-input-game-compatibility">
-          <span>鸣潮兼容跟练</span>
+          <span>鸣潮兼容跟练（与录制开关独立）</span>
         </label>
         <div class="settings-hint" id="set-input-follow-status" role="status">默认开启：只读识别键鼠；关闭后为安全计时模式，按步骤时长自动推进。</div>
         <div class="settings-hint settings-warn">
@@ -839,7 +839,7 @@
           </div>
         </div>
         <div class="update-footnote" id="update-footnote">
-          只从 GitHub 官方仓库 QGPHST/wuthering-waves-axis 获取正式版更新；检查更新不会自动下载或安装。未签名安装包可能触发 Windows 安全提示，请自行确认来源。
+          首次下载请认准 QGPHST/wuthering-waves-axis 的 GitHub Releases。此版本未做商业代码签名，Windows 可能显示未知发布者。应用内正式更新另行核验更新签名和安装包摘要；检查更新不会自动下载或安装。
         </div>
         <div class="star-banner" id="star-banner" hidden>
           <span class="ui-ico star-banner-ico" data-ui="star" aria-hidden="true"></span>
@@ -864,7 +864,7 @@
       </div>
       <div class="about-body">
         <p>一款桌面端鸣潮（Wuthering Waves）排轴辅助工具，把「启动轴 ×1 + 循环轴 ↻」的节奏可视化，配合透明悬浮窗在实战中按步骤提示。</p>
-        <p>角色数据、机制与技能图标均为本地静态资源，程序只做展示与提示，不读取游戏进程。</p>
+        <p>角色数据、机制与技能图标保存在本地。鸣潮兼容模式会核对游戏进程身份、权限和前台窗口，不读取游戏内存，也不替玩家操作。</p>
         <p class="about-note">非官方粉丝工具，与库洛游戏无关联；游戏素材版权归原权利人所有。免责声明见 README，授权范围见 NOTICE 与 THIRD_PARTY_NOTICES.md。</p>
         <ul class="about-list">
           <li>只做窗口展示，不注入游戏、不模拟输入、不注册全局热键。</li>
@@ -1090,7 +1090,7 @@
       <div class="record-note small" id="record-status" hidden></div>
       <label class="record-game-option" hidden>
         <input type="checkbox" id="record-game-input">
-        <span>鸣潮兼容录制（仅在游戏前台读取绑定键鼠，适用于进游戏后仍为 0 步）</span>
+        <span>鸣潮兼容录制（与跟练开关独立；只在游戏前台识别绑定键鼠）</span>
       </label>
       <div class="record-warn">仅使用系统只读输入接口，不注入、不拦截游戏操作。请自行评估 ACE 风险。</div>
       <div class="record-actions">
@@ -1206,7 +1206,8 @@
         <li><b>随时查操作</b>　主页或编辑轴顶栏的书本按钮可打开使用文档和快捷键总表。</li>
       </ol>
       <div class="firstrun-safety">
-        <b>安全模式（默认）</b>：窗口展示 + 只读输入，不读取游戏进程、不注入、不模拟键鼠。<br>
+        Windows 11 x64 桌面版启动时，整个编辑器会请求管理员权限，安全计时也不例外。若 Windows 显示授权提示，先确认来源；拒绝即取消此次启动。<br>
+        兼容模式核对鸣潮进程身份、权限和前台窗口，只识别绑定输入，不读取游戏内存、不注入、不模拟键鼠。<br>
         悬浮窗快捷键只在悬浮窗可见时注册，隐藏或退出应用立即注销。<br>
         键鼠跟随默认开启，可在设置关闭；只读不拦截、不吞键、不合成输入，手柄同样只读。<br>
         独占全屏可能遮挡悬浮窗，建议游戏使用窗口化或无边框全屏。

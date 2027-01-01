@@ -1,6 +1,8 @@
-# Recording helper release gate (Windows)
+# Windows recording helper: inactive prototype
 
-Current application still has no trusted elevated helper. `createElevatedTransport()` rejects with `helper-unavailable`. No launcher or deployable executable is shipped. Program.cs contains an entry point that refuses to run until release trust pins are configured. Never substitute a script, second Electron instance, or executable in a user-writable directory.
+**Not the WWAxis 1.1.0 launch path.** The Windows editor requests administrator privileges through its application manifest; the portable wrapper also requests elevation. UAC is controlled by Windows. Canceling prevents launch; the application does not retry or change system policy. The installer’s own privilege behavior is separate.
+
+This directory documents a different, inactive companion-process design. The production configuration does not authorize it, and no deployable helper EXE is shipped. The active isolated keyboard/mouse dependency is [uiohook-isolated](../uiohook-isolated/README.md), not this helper. The gates below apply only to a future, separately approved helper; they are not evidence that an elevated editor or a portable extraction directory is safe.
 
 ## Protected installation + pinned digest alternative
 
@@ -9,7 +11,7 @@ Authenticode with publisher pinning is preferable; unsigned execution through Wi
 - A trusted installer/distribution channel provides the digest, version, and exact architecture, independently of writable files or the downloaded EXE. Never learn the expected digest from the candidate or put a developer-build digest in a production acceptance list.
 - An administrator explicitly installs the fixed binary in a machine-managed directory (e.g. the machine Program Files tree) before use. No portable/dev path, environment-variable override, writable fallback, symlink/reparse redirection, or customizable executable path. Verify effective ACLs, ownership, reparse points, final file identity and non-writable parent directories; the ordinary user must not be able to alter, replace or redirect the file or its dependencies.
 - The bootstrap is independently trusted and validates the protected release manifest and digest of the full executable/dependencies immediately before requesting UAC, while maintaining a stable file identity (prevent replacement between verification and launch). Protect the installed bootstrap and Electron app resources too. A digest held alongside an EXE in an ordinary user's writable directory does not provide this property.
-- Only a dedicated, fixed, narrowly scoped helper may be launched. Explicit per-session approval in the application is followed by standard Windows ShellExecute elevation; cancellation leaves the main process normal. Never accept an arbitrary command, path or arguments from renderer IPC. If alternate-admin credentials change the helper user, reject that session rather than opening up the pipe ACL. No privilege persistence, scheduled task, service, driver or elevated Electron.
+- Only a dedicated, fixed, narrowly scoped helper may be launched. Explicit per-session approval in the application is followed by standard Windows ShellExecute elevation; cancellation leaves the main process normal. Never accept an arbitrary command, path or arguments from renderer IPC. If alternate-admin credentials change the helper user, reject that session rather than opening up the pipe ACL. No privilege persistence, scheduled task, service or driver. Do not substitute another Electron process for this dedicated helper.
 
 This project's current release path does not prove these properties. The app must keep `canAuthorize:false` until the real installed artifacts and their trust path pass acceptance tests.
 
@@ -54,9 +56,9 @@ with the independent installer identity and ACL gates above.
 Do not execute the helper during compiler qualification; the empty development
 trust pins still intentionally close its entry point. Test the JSON protocol
 shapes via MockProtocolTest, which uses neither Win32 input nor IPC.
- ## Remaining release gates
+## Remaining helper-specific release gates
 
-The source host and protocol compile offline; isolated mock protocol tests passed. Review the host and actual OS pipe/ACL binding, develop and verify the protected installer/bootstrap, and qualify the launcher/pipe integration first. The build-check directory contains local compile-only assemblies, not a self-contained or installable helper. Run isolated unit/IPC tests, then install artifact trust/ACL checks on a clean Windows test device. Only after user-operated UAC, real game input, loss-of-focus, peer crash, refusal and exit validation may elevation be enabled. No host execution, UAC, actual input capture, self-contained publish, or real-game qualification was performed.
+The source host and protocol compile offline; isolated mock protocol tests passed. Review the host and actual OS pipe/ACL binding, develop and verify the protected installer/bootstrap, and qualify the launcher/pipe integration first. The build-check directory contains local compile-only assemblies, not a self-contained or installable helper. Run isolated unit/IPC tests, then install artifact trust/ACL checks on a clean Windows test device. Only after user-operated UAC, real game input, loss-of-focus, peer crash, refusal and exit validation could this separate helper be considered for enablement. No host execution, UAC, actual input capture, self-contained publish, or real-game qualification was performed.
 
 Release pin maintenance: ParentExeSha256, ParentAsarSha256 and GameExeSha256 must all be populated from independently trusted release evidence. Store the helper digest outside app.asar in the independently verified protected installer manifest to avoid circular executable digests. A changed game executable must fail closed until updated trustworthy game identity evidence and a qualifying helper release exist. Do not infer a game digest from a user's writable game directory. Actual game loaded-image identity and parent resource/ACL verification remain release-qualification tasks.
 
