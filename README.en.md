@@ -2,7 +2,7 @@
 
 > **WWAxis** is a rotation planner for **Wuthering Waves**: a zero-runtime-dependency frontend, an optional local backend and an Electron desktop overlay that turns a team rotation into a visible timeline.
 >
-> **WWAxis 1.1.0 release candidate for Windows 11 x64.** Find published files on [GitHub Releases](https://github.com/QGPHST/wuthering-waves-axis/releases). Unpublished candidates are not available there.
+> **WWAxis 1.1.0 · Windows 11 x64** · [Download the installer, portable edition or source code](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.1.0)
 
 **Download and get started**
 
@@ -305,9 +305,9 @@ npm run dist:source  # source archive → dist/WWAxis-1.1.0-source.zip
 
 **Startup permissions**　Any permission prompt for the installer itself is separate. The installed editor and portable edition request privileges for the whole app, not a separate elevated helper. Windows 10 is outside this version's validation scope.
 
-Use the Start menu, desktop shortcut or portable launcher. The public entry points still request administrator privileges. Internal Electron and update executables inherit the calling process’s privileges. The new installer and portable launcher restrict access to these files to Administrators and SYSTEM. An already elevated process can still start internal executables directly. Only actions deliberately initiated and controlled by an administrator who obtained privileges independently are trusted. Decline unexpected elevation prompts. Version 1.1.0 uses the locked official Electron 45.7.0 and standard UAC; the whole editor retains its default administrator launch behavior. The official runtime cannot guarantee authentication of externally supplied elevation-request origins before parsing every argument. This disclosed design limitation is not a fix or a real-world verification. The build verifies the official runtime, reviewed sources, isolated native input module .4, runner and MSVC/SDK tool identities; signature, backup and artifact gates remain in place. The candidate has not been formally released. Data locations and manual portable updates are unchanged.
+Use the Start menu, desktop shortcut or portable launcher. The public entry points still request administrator privileges. Internal Electron and update executables inherit the calling process’s privileges. The new installer and portable launcher restrict access to these files to Administrators and SYSTEM. An already elevated process can still start internal executables directly. Only actions deliberately initiated and controlled by an administrator who obtained privileges independently are trusted. Decline unexpected elevation prompts. Version 1.1.0 uses the locked official Electron 45.7.0 and standard UAC; the whole editor retains its default administrator launch behavior. The official runtime cannot guarantee authentication of externally supplied elevation-request origins before parsing every argument. This disclosed design limitation is not a fix or a real-world verification. The build verifies the official runtime, reviewed sources, isolated native input module .4, runner and MSVC/SDK tool identities; signature, backup and artifact gates remain in place. Data locations and manual portable updates are unchanged.
 
-The source-level installer routes the machine Start menu and optional desktop shortcut through a fixed protected launcher. Unknown or missing existing shortcuts are not silently replaced. Actual install, upgrade, uninstall and shortcut behavior remain unverified.
+The installer routes the machine Start menu and optional desktop shortcut through a fixed protected launcher. Unknown or missing existing shortcuts are not silently replaced. Actual install, upgrade, uninstall and shortcut behavior remain unverified.
 
 > The repository does not include `node_modules` or `dist`; build the installers locally. If Electron downloads fail behind a slow network, set `ELECTRON_MIRROR` and `ELECTRON_BUILDER_BINARIES_MIRROR` to a mirror and retry.
 
@@ -405,7 +405,7 @@ Baseline commit `973e81a`. The full local `npm.cmd run verify` exited 0 (711 s).
 
 ### Historical release candidate results (not the current commit)
 
-> The figures below come from 1.1.0 candidates dated 2026-12-28 or earlier and from earlier development stages. They are kept only to show the test scale and performance changes and do not describe the final candidate.
+> The figures below come from 1.1.0 candidates dated 2026-12-28 or earlier and from earlier development stages. They are kept only to show the test scale and performance changes and do not describe the released version.
 
 | Scope | Suites | Assertions / checks | Source |
 | --- | --- | --- | --- |
