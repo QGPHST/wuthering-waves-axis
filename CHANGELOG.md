@@ -6,6 +6,11 @@
 
 ---
 
+## 1.1.1 · Windows 安装兼容性修复
+
+- 修复首次安装时部分系统注册表父键权限被误判的问题，保留应用专属登记项校验。
+- 安装错误提示区分登记检查、首次安装和更新，权限检查失败时显示对应路径。
+
 ## 1.1.0 · [Windows 11 x64](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.1.0)
 
 - **Windows 启动权限**　面向 Windows 11 x64。安装后的程序和便携版启动时请求整个编辑器的管理员权限；拒绝即取消启动。Windows 可能提示未知发布者，商业代码签名与应用内 Ed25519 更新验签是两件事。正式附件见 [GitHub Releases](https://github.com/QGPHST/wuthering-waves-axis/releases)。

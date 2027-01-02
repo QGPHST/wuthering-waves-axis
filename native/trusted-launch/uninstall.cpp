@@ -10,7 +10,7 @@ int WINAPI wWinMain(HINSTANCE,HINSTANCE,PWSTR args,int){
  std::wstring self(32768,0);DWORD n=GetModuleFileNameW(nullptr,self.data(),static_cast<DWORD>(self.size()));
  if(!n||n>=self.size())throw std::runtime_error("Cannot resolve uninstall image.");self.resize(n);
  auto cut=self.rfind(L'\\');if(cut==std::wstring::npos||self.substr(cut+1)!=L"Uninstall-WWAxis.exe")throw std::runtime_error("Unexpected uninstall image.");
- auto dir=self.substr(0,cut);auto leaf=dir.substr(dir.find_last_of(L'\\')+1);const std::wstring prefix=L"WWAxis-1.1.0-";
+ auto dir=self.substr(0,cut);auto leaf=dir.substr(dir.find_last_of(L'\\')+1);const std::wstring prefix=L"WWAxis-1.1.1-";
  if(leaf.size()!=prefix.size()+32||leaf.rfind(prefix,0)!=0)throw std::runtime_error("Unrecognized generation.");
  for(auto c:leaf.substr(prefix.size()))if(!((c>=L'0'&&c<=L'9')||(c>=L'a'&&c<=L'f')||(c>=L'A'&&c<=L'F')))throw std::runtime_error("Invalid generation identifier.");
  auto exe=wwaxis::trust::pin_file(self);wwaxis::install::Registration reg;

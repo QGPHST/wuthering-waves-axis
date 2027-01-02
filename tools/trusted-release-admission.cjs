@@ -1,6 +1,6 @@
 'use strict';
 
-// 1.1.0, reviewed official Electron route. The disclosed limitation concerns
+// 1.1.1, reviewed official Electron route. The disclosed limitation concerns
 // authentication of externally supplied elevation requests before native
 // parsing; it is not an exemption from the remaining source and input checks.
 const fs = require('node:fs');
@@ -29,7 +29,7 @@ function x64Pe(bytes) {
 }
 function verifySourceAdmission(root) {
   const input = readJson(exactFile(path.join(root, 'tools', 'trusted-release-inputs.json')));
-  demand(input.schema === 'wwaxis-trusted-release-inputs-v1' && input.version === '1.1.0', 'unreviewed input contract');
+  demand(input.schema === 'wwaxis-trusted-release-inputs-v1' && input.version === '1.1.1', 'unreviewed input contract');
   const pkg = readJson(exactFile(path.join(root, 'package.json')));
   const lock = readJson(exactFile(path.join(root, 'package-lock.json')));
   demand(pkg.version === input.version && lock.version === input.version && lock.packages?.['']?.version === input.version,

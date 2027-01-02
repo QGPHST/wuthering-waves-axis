@@ -471,7 +471,7 @@ function auditSource(zipPath) {
   if (files.has(pkgName)) {
     const pkg = JSON.parse(zip.read(pkgName).toString('utf8'));
     report.stats.version = pkg.version;
-    check(report, '源码包 package.json 版本为 1.1.0', pkg.version === '1.1.0', String(pkg.version));
+    check(report, '源码包 package.json 版本为 1.1.1', pkg.version === '1.1.1', String(pkg.version));
     check(report, '源码包 package.json 不含云端地址元数据', !('wwaxisCloudOrigin' in pkg));
     // 仅对正式命名 WWAxis-<version>-source.zip 校验文件名；本地验证包允许自定义名称。
     if (/^WWAxis-.*-source\.zip$/i.test(path.basename(zipPath))) {
@@ -483,7 +483,7 @@ function auditSource(zipPath) {
 
   SOURCE_REQUIRED.forEach(name => check(report, `源码包包含 ${name}`, files.has(prefix + name)));
   check(report, '源码包包含发布说明',
-    files.has(prefix + '.github/release-notes/1.1.0.md'));
+    files.has(prefix + '.github/release-notes/1.1.1.md'));
 
   const readmeImages = new Set();
   for (const readme of ['README.md', 'README.en.md']) {
@@ -635,7 +635,7 @@ function auditRuntime(unpackedDir) {
 
   const pkg = JSON.parse(asar.extractFile(asarPath, 'package.json').toString('utf8'));
   report.stats.version = pkg.version;
-  check(report, '运行包版本为 1.1.0', pkg.version === '1.1.0', String(pkg.version));
+  check(report, '运行包版本为 1.1.1', pkg.version === '1.1.1', String(pkg.version));
   check(report, '应用入口保持 desktop/main.js', pkg.main === 'desktop/main.js', String(pkg.main));
   const origin = pkg.wwaxisCloudOrigin;
   let approvedHash = null;

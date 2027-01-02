@@ -29,38 +29,66 @@ constexpr auto catalog=L".wwaxis-owned-files";
 constexpr auto tag=L"WWAxis.NativeRegistration.1";
 [[noreturn]] void fail(const char* x){throw std::runtime_error(x);}
 void ck(LONG x){if(x!=ERROR_SUCCESS)fail("Machine registration access failed");}
-struct Key { HKEY k=nullptr; Key()=default; Key(const Key&)=delete; Key(Key&& a) noexcept:k(a.k){a.k=nullptr;} ~Key(){if(k)RegCloseKey(k);} };
+struct Key { HKEY k=nullptr; S path; Key()=default; Key(const Key&)=delete; Key(Key&& a) noexcept:k(a.k),path(std::move(a.path)){a.k=nullptr;} ~Key(){if(k)RegCloseKey(k);} };
 struct Local {PVOID p=nullptr; ~Local(){if(p)LocalFree(p);} };
 bool trusted(PSID s){if(!s||!IsValidSid(s))return false;
  if(IsWellKnownSid(s,WinLocalSystemSid)||IsWellKnownSid(s,WinBuiltinAdministratorsSid))return true;
  Local ti;return ConvertStringSidToSidW(L"S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464",&ti.p)&&EqualSid(s,ti.p);}
-void verify(HKEY k){PSID owner=nullptr;PACL acl=nullptr;Local sd;
- ck(GetSecurityInfo(k,SE_REGISTRY_KEY,OWNER_SECURITY_INFORMATION|DACL_SECURITY_INFORMATION,&owner,nullptr,&acl,nullptr,&sd.p));
+// These Windows parent-key ACEs do not grant access to our protected GUID keys.
+// Never treat either SID as a trusted owner or extend the exception to a child.
+bool systemParentAce(const S& path,PSID sid,DWORD mask,BYTE flags){
+ if(path==L"HKLM\\SOFTWARE")
+  return IsWellKnownSid(sid,WinCreatorOwnerSid) &&
+         flags==CONTAINER_INHERIT_ACE && mask==KEY_ALL_ACCESS;
+ if(path==L"HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall")
+  return IsWellKnownSid(sid,WinTerminalServerSid) && flags==0 &&
+         mask==(KEY_READ|KEY_SET_VALUE|KEY_CREATE_SUB_KEY|DELETE);
+ return false;
+}
+void verifySecurity(const S& path,PSID owner,PACL acl){
  if(!trusted(owner)||!acl||!IsValidAcl(acl))fail("Untrusted machine registry owner or DACL");
  for(DWORD i=0;i<acl->AceCount;++i){void* raw=nullptr;if(!GetAce(acl,i,&raw))fail("Invalid registry ACE");
  auto* a=static_cast<ACCESS_ALLOWED_ACE*>(raw);if(a->Header.AceSize<offsetof(ACCESS_ALLOWED_ACE,SidStart)+8)fail("Truncated registry ACE"); if(a->Header.AceFlags&~(OBJECT_INHERIT_ACE|CONTAINER_INHERIT_ACE|NO_PROPAGATE_INHERIT_ACE|INHERIT_ONLY_ACE|INHERITED_ACE))fail("Unsupported registry ACE flags"); auto sid=reinterpret_cast<SID*>(&a->SidStart); if(GetSidLengthRequired(sid->SubAuthorityCount)>a->Header.AceSize- offsetof(ACCESS_ALLOWED_ACE,SidStart)||!IsValidSid(sid))fail("Invalid registry ACE SID"); if(a->Header.AceFlags&INHERIT_ONLY_ACE)continue;
  if(a->Header.AceType==ACCESS_DENIED_ACE_TYPE)continue;
  if(a->Header.AceType!=ACCESS_ALLOWED_ACE_TYPE)fail("Unsupported registry ACE");
- if((a->Mask&~(KEY_QUERY_VALUE|KEY_ENUMERATE_SUB_KEYS|KEY_NOTIFY|READ_CONTROL|SYNCHRONIZE|GENERIC_READ|GENERIC_EXECUTE))&&!trusted(&a->SidStart))fail("Registry path is not protected");}
+ if((a->Mask&~(KEY_QUERY_VALUE|KEY_ENUMERATE_SUB_KEYS|KEY_NOTIFY|READ_CONTROL|SYNCHRONIZE|GENERIC_READ|GENERIC_EXECUTE))&&!trusted(sid)
+    &&!systemParentAce(path,sid,a->Mask,a->Header.AceFlags))
+  fail("Registry path is not protected");
+ }
+}
+void verify(HKEY k,const S& path){
+ PSID owner=nullptr;PACL acl=nullptr;Local sd;
+ ck(GetSecurityInfo(k,SE_REGISTRY_KEY,OWNER_SECURITY_INFORMATION|DACL_SECURITY_INFORMATION,&owner,nullptr,&acl,nullptr,&sd.p));
+ verifySecurity(path,owner,acl);
  DWORD type=0,bytes=0;LONG result=RegQueryValueExW(k,L"SymbolicLinkValue",nullptr,&type,nullptr,&bytes);
  if(result!=ERROR_FILE_NOT_FOUND)fail("Registry link or unsupported registry object");}
 struct Tx {HANDLE h=CreateTransaction(nullptr,nullptr,0,0,0,0,nullptr);
  Tx(){if(h==INVALID_HANDLE_VALUE)fail("Machine registry transactions unavailable");}
  ~Tx(){CloseHandle(h);} void commit(){if(!CommitTransaction(h))fail("Registry transaction commit failed");}};
-Key open(Tx& t,HKEY parent,const wchar_t* name,bool leaf,bool create,bool optional=false){
- Key x;REGSAM access=KEY_READ|KEY_WOW64_64KEY|(leaf?KEY_SET_VALUE:0);
+Key open(Tx& t,const Key* base,const wchar_t* name,bool leaf,bool create,bool optional=false){
+ HKEY parent=base?base->k:HKEY_LOCAL_MACHINE;
+ Key x;x.path=(base?base->path:S(L"HKLM"))+L"\\"+name;
+ try{
+ REGSAM access=KEY_READ|KEY_WOW64_64KEY|(leaf?KEY_SET_VALUE:0);
  auto r=RegOpenKeyTransactedW(parent,name,REG_OPTION_OPEN_LINK,access,&x.k,t.h,nullptr);
  if(r==ERROR_FILE_NOT_FOUND&&create){Local desc; if(!ConvertStringSecurityDescriptorToSecurityDescriptorW(L"O:BAG:BAD:P(A;;KA;;;SY)(A;;KA;;;BA)(A;;KR;;;BU)",SDDL_REVISION_1,&desc.p,nullptr))fail("Cannot form registry protection");
  SECURITY_ATTRIBUTES sa{sizeof(sa),desc.p,FALSE};DWORD disposition=0;
  ck(RegCreateKeyTransactedW(parent,name,0,nullptr,REG_OPTION_NON_VOLATILE,access,&sa,&x.k,&disposition,t.h,nullptr));
  if(disposition!=REG_CREATED_NEW_KEY)fail("Concurrent registry creation");
  }else if(r==ERROR_FILE_NOT_FOUND&&optional)return x;else ck(r);
- verify(x.k);return x;}
-Key endpoint(Tx& t,bool arp,bool create){auto sw=open(t,HKEY_LOCAL_MACHINE,L"SOFTWARE",false,false);
- if(!arp)return open(t,sw.k,guid,true,create,true);
- auto m=open(t,sw.k,L"Microsoft",false,false);auto w=open(t,m.k,L"Windows",false,false);
- auto v=open(t,w.k,L"CurrentVersion",false,false);auto u=open(t,v.k,L"Uninstall",false,false);
- return open(t,u.k,guid,true,create,true);}
+ verify(x.k,x.path);return x;
+ }catch(const std::runtime_error& e){
+  // Only fixed ASCII components from endpoint(), never registry values.
+  std::string label;
+  for(wchar_t ch:x.path)label.push_back(static_cast<char>(ch));
+  throw std::runtime_error(std::string(e.what())+" ["+label+"]");
+ }
+}
+Key endpoint(Tx& t,bool arp,bool create){auto sw=open(t,nullptr,L"SOFTWARE",false,false);
+ if(!arp)return open(t,&sw,guid,true,create,true);
+ auto m=open(t,&sw,L"Microsoft",false,false);auto w=open(t,&m,L"Windows",false,false);
+ auto v=open(t,&w,L"CurrentVersion",false,false);auto u=open(t,&v,L"Uninstall",false,false);
+ return open(t,&u,guid,true,create,true);}
 S value(HKEY k,const wchar_t* n){DWORD size=0,type=0;ck(RegQueryValueExW(k,n,nullptr,&type,nullptr,&size));
  if(type!=REG_SZ||size<2||size%2||size>65534)fail("Invalid registration value");
  std::vector<wchar_t>b(size/2);ck(RegQueryValueExW(k,n,nullptr,&type,reinterpret_cast<BYTE*>(b.data()),&size));
@@ -159,11 +187,11 @@ void Registration::publish(const S& g,bool desktopShortcut,bool preserveDesktop)
  // Existing desktop choice is retained on update. Never delete an existing
  // shortcut in the publication transaction; explicit uninstall retires it.
  if(desktopShortcut||!s->oldEntry.desktop.empty())s->newEntry.desktop=ensure_shortcut(shortcut_path(true),s->oldEntry.desktop,s->created);
- (void)preserveDesktop;apply(s->old,g,L"1.1.0",s->newEntry);s->pending=true;
+ (void)preserveDesktop;apply(s->old,g,L"1.1.1",s->newEntry);s->pending=true;
  }catch(...){rollback_links(s->created);throw;}}
 void Registration::confirm(){s->pending=false;s->created.clear();}
 void Registration::rollback(){if(s->pending){auto prior=s->oldEntry;if(s->old.empty()&&prior.dispatch.empty()){prior.dispatch=s->newEntry.dispatch;prior.digest=s->newEntry.digest;}apply(s->next,s->old,s->oldVersion,prior);s->pending=false;}rollback_links(s->created);}
-bool Registration::remove_current(const S& g){if(g.empty()||g!=s->old||s->pending)fail("This is not the registered generation");Entry inactive;inactive.dispatch=s->oldEntry.dispatch;inactive.digest=s->oldEntry.digest;apply(g,{},L"1.1.0",inactive);
+bool Registration::remove_current(const S& g){if(g.empty()||g!=s->old||s->pending)fail("This is not the registered generation");Entry inactive;inactive.dispatch=s->oldEntry.dispatch;inactive.digest=s->oldEntry.digest;apply(g,{},L"1.1.1",inactive);
  bool residue=false;try{remove_link(shortcut_path(false),s->oldEntry.start);}catch(...){residue=true;}try{if(!s->oldEntry.desktop.empty())remove_link(shortcut_path(true),s->oldEntry.desktop);}catch(...){residue=true;}
  return !residue;}
 void install_uninstaller(HMODULE m,const S& g){auto r=FindResourceW(m,MAKEINTRESOURCEW(102),MAKEINTRESOURCEW(10));if(!r)fail("Missing uninstall image");

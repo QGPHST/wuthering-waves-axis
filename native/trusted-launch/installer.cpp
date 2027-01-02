@@ -3,7 +3,9 @@
  * New-generation installation. No legacy uninstaller or user-writable temporary
  * handoff is used; machine registration is transacted by install_registration.
  */
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
 #define NOMINMAX
 #include <windows.h>
 #include <string>
@@ -24,7 +26,7 @@
 namespace {
 using wwaxis::trust::Guard;
 constexpr wchar_t product[] = L"WWAxis";
-constexpr wchar_t title[] = L"WWAxis 1.1.0";
+constexpr wchar_t title[] = L"WWAxis 1.1.1";
 constexpr wchar_t window_class[] = L"WWAxis.NativeInstall.Stage";
 constexpr int path_edit_id=101, accept_id=102, cancel_id=103, browse_id=104, path_list_id=105;
 constexpr UINT_PTR activity_timer=7;
@@ -58,7 +60,7 @@ std::wstring fresh_leaf() {
     FreeLibrary(advapi);
     if (!ok) throw std::runtime_error("system RNG failed");
     const wchar_t hex[]=L"0123456789abcdef";
-    std::wstring name=L"WWAxis-1.1.0-";
+    std::wstring name=L"WWAxis-1.1.1-";
     for (unsigned char b:bytes) { name+=hex[b>>4]; name+=hex[b&15]; }
     return name;
 }
@@ -397,9 +399,11 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,LPWSTR command,int) {
         silent=true;
     }
     HWND wnd=nullptr;
+    const wchar_t* operation=L"检查安装登记 / Checking installation registration";
     try {
         wwaxis::install::Registration registration;
         const auto previous=registration.previous_generation();
+        operation=previous.empty()?L"首次安装 / New installation":L"更新安装 / Updating installation";
         if(silent && previous.empty())throw std::runtime_error("no trusted previous installation");
         selected_parent=previous.empty()?join(wwaxis::trust::program_files(),product):parent_of_generation(previous);
         desktop_shortcut=previous.empty();
@@ -425,7 +429,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,LPWSTR command,int) {
         return 0;
     } catch(const std::exception& e) {
         if(!silent){
-            std::wstring message=L"安装未完成。未执行旧卸载程序或迁移用户资料。请核对登记状态和受保护目录。\nInstallation failed; no old uninstaller or user-data migration was started.\n";
+            std::wstring message=std::wstring(operation)+L"\n安装未完成，请保留以下错误详情。若涉及注册表，请勿自行修改系统权限。\nInstallation failed. Please keep the details below.\n";
             const char* reason=e.what();
             if(reason){const int n=MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,reason,-1,nullptr,0);
                 if(n>1 && n<1024){std::wstring detail(static_cast<std::size_t>(n),L'\0');
