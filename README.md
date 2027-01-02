@@ -2,7 +2,9 @@
 
 > 《鸣潮》排轴工具 **WWAxis**：纯前端零运行时依赖，可选本地后端与 Electron 桌面悬浮窗，把角色循环拖成看得见的轴。
 >
-> **WWAxis 1.1.0 · Windows 11 x64**　[下载安装版、便携版和源码](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.1.0)
+> **WWAxis 1.1.1 · Windows 11 x64**　[下载安装版、便携版和源码](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.1.1)
+>
+> 如果首次安装 1.1.0 时遇到 `Registry path is not protected`，请直接下载并安装 1.1.1。
 
 **下载与第一次使用**
 
@@ -289,16 +291,16 @@ Windows 桌面版支持手柄跟练和操作录制。顶栏可选「键鼠」「
 
 | 形态 | 适用 | 更新方式 | 说明 |
 | --- | --- | --- | --- |
-| **安装版** `WWAxis-1.1.0-setup.exe` | 日常使用（推荐） | 关于页应用内更新 | NSIS 安装，可选安装路径；卸载默认保留用户设置 |
-| **便携版** `WWAxis-1.1.0-portable.exe` | 不想安装 / 随身携带 | 手动替换 EXE | 单个可执行文件，不写入安装登记 |
-| **源码版** `WWAxis-1.1.0-source.zip` | 开发、审查、自行构建 | 自行更新源码 | 解压后 `npm ci` + `npm start`；`npm run dist:source -- --head` 生成干净源码包 |
+| **安装版** `WWAxis-1.1.1-setup.exe` | 日常使用（推荐） | 关于页应用内更新 | NSIS 安装，可选安装路径；卸载默认保留用户设置 |
+| **便携版** `WWAxis-1.1.1-portable.exe` | 不想安装 / 随身携带 | 手动替换 EXE | 单个可执行文件，不写入安装登记 |
+| **源码版** `WWAxis-1.1.1-source.zip` | 开发、审查、自行构建 | 自行更新源码 | 解压后 `npm ci` + `npm start`；`npm run dist:source -- --head` 生成干净源码包 |
 
 ```bash
 npm ci               # 安装开发依赖（Electron / electron-builder 等）
 npm start            # 开发运行：内嵌后端 + 悬浮置顶窗口
-npm run dist         # 便携版 → dist/WWAxis-1.1.0-portable.exe
-npm run dist:setup   # 安装版 → dist/WWAxis-1.1.0-setup.exe
-npm run dist:source  # 源码包 → dist/WWAxis-1.1.0-source.zip
+npm run dist         # 便携版 → dist/WWAxis-1.1.1-portable.exe
+npm run dist:setup   # 安装版 → dist/WWAxis-1.1.1-setup.exe
+npm run dist:source  # 源码包 → dist/WWAxis-1.1.1-source.zip
 ```
 
 **备份与升级**　先导出重要轴并完全退出程序，备份应用数据和自定义轴目录。便携版退出旧版后手动替换 EXE。轴文件 v4、分享链接 v3 与设置 schema 4 保持不变，但早期隔离升级演练不代表本版通过了 1.0.3 覆盖升级专项。
@@ -334,7 +336,7 @@ npm run dist:source  # 源码包 → dist/WWAxis-1.1.0-source.zip
 只有安装版、已确认安装身份且存在更高正式版本时才提供下载与安装；便携版提供手动下载入口，开发环境和身份不明的构建不执行自安装。
 
 **Q：为什么 Windows 提示未知发布者？**
-安装包未做 Windows 代码签名。只从本仓库的 Releases 下载安装包和同名 `.sha256` 文件。在下载目录打开 PowerShell，运行 `Get-FileHash .\WWAxis-1.1.0-setup.exe -Algorithm SHA256`，将 Hash 与校验文件第一列逐字比对，忽略大小写。不一致时请勿运行。来自同一发布页的摘要无法独立证明发布者身份。
+安装包未做 Windows 代码签名。只从本仓库的 Releases 下载安装包和同名 `.sha256` 文件。在下载目录打开 PowerShell，运行 `Get-FileHash .\WWAxis-1.1.1-setup.exe -Algorithm SHA256`，将 Hash 与校验文件第一列逐字比对，忽略大小写。不一致时请勿运行。来自同一发布页的摘要无法独立证明发布者身份。
 
 从 1.1.0 起，应用内更新用内置 Ed25519 公钥验证安装包版本、文件名、大小和 SHA-512 摘要，下载后和安装前再核对文件内容。签名缺失或不匹配时阻止更新。此机制不验证首次手动下载的程序或便携版文件。
 
@@ -440,6 +442,7 @@ wuthering-waves-axis/
 └── changelogs/        分版本更新记录
 ```
 
+- [1.1.1 发布说明](.github/release-notes/1.1.1.md)
 - [1.1.0 更新记录](changelogs/1.1.0.md) · [1.1.0 发布说明](.github/release-notes/1.1.0.md)
 
 **技术栈**　前端原生 HTML + CSS + JavaScript（ES2020+）；后端 Node 原生模块；桌面 Electron 45 + electron-builder；输入 `uiohook-napi`（可选，只读）；存储 localStorage / `server/data/store.json`；开发与打包需要 Node.js 22.12+。

@@ -6,7 +6,7 @@
 
 ---
 
-## 1.1.1 · Windows 安装兼容性修复
+## 1.1.1 · [Windows 安装兼容性修复](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.1.1)
 
 - 修复首次安装时部分系统注册表父键权限被误判的问题，保留应用专属登记项校验。
 - 安装错误提示区分登记检查、首次安装和更新，权限检查失败时显示对应路径。

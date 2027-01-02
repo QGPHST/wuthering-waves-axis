@@ -2,7 +2,9 @@
 
 > **WWAxis** is a rotation planner for **Wuthering Waves**: a zero-runtime-dependency frontend, an optional local backend and an Electron desktop overlay that turns a team rotation into a visible timeline.
 >
-> **WWAxis 1.1.0 · Windows 11 x64** · [Download the installer, portable edition or source code](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.1.0)
+> **WWAxis 1.1.1 · Windows 11 x64** · [Download the installer, portable edition or source code](https://github.com/QGPHST/wuthering-waves-axis/releases/tag/v1.1.1)
+>
+> If your first installation of 1.1.0 failed with `Registry path is not protected`, download and install 1.1.1 directly.
 
 **Download and get started**
 
@@ -289,16 +291,16 @@ Use **Settings → Data** to export or import settings. Back up axis files separ
 
 | Form | Best for | Updates | Notes |
 | --- | --- | --- | --- |
-| **Installed** `WWAxis-1.1.0-setup.exe` | Daily use (recommended) | In-app update from About | NSIS installer with a selectable path; uninstalling keeps user settings by default |
-| **Portable** `WWAxis-1.1.0-portable.exe` | No installation / carry on a drive | Replace the EXE manually | Single executable, no install registration |
-| **Source** `WWAxis-1.1.0-source.zip` | Development, review, custom builds | Update the source yourself | Unzip, `npm ci`, `npm start`; `npm run dist:source -- --head` builds a clean source archive |
+| **Installed** `WWAxis-1.1.1-setup.exe` | Daily use (recommended) | In-app update from About | NSIS installer with a selectable path; uninstalling keeps user settings by default |
+| **Portable** `WWAxis-1.1.1-portable.exe` | No installation / carry on a drive | Replace the EXE manually | Single executable, no install registration |
+| **Source** `WWAxis-1.1.1-source.zip` | Development, review, custom builds | Update the source yourself | Unzip, `npm ci`, `npm start`; `npm run dist:source -- --head` builds a clean source archive |
 
 ```bash
 npm ci               # install dev dependencies (Electron / electron-builder, etc.)
 npm start            # dev: embedded backend + always-on-top overlay
-npm run dist         # portable → dist/WWAxis-1.1.0-portable.exe
-npm run dist:setup   # installer → dist/WWAxis-1.1.0-setup.exe
-npm run dist:source  # source archive → dist/WWAxis-1.1.0-source.zip
+npm run dist         # portable → dist/WWAxis-1.1.1-portable.exe
+npm run dist:setup   # installer → dist/WWAxis-1.1.1-setup.exe
+npm run dist:source  # source archive → dist/WWAxis-1.1.1-source.zip
 ```
 
 **Backup and upgrade**　Export important axes, quit the old app and back up app data and any custom axis folder. Portable users can replace the EXE after quitting. Axis v4, share links v3 and settings schema 4 are unchanged, but an earlier isolated upgrade exercise does not validate an in-place upgrade from 1.0.3 on this build.
@@ -334,7 +336,7 @@ An early candidate verified basic Xbox Bluetooth input. Physical controllers wer
 Download and install are offered only on an installed build with a confirmed install identity and a newer stable version. Portable builds get a manual download entry, and development or unidentifiable builds never self-install.
 
 **Why does Windows warn about an unknown publisher?**
-The Windows installer is unsigned. Download it and its matching `.sha256` file from this repository’s Releases page. Run `Get-FileHash .\WWAxis-1.1.0-setup.exe -Algorithm SHA256` in PowerShell and compare the hash with the first column, ignoring case. Stop if they differ. A checksum from the same page cannot independently identify the publisher.
+The Windows installer is unsigned. Download it and its matching `.sha256` file from this repository’s Releases page. Run `Get-FileHash .\WWAxis-1.1.1-setup.exe -Algorithm SHA256` in PowerShell and compare the hash with the first column, ignoring case. Stop if they differ. A checksum from the same page cannot independently identify the publisher.
 
 Starting with 1.1.0, the in-app updater verifies an Ed25519 signature over the setup version, filename, size and SHA-512 digest. It checks the downloaded file again before installation. Missing or invalid signatures block updates. This protection excludes the initial manual download and portable executable.
 
@@ -440,6 +442,7 @@ wuthering-waves-axis/
 └── changelogs/        release history by version
 ```
 
+- [1.1.1 release notes](.github/release-notes/1.1.1.md)
 - [1.1.0 changelog](changelogs/1.1.0.md) · [1.1.0 release notes](.github/release-notes/1.1.0.md)
 
 **Tech stack**　Vanilla HTML + CSS + JavaScript (ES2020+); Node built-ins for the backend; Electron 45 + electron-builder; optional read-only `uiohook-napi` input; localStorage / `server/data/store.json`; Node.js 22.12+ for development and packaging.
